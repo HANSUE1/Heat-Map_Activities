@@ -17,8 +17,8 @@ Re-run `ingest.py` every 15–60 min (Task Scheduler / cron) to keep it fresh. I
 | Source | Categories | Notes |
 |---|---|---|
 | USGS | earthquake | M2.5+ by default (`--min-mag`) |
-| NASA EONET | wildfire, storm, flood, volcano, drought, other | events that EONET took from GDACS are skipped, because GDACS is ingested directly |
-| GDACS | storm, flood, volcano, drought, wildfire | earthquakes skipped (USGS covers them). The server is slow and sometimes overloaded, so pages are retried. |
+| NASA EONET | wildfire, storm, flood, volcano, drought, other | 30-day history. Events that EONET took from GDACS are stored under GDACS's own id, so they merge with the GDACS feed rows. |
+| GDACS | storm, flood, volcano, drought, wildfire | Read from the static RSS feeds (`rss.xml` lists ongoing events, `rss_7d.xml` the last 7 days), not the SEARCH API, which is often overloaded. Earthquakes are skipped because USGS covers them. |
 | GDELT 2.0 events | protest (CAMEO 14), assault (18), armed clashes (19), mass violence (20) | machine-coded from news, so expect noise. Country-centroid locations are dropped. |
 
 ## How it works

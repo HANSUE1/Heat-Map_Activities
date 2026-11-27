@@ -1,0 +1,9 @@
+{
+  "name": "heat-map-activities",
+  "private": true,
+  "scripts": {
+    "dev": "python server.py",
+    "ingest": "python ingest.py",
+    "test": "python -m unittest -v"
+  }
+}

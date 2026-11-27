@@ -11,9 +11,12 @@ import ssl
 import sys
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from urllib.parse import parse_qs, urlparse
 
 import store
 
@@ -53,8 +56,7 @@ def get(url, tries=3):
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90, context=TLS) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
-            # GDACS reports its own DB-pool timeouts as 400; 404 (missing GDELT slot) is final
-            if e.code not in (400, 429, 500, 502, 503, 504) or i == tries - 1:
+            if e.code not in (429, 500, 502, 503, 504) or i == tries - 1:  # 404 (missing GDELT slot) is final
                 raise
         except (TimeoutError, ConnectionError):
             if i == tries - 1:
@@ -66,7 +68,7 @@ def ts(dt):
 
 
 def iso(s):
-    """'2026-11-23T19:00:00Z' or '2026-11-23T19:00:00' (GDACS, UTC) -> store format."""
+    """'2026-11-23T19:00:00Z' (EONET, UTC) -> store format."""
     return ts(datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=timezone.utc))
 
 
@@ -101,8 +103,12 @@ def parse_eonet(data):
         cat = EONET_CATS.get(ev["categories"][0]["id"], "disaster.other")
         if ev["categories"][0]["id"] == "earthquakes":
             continue  # USGS covers these
-        if any(s["id"] == "GDACS" for s in ev.get("sources", [])):
-            continue  # same event arrives from GDACS directly
+        source, sid = "eonet", ev["id"]
+        for s in ev.get("sources", []):
+            q = parse_qs(urlparse(s.get("url", "")).query)
+            if s["id"] == "GDACS" and "eventtype" in q and "eventid" in q:
+                # use the GDACS feed's key, so both copies collapse into one row (EONET keeps 30 days, GDACS RSS ~7)
+                source, sid = "gdacs", q["eventtype"][0] + q["eventid"][0]
         if not ev.get("geometry"):
             continue
         g = ev["geometry"][-1]  # latest position, so a storm track counts once
@@ -113,7 +119,7 @@ def parse_eonet(data):
             lng, lat = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
         mag = g.get("magnitudeValue")
         yield {
-            "source": "eonet", "source_id": ev["id"], "category": cat, "event_time": iso(g["date"]),
+            "source": source, "source_id": sid, "category": cat, "event_time": iso(g["date"]),
             "lat": lat, "lng": lng, "title": ev["title"],
             "detail": f"{mag} {g.get('magnitudeUnit') or ''}".strip() if mag is not None else None,
             "url": (ev.get("sources") or [{}])[0].get("url") or ev.get("link"),
@@ -127,32 +133,38 @@ def fetch_eonet(start, end):
 
 # ---- GDACS ------------------------------------------------------------------
 
-def parse_gdacs(fc):
-    for f in fc["features"]:
-        p = f["properties"]
-        cat = GDACS_CATS.get(p["eventtype"])
-        if not cat or f["geometry"]["type"] != "Point":
+# The SEARCH API (geteventlist) is often overloaded: 14-120 s per page, timeouts, 400s.
+# These static RSS files are reliable. rss.xml = ongoing events, rss_7d.xml = last 7 days.
+# History builds up in the store across scheduled runs instead of being backfilled.
+GDACS_FEEDS = ("https://www.gdacs.org/xml/rss.xml", "https://www.gdacs.org/xml/rss_7d.xml")
+GDACS_NS = {"gdacs": "http://www.gdacs.org", "geo": "http://www.w3.org/2003/01/geo/wgs84_pos#"}
+
+
+def parse_gdacs_rss(xml):
+    for it in ET.fromstring(xml).iter("item"):
+        f = lambda path: it.findtext(path, namespaces=GDACS_NS)
+        cat, lat, lng = GDACS_CATS.get(f("gdacs:eventtype")), f("geo:Point/geo:lat"), f("geo:Point/geo:long")
+        if not cat or not lat or not lng:
             continue
-        lng, lat = f["geometry"]["coordinates"][:2]
         yield {
-            "source": "gdacs", "source_id": f"{p['eventtype']}{p['eventid']}", "category": cat,
-            "event_time": iso(p["fromdate"]), "lat": lat, "lng": lng, "title": p.get("name"),
-            "detail": f"{p.get('alertlevel')} alert", "url": (p.get("url") or {}).get("report"),
+            "source": "gdacs", "source_id": f"{f('gdacs:eventtype')}{f('gdacs:eventid')}", "category": cat,
+            "event_time": ts(parsedate_to_datetime(f("gdacs:fromdate"))), "lat": float(lat), "lng": float(lng),
+            "title": f("title"), "detail": f"{f('gdacs:alertlevel')} alert", "url": f("link"),
         }
 
 
-def fetch_gdacs(start, end):
-    base = ("https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
-            f"?fromdate={start:%Y-%m-%d}&todate={end:%Y-%m-%d}"
-            f"&eventlist={';'.join(GDACS_CATS)}&alertlevel=green;orange;red")
-    out = []
-    for page in range(1, 51):  # 100 per page; GDACS answers past the last page with an empty body
-        body = get(f"{base}&pagenumber={page}")
-        feats = json.loads(body)["features"] if body.strip() else []
-        if not feats:
-            break
-        out += parse_gdacs({"features": feats})
-    return out
+def fetch_gdacs():
+    rows, errors = {}, []
+    for url in GDACS_FEEDS:
+        try:  # each feed stands alone: keep whatever arrived
+            rows.update((r["source_id"], r) for r in parse_gdacs_rss(get(url)))
+        except Exception as e:
+            errors.append(f"{url}: {type(e).__name__}: {e}")
+    if errors and not rows:
+        raise RuntimeError("; ".join(errors))
+    for err in errors:
+        print(f"gdacs: partial, {err}", file=sys.stderr)
+    return list(rows.values())
 
 
 # ---- GDELT 2.0 events (news) -----------------------------------------------
@@ -191,7 +203,7 @@ def fetch_gdelt(hours):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--days", type=int, default=30, help="window for USGS / EONET / GDACS (default 30)")
+    ap.add_argument("--days", type=int, default=30, help="window for USGS / EONET (default 30); GDACS RSS is always ~7 days + ongoing")
     ap.add_argument("--gdelt-hours", type=int, default=24, help="GDELT news backfill, 4 files per hour (default 24)")
     ap.add_argument("--min-mag", type=float, default=2.5, help="USGS minimum magnitude (default 2.5)")
     a = ap.parse_args()
@@ -201,7 +213,7 @@ def main():
     jobs = {
         "usgs": lambda: fetch_usgs(start, end, a.min_mag),
         "eonet": lambda: fetch_eonet(start, end),
-        "gdacs": lambda: fetch_gdacs(start, end),
+        "gdacs": fetch_gdacs,
         "gdelt": lambda: fetch_gdelt(a.gdelt_hours),
     }
     con = store.connect()

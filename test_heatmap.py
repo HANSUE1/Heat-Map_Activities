@@ -23,16 +23,31 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(geo_type="1")))
         self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(lat="")))
 
-    def test_eonet_skips_gdacs_sourced_and_averages_polygon(self):
+    def test_eonet_takes_gdacs_key_and_averages_polygon(self):
         data = {"events": [
-            {"id": "A", "title": "fire", "categories": [{"id": "wildfires"}], "sources": [{"id": "GDACS", "url": "u"}],
+            {"id": "A", "title": "fire", "categories": [{"id": "wildfires"}],
+             "sources": [{"id": "GDACS", "url": "https://www.gdacs.org/report.aspx?eventtype=WF&eventid=1034058"}],
              "geometry": [{"date": "2026-11-01T00:00:00Z", "type": "Point", "coordinates": [1, 2]}]},
             {"id": "B", "title": "ice", "categories": [{"id": "seaLakeIce"}], "sources": [],
              "geometry": [{"date": "2026-11-01T00:00:00Z", "type": "Polygon",
                            "coordinates": [[[0, 0], [2, 0], [2, 4], [0, 4]]]}]},
         ]}
-        (e,) = ingest.parse_eonet(data)
-        self.assertEqual((e["source_id"], e["category"], e["lng"], e["lat"]), ("B", "disaster.other", 1, 2))
+        a, b = ingest.parse_eonet(data)
+        self.assertEqual((a["source"], a["source_id"]), ("gdacs", "WF1034058"))
+        self.assertEqual((b["source_id"], b["category"], b["lng"], b["lat"]), ("B", "disaster.other", 1, 2))
+
+    def test_gdacs_rss(self):
+        xml = b"""<rss xmlns:gdacs="http://www.gdacs.org" xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#"><channel>
+          <item><title>Green forest fire</title><link>https://www.gdacs.org/r?eventid=1</link>
+            <gdacs:fromdate>Thu, 26 Nov 2026 15:26:44 GMT</gdacs:fromdate>
+            <geo:Point><geo:lat>-17.5</geo:lat><geo:long>128.25</geo:long></geo:Point>
+            <gdacs:eventtype>WF</gdacs:eventtype><gdacs:eventid>1034058</gdacs:eventid><gdacs:alertlevel>Green</gdacs:alertlevel></item>
+          <item><title>quake</title><gdacs:fromdate>Thu, 26 Nov 2026 15:26:44 GMT</gdacs:fromdate>
+            <geo:Point><geo:lat>1</geo:lat><geo:long>2</geo:long></geo:Point><gdacs:eventtype>EQ</gdacs:eventtype></item>
+        </channel></rss>"""
+        (e,) = ingest.parse_gdacs_rss(xml)  # EQ dropped: USGS covers it
+        self.assertEqual((e["source_id"], e["category"], e["lat"], e["lng"], e["event_time"], e["detail"]),
+                         ("WF1034058", "disaster.wildfire", -17.5, 128.25, "2026-11-26 15:26:44", "Green alert"))
 
 
 class Store(unittest.TestCase):
