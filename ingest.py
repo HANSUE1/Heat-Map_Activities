@@ -1,4 +1,5 @@
-"""Pull events from USGS, NASA EONET, NASA FIRMS, GDACS, Smithsonian GVP, NWS and GDELT into the local store.
+"""Pull events from USGS, NASA EONET, NASA FIRMS, GDACS, Smithsonian GVP, NWS, GDELT and city police portals
+into the local store.
 
 Idempotent: re-running replaces events it has seen. Schedule it every 15-60 min
 (Windows Task Scheduler / cron), e.g.  python ingest.py --days 2 --gdelt-hours 1
@@ -16,7 +17,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import store
 
@@ -41,13 +42,20 @@ GDACS_CATS = {  # EQ left out: USGS covers earthquakes in more detail
     "DR": "disaster.drought",
     "WF": "disaster.wildfire",
 }
-# CAMEO root event codes in GDELT
+# CAMEO root event codes in GDELT. Root 18 (assault) is split by sub-code in gdelt_category.
 GDELT_CATS = {
     "14": "civil.protest",
-    "18": "crime.violent",
     "19": "conflict.armed",
     "20": "conflict.mass_violence",
 }
+GDELT_ASSAULT = (  # CAMEO 18x sub-codes; anything else under 18 stays crime.violent
+    ("181", "crime.kidnapping"),  # abduct, hijack, take hostage
+    ("1821", "crime.sexual"),
+    ("1823", "crime.homicide"),   # kill by physical assault
+    ("183", "crime.bombing"),     # suicide, car and other non-military bombing
+    ("185", "crime.homicide"),    # attempted assassination
+    ("186", "crime.homicide"),    # assassinate
+)
 
 
 def get(url, tries=3):
@@ -244,11 +252,91 @@ def parse_nws(fc):
         }
 
 
+# ---- City police incident data (Socrata open-data portals) -------------------
+
+# Times are local wall-clock, so each city carries its standard UTC offset.
+# shortcut: fixed standard offset, so summer times are 1 h off; switch to zoneinfo + tzdata if hours matter.
+POLICE = {
+    "chicago": {"label": "Chicago PD", "url": "https://data.cityofchicago.org/resource/ijzp-q8t2.json", "utc": -6,
+                "time": "date", "type": "primary_type", "id": "id", "detail": "description"},
+    "sf": {"label": "San Francisco PD", "url": "https://data.sf.gov/resource/wg3w-h783.json", "utc": -8,
+           "time": "incident_datetime", "type": "incident_category", "id": "row_id", "detail": "incident_description"},
+    "seattle": {"label": "Seattle PD", "url": "https://data.seattle.gov/resource/tazs-3rd5.json", "utc": -8,
+                "time": "offense_date", "type": "offense_sub_category", "id": "offense_id",
+                "detail": "nibrs_offense_code_description"},
+    "montgomery-md": {"label": "Montgomery County (MD) PD", "url": "https://data.montgomerycountymd.gov/resource/icn6-v9z3.json",
+                      "utc": -5, "time": "start_date", "type": "crimename2", "id": "incident_id", "detail": "crimename3"},
+    "dallas": {"label": "Dallas PD", "url": "https://www.dallasopendata.com/resource/qv6i-rri7.json", "utc": -6,
+               "time": "date1", "type": "nibrs_crime_category", "id": "servnumid", "detail": "nibrs_crime"},
+}
+SOCRATA_LIMIT = 50000
+CRIME_WORDS = (  # matched against each city's offense name; first match wins, so specific words come first
+    (None, ("non-criminal", "not a crime", "missing", "lost property", "recovered", "courtesy", "case closure", "impounded",
+            "misplaced", "fire report", "collision", "suicide", "runaway", "miscellaneous", "traffic violation", "suspicious")),
+    ("crime.homicide", ("homicide", "murder", "manslaughter")),
+    ("crime.sexual", ("sex", "rape", "fondling")),
+    ("crime.kidnapping", ("kidnap", "abduct", "trafficking")),
+    ("crime.robbery", ("robbery",)),
+    ("crime.violent", ("assault", "battery", "intimidation", "stalking")),
+    ("crime.burglary", ("burglary", "breaking")),
+    ("crime.vehicle_theft", ("motor vehicle theft",)),
+    ("crime.theft", ("theft", "larceny", "shoplift", "stolen", "pocket", "purse")),
+    ("crime.fraud", ("fraud", "deceptive", "forgery", "counterfeit", "embezz", "swindle", "extortion", "impersonat",
+                     "brib", "hacking")),
+    ("crime.vandalism", ("arson", "damage", "vandalism", "mischief", "destruction")),
+    ("crime.drugs", ("drug", "narcotic")),
+    ("crime.weapons", ("weapon", "concealed carry")),
+)
+
+
+def crime_category(offense):
+    """Police offense name -> crime.* id, or None for non-crime reports (lost property, collisions...)."""
+    o = (offense or "").lower()
+    return next((cat for cat, words in CRIME_WORDS if any(w in o for w in words)), "crime.other")
+
+
+def parse_police(name, rows):
+    c = POLICE[name]
+    tz = timezone(timedelta(hours=c["utc"]))
+    for r in rows:
+        loc = r.get("geocoded_column") or r  # Dallas nests its coordinates
+        try:
+            lat, lng = float(loc.get("latitude") or 0), float(loc.get("longitude") or 0)
+        except ValueError:  # Seattle writes REDACTED for sensitive offenses
+            continue
+        cat = crime_category(r.get(c["type"]))
+        if not cat or not lat or not lng or not r.get(c["time"]) or not r.get(c["id"]):  # 0,0 = not geocoded
+            continue
+        yield {
+            "source": f"police-{name}", "source_id": r[c["id"]], "category": cat,
+            "event_time": ts(datetime.fromisoformat(r[c["time"]][:19]).replace(tzinfo=tz)), "lat": lat, "lng": lng,
+            "title": f"{(r.get(c['type']) or 'Incident').title()}, {c['label']}", "detail": r.get(c["detail"]),
+            "url": c["url"].replace("/resource/", "/d/").removesuffix(".json"),
+        }
+
+
+def fetch_police(name, start):
+    c = POLICE[name]
+    q = urlencode({"$where": f"{c['time']} >= '{start:%Y-%m-%d}'", "$order": f"{c['time']} DESC", "$limit": SOCRATA_LIMIT})
+    rows = json.loads(get(f"{c['url']}?{q}"))
+    if len(rows) == SOCRATA_LIMIT:
+        print(f"police-{name}: hit the {SOCRATA_LIMIT}-row cap, oldest rows dropped", file=sys.stderr)
+    return list(parse_police(name, rows))
+
+
 # ---- GDELT 2.0 events (news) -----------------------------------------------
+
+def gdelt_category(root, code):
+    if root == "18":
+        return next((cat for prefix, cat in GDELT_ASSAULT if code.startswith(prefix)), "crime.violent")
+    if code.startswith("173"):  # coerce > arrest, detain or charge with legal action
+        return "crime.arrest"
+    return GDELT_CATS.get(root)
+
 
 def parse_gdelt_row(r):
     """One tab-separated row of a GDELT 2.0 export file (61 columns)."""
-    cat = GDELT_CATS.get(r[28])
+    cat = gdelt_category(r[28], r[26])
     # ActionGeo_Type 0 = none, 1 = country centroid: drop, they pile into fake national hotspots.
     if not cat or r[51] in ("0", "1") or not r[56] or not r[57]:
         return None
@@ -302,6 +390,7 @@ def main():
         "gvp": lambda: list(parse_gvp_rss(get(GVP_FEED))),
         "nws": lambda: list(parse_nws(json.loads(get(NWS_URL)))),
         "gdelt": lambda: fetch_gdelt(a.gdelt_hours),
+        **{f"police-{n}": (lambda n=n: fetch_police(n, start)) for n in POLICE},
     }
     con = store.connect()
     failed = False

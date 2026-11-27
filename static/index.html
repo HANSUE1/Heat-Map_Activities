@@ -142,7 +142,8 @@
 <script>
 const POINTS_ZOOM = 8;  // at or above this zoom, also draw individual events
 const COLORS = { disaster: '#ff9f1c', civil: '#ffe066', crime: '#ff4d4d', conflict: '#d65bff' };
-const GROUPS = { disaster: 'Natural hazards', news: 'News-coded unrest (GDELT)' };
+const GROUPS = { disaster: 'Natural hazards', crime: 'Crime (police data + news)', news: 'Unrest and conflict (news)' };
+const group = id => { const p = id.split('.')[0]; return p in GROUPS ? p : 'news'; };
 const $ = id => document.getElementById(id);
 const labels = {};
 
@@ -262,7 +263,7 @@ fetch('/api/meta').then(r => r.json()).then(m => {
     box.append(head);
     for (const c of m.categories) {
       labels[c.id] = c.label;
-      if ((c.id.startsWith('disaster.') ? 'disaster' : 'news') === g) box.append(category(c));
+      if (group(c.id) === g) box.append(category(c));
     }
     $('cats').append(box);
   }

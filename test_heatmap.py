@@ -23,6 +23,33 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(geo_type="1")))
         self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(lat="")))
 
+    def test_gdelt_splits_assault_and_takes_arrests(self):
+        cat = lambda root, code: ingest.parse_gdelt_row(gdelt_row(root=root) if code is None else
+                                                        [*gdelt_row(root=root)[:26], code, *gdelt_row(root=root)[27:]])["category"]
+        self.assertEqual(cat("18", "181"), "crime.kidnapping")
+        self.assertEqual(cat("18", "1823"), "crime.homicide")
+        self.assertEqual(cat("18", "1831"), "crime.bombing")
+        self.assertEqual(cat("18", "182"), "crime.violent")
+        self.assertEqual(cat("17", "173"), "crime.arrest")
+        self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(root="17")))  # 171, not an arrest
+
+    def test_crime_category_keywords(self):
+        cases = {"CRIMINAL SEXUAL ASSAULT": "crime.sexual", "BATTERY": "crime.violent", "Motor Vehicle Theft": "crime.vehicle_theft",
+                 "Theft From Motor Vehicle": "crime.theft", "DECEPTIVE PRACTICE": "crime.fraud", "CRIMINAL DAMAGE": "crime.vandalism",
+                 "Murder and Nonnegligent Manslaughter": "crime.homicide", "Burglary/Breaking and Entering": "crime.burglary",
+                 "Warrant": "crime.other", "Lost Property": None, "Non-Criminal": None}
+        self.assertEqual({k: ingest.crime_category(k) for k in cases}, cases)
+
+    def test_police_converts_local_time_and_skips_ungeocoded(self):
+        rows = [{"incident_id": "1", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "39.1", "longitude": "-77.1"},
+                {"incident_id": "2", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "0.0", "longitude": "0.0"},
+                {"incident_id": "3", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Rape", "latitude": "REDACTED", "longitude": "REDACTED"}]
+        (e,) = ingest.parse_police("montgomery-md", rows)
+        self.assertEqual((e["source"], e["category"], e["event_time"]), ("police-montgomery-md", "crime.robbery", "2026-11-26 23:12:00"))
+        (d,) = ingest.parse_police("dallas", [{"servnumid": "9", "date1": "2026-11-26 00:00:00.0000000",
+                                               "nibrs_crime_category": "ROBBERY", "geocoded_column": {"latitude": "32.6", "longitude": "-96.7"}}])
+        self.assertEqual((d["lat"], d["event_time"], d["url"]), (32.6, "2026-11-26 06:00:00", "https://www.dallasopendata.com/d/qv6i-rri7"))
+
     def test_eonet_takes_gdacs_key_and_averages_polygon(self):
         data = {"events": [
             {"id": "A", "title": "fire", "categories": [{"id": "wildfires"}],
