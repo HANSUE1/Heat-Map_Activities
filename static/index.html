@@ -2,40 +2,138 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>Event Heat Map</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <style>
-  html, body, #map { height: 100%; margin: 0; }
-  .leaflet-tile-pane { filter: grayscale(1) brightness(.8); }  /* let heat colors stand out */
-  body { font: 14px/1.4 system-ui, sans-serif; }
-  #panel { position: absolute; z-index: 1000; top: 10px; left: 54px; width: 250px; max-height: calc(100% - 40px);
-           overflow: auto; padding: 12px 14px; background: rgba(20,22,28,.92); color: #e8e8e8; border-radius: 8px; }
-  #panel h1 { font-size: 16px; margin: 0 0 10px; }
-  #panel label { display: block; margin: 3px 0; }
-  #panel input[type=date] { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
-  #panel fieldset { border: 0; padding: 0; margin: 10px 0 0; }
-  #panel legend { font-weight: 600; margin-bottom: 4px; }
-  #panel button { margin: 0 4px 6px 0; }
-  .count { color: #999; }
-  #status { margin-top: 10px; color: #aaa; font-size: 12px; }
+  :root {
+    --bg: rgba(17, 19, 24, .94); --raised: #1c2028; --sunken: #0d0f13; --line: #2a2e37;
+    --text: #e9eaee; --muted: #9aa0ab; --accent: #5b93ff;
+  }
+  * { box-sizing: border-box; }
+  html, body, #map { height: 100%; margin: 0; background: #0b0c10; }
+  body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* dark basemap so heat colors stand out */
+  .leaflet-container { background: #0b0c10; font: inherit; }
+  .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.8) contrast(1.1); }
+  .leaflet-bar a, .leaflet-bar a:hover { background: var(--raised); color: var(--text); border-color: var(--line); }
+  .leaflet-control-attribution { background: rgba(17, 19, 24, .75) !important; color: var(--muted); }
+  .leaflet-control-attribution a, .leaflet-popup-content a { color: var(--accent); }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--raised); color: var(--text); }
+  .leaflet-popup-content b { display: block; margin-bottom: 2px; }
+  .leaflet-popup-content small { color: var(--muted); }
+
+  #panel { position: absolute; z-index: 1000; top: 12px; left: 12px; width: 300px; max-height: calc(100% - 24px);
+           display: flex; flex-direction: column; overflow: hidden; background: var(--bg);
+           border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+           backdrop-filter: blur(8px); }
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; }
+  header h1 { font-size: 15px; margin: 0; }
+  #status { font-size: 12px; color: var(--muted); }
+  #toggle { margin-left: auto; flex: none; width: 32px; height: 32px; border: 1px solid var(--line);
+            border-radius: 8px; background: var(--raised); }
+  #toggle span { display: inline-block; transition: transform .2s; }
+  #panel.collapsed #toggle span { transform: rotate(180deg); }
+  #panel.collapsed #body { display: none; }
+
+  #progress { height: 2px; flex: none; visibility: hidden;
+              background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat;
+              animation: slide 1s linear infinite; }
+  #panel.loading #progress { visibility: visible; }
+  @keyframes slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+  #body { overflow: auto; padding: 0 14px 14px; overscroll-behavior: contain; }
+  section { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+  section:first-child { margin-top: 0; }
+  h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+       color: var(--muted); margin: 0 0 8px; }
+
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px;
+         background: var(--sunken); border: 1px solid var(--line); border-radius: 8px; }
+  .seg button { border: 0; border-radius: 6px; padding: 6px 0; background: none; color: var(--muted); }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: #2a3140; color: #fff; }
+  .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .dates label { font-size: 12px; color: var(--muted); }
+  input[type=date] { width: 100%; margin-top: 2px; padding: 6px; font: inherit; color: var(--text);
+                     background: var(--sunken); border: 1px solid var(--line); border-radius: 6px; color-scheme: dark; }
+
+  .group + .group { margin-top: 12px; }
+  .group-head { display: flex; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .group-head span { margin-right: auto; }
+  .link { border: 0; background: none; color: var(--accent); padding: 2px 6px; font-size: 12px; }
+  .cat { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .cat:hover { background: var(--raised); }
+  .cat input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+  .cat.empty { opacity: .45; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .n { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  .legend-bar { height: 8px; border-radius: 4px;
+                background: linear-gradient(90deg, rgba(0, 0, 255, .25), blue 40%, lime 65%, red); }
+  .legend-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  #hint, #updated { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+  /* phones: bottom sheet, bigger touch targets */
+  @media (max-width: 640px) {
+    #panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 70vh;
+             border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+    .leaflet-bottom { bottom: 64px; }
+    .seg button { padding: 10px 0; }
+    .cat { padding: 10px 8px; }
+    #toggle { width: 40px; height: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #progress { animation: none; background-size: 100% 100%; }
+    #toggle span { transition: none; }
+  }
 </style>
 </head>
 <body>
-<div id="map"></div>
-<div id="panel">
-  <h1>Event Heat Map</h1>
-  <label>From <input type="date" id="start"></label>
-  <label>To <input type="date" id="end"></label>
-  <div>
-    <button type="button" data-days="1">24 h</button>
-    <button type="button" data-days="7">7 days</button>
-    <button type="button" data-days="30">30 days</button>
+<div id="map" role="application" aria-label="Event heat map"></div>
+
+<aside id="panel" aria-label="Map filters">
+  <header>
+    <div>
+      <h1>Event Heat Map</h1>
+      <div id="status" role="status">Loading…</div>
+    </div>
+    <button type="button" id="toggle" aria-controls="body" aria-expanded="true" aria-label="Show or hide filters">
+      <span aria-hidden="true">▴</span>
+    </button>
+  </header>
+  <div id="progress" aria-hidden="true"></div>
+  <div id="body">
+    <section>
+      <h2>Time range</h2>
+      <div class="seg" role="group" aria-label="Quick range">
+        <button type="button" data-days="1" aria-pressed="false">24 h</button>
+        <button type="button" data-days="7" aria-pressed="false">7 days</button>
+        <button type="button" data-days="30" aria-pressed="false">30 days</button>
+      </div>
+      <div class="dates">
+        <label>From <input type="date" id="start"></label>
+        <label>To <input type="date" id="end"></label>
+      </div>
+    </section>
+    <section>
+      <h2>Categories</h2>
+      <div id="cats"></div>
+    </section>
+    <section>
+      <h2>Density</h2>
+      <div class="legend-bar"></div>
+      <div class="legend-scale"><span>Fewer</span><span>More</span></div>
+      <p id="hint"></p>
+      <p id="updated"></p>
+    </section>
   </div>
-  <fieldset id="cats"><legend>Categories</legend></fieldset>
-  <div id="status" role="status">Loading…</div>
-</div>
+</aside>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
@@ -44,10 +142,12 @@
 <script>
 const POINTS_ZOOM = 8;  // at or above this zoom, also draw individual events
 const COLORS = { disaster: '#ff9f1c', civil: '#ffe066', crime: '#ff4d4d', conflict: '#d65bff' };
+const GROUPS = { disaster: 'Natural hazards', news: 'News-coded unrest (GDELT)' };
 const $ = id => document.getElementById(id);
 const labels = {};
 
-const map = L.map('map', { worldCopyJump: true }).setView([20, 0], 2);
+const map = L.map('map', { worldCopyJump: true, zoomControl: false }).setView([20, 0], 2);
+L.control.zoom({ position: 'topright' }).addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
@@ -56,23 +156,39 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 const heat = L.heatLayer([], { radius: 16, blur: 14, maxZoom: 0, max: 3 }).addTo(map);
 const points = L.layerGroup().addTo(map);
 
+// ---- panel: sidebar on desktop, bottom sheet (collapsed at start) on phones
+function setCollapsed(c) {
+  $('panel').classList.toggle('collapsed', c);
+  $('toggle').setAttribute('aria-expanded', String(!c));
+}
+$('toggle').addEventListener('click', () => setCollapsed(!$('panel').classList.contains('collapsed')));
+setCollapsed(matchMedia('(max-width: 640px)').matches);
+
+// ---- time range
 const day = d => d.toISOString().slice(0, 10);
+function syncDates(days) {
+  $('end').min = $('start').value;
+  $('start').max = $('end').value;
+  document.querySelectorAll('[data-days]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.days === days)));
+  refresh();
+}
 function setRange(days) {
   const end = new Date();
   $('end').value = day(end);
   $('start').value = day(new Date(end - (days - 1) * 864e5));
-  refresh();
+  syncDates(days);
 }
 
 function popup(e) {
   const div = document.createElement('div');  // built with textContent: titles come from outside feeds
   const b = document.createElement('b');
+  const small = document.createElement('small');
   b.textContent = labels[e.category];
-  div.append(b, document.createElement('br'), e.title || '', document.createElement('br'),
-             `${e.event_time} UTC${e.detail ? ' · ' + e.detail : ''} · ${e.source}`);
+  small.textContent = `${e.event_time} UTC${e.detail ? ' · ' + e.detail : ''} · ${e.source}`;
+  div.append(b, e.title || '', document.createElement('br'), small);
   if (/^https?:\/\//.test(e.url || '')) {
     const a = document.createElement('a');
-    a.href = e.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Source';
+    a.href = e.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Source ↗';
     div.append(document.createElement('br'), a);
   }
   return div;
@@ -84,10 +200,15 @@ function refresh() { clearTimeout(timer); timer = setTimeout(load, 250); }  // d
 async function load() {
   const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value);
   const id = ++seq;
-  if (!cats.length) { heat.setLatLngs([]); points.clearLayers(); $('status').textContent = 'No categories selected.'; return; }
+  if (!cats.length) {
+    heat.setLatLngs([]); points.clearLayers();
+    $('status').textContent = 'No categories selected'; $('hint').textContent = '';
+    return;
+  }
   const q = new URLSearchParams({ start: $('start').value, end: $('end').value, categories: cats.join(','),
                                   bbox: map.getBounds().toBBoxString(), zoom: map.getZoom() });
   const showPoints = map.getZoom() >= POINTS_ZOOM;
+  $('panel').classList.add('loading');
   try {
     const [cells, evs] = await Promise.all([
       fetch('/api/heatmap?' + q).then(r => r.ok ? r.json() : Promise.reject(r.statusText)),
@@ -98,34 +219,59 @@ async function load() {
     heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
     points.clearLayers();
     for (const e of evs) {
-      L.circleMarker([e.lat, e.lng], { radius: 5, weight: 1, color: '#000', fillOpacity: .9,
+      L.circleMarker([e.lat, e.lng], { radius: 6, weight: 1, color: '#000', fillOpacity: .9,
                                        fillColor: COLORS[e.category.split('.')[0]] })
         .bindPopup(popup(e)).addTo(points);
     }
     const total = cells.reduce((s, c) => s + c[2], 0);
-    $('status').textContent = `${total.toLocaleString()} events in view` +
-      (showPoints ? ` · ${evs.length} points shown` : ` · zoom to ${POINTS_ZOOM}+ for individual events`);
+    $('status').textContent = `${total.toLocaleString()} events in view`;
+    $('hint').textContent = showPoints ? `${evs.length.toLocaleString()} individual events shown. Tap a dot for details.`
+                                       : `Zoom in to level ${POINTS_ZOOM}+ to see individual events.`;
   } catch (err) {
     if (id === seq) $('status').textContent = 'Error loading data: ' + err;
+  } finally {
+    if (id === seq) $('panel').classList.remove('loading');
   }
 }
 
+function category(c) {
+  const l = document.createElement('label');
+  l.className = 'cat' + (c.count ? '' : ' empty');
+  const i = Object.assign(document.createElement('input'), { type: 'checkbox', value: c.id, checked: c.count > 0 });
+  const dot = Object.assign(document.createElement('span'), { className: 'dot' });
+  dot.style.background = COLORS[c.id.split('.')[0]];
+  const name = Object.assign(document.createElement('span'), { textContent: c.label });
+  const n = Object.assign(document.createElement('span'), { className: 'n', textContent: c.count.toLocaleString() });
+  l.append(i, dot, name, n);
+  return l;
+}
+
 fetch('/api/meta').then(r => r.json()).then(m => {
-  for (const c of m.categories) {
-    labels[c.id] = c.label;
-    const l = document.createElement('label');
-    const i = Object.assign(document.createElement('input'), { type: 'checkbox', value: c.id, checked: c.count > 0 });
-    const n = Object.assign(document.createElement('span'), { className: 'count', textContent: ` (${c.count.toLocaleString()})` });
-    l.append(i, ' ' + c.label, n);
-    $('cats').append(l);
+  for (const [g, title] of Object.entries(GROUPS)) {
+    const box = Object.assign(document.createElement('div'), { className: 'group' });
+    const head = Object.assign(document.createElement('div'), { className: 'group-head' });
+    head.append(Object.assign(document.createElement('span'), { textContent: title }));
+    for (const [text, on] of [['All', true], ['None', false]]) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'link', textContent: text });
+      b.setAttribute('aria-label', `${text} ${title}`);
+      b.addEventListener('click', () => { box.querySelectorAll('input').forEach(i => { i.checked = on; }); refresh(); });
+      head.append(b);
+    }
+    box.append(head);
+    for (const c of m.categories) {
+      labels[c.id] = c.label;
+      if ((c.id.startsWith('disaster.') ? 'disaster' : 'news') === g) box.append(category(c));
+    }
+    $('cats').append(box);
   }
   if (!m.last) { $('status').textContent = 'No data yet. Run: python ingest.py'; return; }
+  $('updated').textContent = `Data from ${m.first.slice(0, 10)} to ${m.last.slice(0, 16)} UTC`;
   setRange(7);
-});
+}).catch(err => { $('status').textContent = 'Error loading data: ' + err; });
 
 $('cats').addEventListener('change', refresh);
-$('start').addEventListener('change', refresh);
-$('end').addEventListener('change', refresh);
+$('start').addEventListener('change', () => syncDates(0));
+$('end').addEventListener('change', () => syncDates(0));
 document.querySelectorAll('[data-days]').forEach(b => b.addEventListener('click', () => setRange(+b.dataset.days)));
 map.on('moveend', refresh);
 </script>
