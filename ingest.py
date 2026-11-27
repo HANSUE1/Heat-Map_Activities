@@ -1,4 +1,4 @@
-"""Pull events from USGS, NASA EONET, GDACS and GDELT into the local store.
+"""Pull events from USGS, NASA EONET, NASA FIRMS, GDACS, Smithsonian GVP, NWS and GDELT into the local store.
 
 Idempotent: re-running replaces events it has seen. Schedule it every 15-60 min
 (Windows Task Scheduler / cron), e.g.  python ingest.py --days 2 --gdelt-hours 1
@@ -72,6 +72,11 @@ def iso(s):
     return ts(datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=timezone.utc))
 
 
+def centroid(ring):
+    """(lng, lat) average of a GeoJSON polygon's outer ring."""
+    return sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+
+
 # ---- USGS -------------------------------------------------------------------
 
 def parse_usgs(fc):
@@ -115,8 +120,7 @@ def parse_eonet(data):
         if g["type"] == "Point":
             lng, lat = g["coordinates"][:2]
         else:  # Polygon: average of the outer ring
-            ring = g["coordinates"][0]
-            lng, lat = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+            lng, lat = centroid(g["coordinates"][0])
         mag = g.get("magnitudeValue")
         yield {
             "source": source, "source_id": sid, "category": cat, "event_time": iso(g["date"]),
@@ -167,6 +171,79 @@ def fetch_gdacs():
     return list(rows.values())
 
 
+# ---- NASA FIRMS (satellite fire hotspots) -----------------------------------
+
+# Public keyless files. The area API needs a MAP_KEY. Only 24h / 48h / 7d windows exist.
+FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_{}.csv"
+
+
+def parse_firms(text, min_conf=80):
+    for r in csv.DictReader(io.StringIO(text)):
+        if int(r["confidence"]) < min_conf:  # low-confidence pixels are often sun glint or hot bare ground
+            continue
+        t = datetime.strptime(r["acq_date"] + r["acq_time"].zfill(4), "%Y-%m-%d%H%M").replace(tzinfo=timezone.utc)
+        yield {
+            "source": "firms", "source_id": f"{r['satellite']}{r['acq_date']}{r['acq_time']}:{r['latitude']},{r['longitude']}",
+            "category": "disaster.fire_hotspot", "event_time": ts(t),
+            "lat": float(r["latitude"]), "lng": float(r["longitude"]), "title": "Satellite fire detection (MODIS)",
+            "detail": f"{r['frp']} MW, {r['confidence']}% confidence", "url": "https://firms.modaps.eosdis.nasa.gov/map/",
+        }
+
+
+def fetch_firms(days):
+    window = "24h" if days <= 1 else "48h" if days <= 2 else "7d"
+    return list(parse_firms(get(FIRMS_URL.format(window)).decode()))
+
+
+# ---- Smithsonian GVP weekly volcanic activity report -------------------------
+
+GVP_FEED = "https://volcano.si.edu/news/WeeklyVolcanoRSS.xml"
+
+
+def parse_gvp_rss(xml):
+    for it in ET.fromstring(xml).iter("item"):
+        point = it.findtext("{http://www.georss.org/georss}point")
+        if not point:
+            continue
+        lat, lng = map(float, point.split())
+        t = parsedate_to_datetime(it.findtext("pubDate"))
+        guid = it.findtext("guid") or ""
+        yield {  # the guid names the volcano, not the week: add the date so each weekly report is its own row
+            "source": "gvp", "source_id": f"{guid.rsplit('#', 1)[-1]}:{t:%Y-%m-%d}", "category": "disaster.volcano",
+            "event_time": ts(t), "lat": lat, "lng": lng, "title": it.findtext("title"),
+            "detail": "Weekly volcanic activity report", "url": guid or it.findtext("link"),
+        }
+
+
+# ---- US National Weather Service alerts ---------------------------------------
+
+NWS_URL = "https://api.weather.gov/alerts/active?status=actual&severity=Severe,Extreme"
+NWS_STORM_WORDS = ("tornado", "thunderstorm", "hurricane", "tropical", "storm", "wind", "blizzard", "surge")
+
+
+def nws_category(event):
+    e = event.lower()
+    if "flood" in e:
+        return "disaster.flood"
+    if "fire" in e:
+        return "disaster.wildfire"
+    return "disaster.storm" if any(w in e for w in NWS_STORM_WORDS) else "disaster.other"
+
+
+def parse_nws(fc):
+    for f in fc["features"]:
+        g, p = f["geometry"], f["properties"]
+        # shortcut: zone-only alerts (most watches/advisories) have no shape; each zone needs its own request.
+        if not g:
+            continue
+        lng, lat = centroid(g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"][0][0])
+        yield {
+            "source": "nws", "source_id": p["id"], "category": nws_category(p["event"]),
+            "event_time": ts(datetime.fromisoformat(p.get("onset") or p["sent"])), "lat": lat, "lng": lng,
+            "title": p.get("headline") or p["event"], "detail": f"{p['event']}, {p['severity']}", "url": f.get("id"),
+        }
+
+
 # ---- GDELT 2.0 events (news) -----------------------------------------------
 
 def parse_gdelt_row(r):
@@ -182,9 +259,14 @@ def parse_gdelt_row(r):
     }
 
 
-def _gdelt_file(stamp):
+GDELT = "https://data.gdeltproject.org/gdeltv2/"
+# English stream, plus the translingual stream: news in 65 other languages, machine-translated by GDELT
+GDELT_FEEDS = (("lastupdate.txt", ".export.CSV.zip"), ("lastupdate-translation.txt", ".translation.export.CSV.zip"))
+
+
+def _gdelt_file(name):
     try:
-        data = get(f"https://data.gdeltproject.org/gdeltv2/{stamp}.export.CSV.zip")
+        data = get(GDELT + name)
     except urllib.error.HTTPError:
         return []  # GDELT occasionally skips a 15-min slot
     z = zipfile.ZipFile(io.BytesIO(data))
@@ -194,16 +276,18 @@ def _gdelt_file(stamp):
 
 
 def fetch_gdelt(hours):
-    latest = get("https://data.gdeltproject.org/gdeltv2/lastupdate.txt").split()[2].decode()
-    t = datetime.strptime(latest.rsplit("/", 1)[1][:14], "%Y%m%d%H%M%S")
-    stamps = [(t - timedelta(minutes=15 * i)).strftime("%Y%m%d%H%M%S") for i in range(hours * 4)]
+    names = []
+    for feed, suffix in GDELT_FEEDS:
+        latest = get(GDELT + feed).split()[2].decode()
+        t = datetime.strptime(latest.rsplit("/", 1)[1][:14], "%Y%m%d%H%M%S")
+        names += [f"{t - timedelta(minutes=15 * i):%Y%m%d%H%M%S}{suffix}" for i in range(hours * 4)]
     with ThreadPoolExecutor(8) as pool:
-        return [row for rows in pool.map(_gdelt_file, stamps) for row in rows]
+        return [row for rows in pool.map(_gdelt_file, names) for row in rows]
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--days", type=int, default=30, help="window for USGS / EONET (default 30); GDACS RSS is always ~7 days + ongoing")
+    ap.add_argument("--days", type=int, default=30, help="window for USGS / EONET (default 30); FIRMS caps at 7 days, GDACS RSS is always ~7 days + ongoing")
     ap.add_argument("--gdelt-hours", type=int, default=24, help="GDELT news backfill, 4 files per hour (default 24)")
     ap.add_argument("--min-mag", type=float, default=2.5, help="USGS minimum magnitude (default 2.5)")
     a = ap.parse_args()
@@ -213,7 +297,10 @@ def main():
     jobs = {
         "usgs": lambda: fetch_usgs(start, end, a.min_mag),
         "eonet": lambda: fetch_eonet(start, end),
+        "firms": lambda: fetch_firms(a.days),
         "gdacs": fetch_gdacs,
+        "gvp": lambda: list(parse_gvp_rss(get(GVP_FEED))),
+        "nws": lambda: list(parse_nws(json.loads(get(NWS_URL)))),
         "gdelt": lambda: fetch_gdelt(a.gdelt_hours),
     }
     con = store.connect()

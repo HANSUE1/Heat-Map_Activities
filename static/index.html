@@ -237,7 +237,9 @@ async function load() {
 function category(c) {
   const l = document.createElement('label');
   l.className = 'cat' + (c.count ? '' : ' empty');
-  const i = Object.assign(document.createElement('input'), { type: 'checkbox', value: c.id, checked: c.count > 0 });
+  // satellite hotspots outnumber everything else ~50:1, so they start off to keep the other layers readable
+  const checked = c.count > 0 && c.id !== 'disaster.fire_hotspot';
+  const i = Object.assign(document.createElement('input'), { type: 'checkbox', value: c.id, checked });
   const dot = Object.assign(document.createElement('span'), { className: 'dot' });
   dot.style.background = COLORS[c.id.split('.')[0]];
   const name = Object.assign(document.createElement('span'), { textContent: c.label });

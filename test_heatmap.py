@@ -49,6 +49,37 @@ class Parsers(unittest.TestCase):
         self.assertEqual((e["source_id"], e["category"], e["lat"], e["lng"], e["event_time"], e["detail"]),
                          ("WF1034058", "disaster.wildfire", -17.5, 128.25, "2026-11-26 15:26:44", "Green alert"))
 
+    def test_firms_drops_low_confidence(self):
+        text = ("latitude,longitude,brightness,scan,track,acq_date,acq_time,satellite,confidence,version,bright_t31,frp,daynight\n"
+                "8.78987,-66.97878,313.49,1.19,1.08,2026-11-26,0045,T,85,6.1NRT,296.98,10.58,N\n"
+                "9.22694,-64.05855,304.64,1.01,1,2026-11-26,0045,T,61,6.1NRT,292.3,4.22,N\n")
+        (e,) = ingest.parse_firms(text)
+        self.assertEqual((e["category"], e["lat"], e["lng"], e["event_time"]),
+                         ("disaster.fire_hotspot", 8.78987, -66.97878, "2026-11-26 00:45:00"))
+
+    def test_gvp_rss_one_row_per_volcano_week(self):
+        xml = b"""<rss xmlns:georss="http://www.georss.org/georss"><channel>
+          <item><title>Mayon (Philippines) - Report</title><guid>https://volcano.si.edu/reports_weekly.cfm#vn_273030</guid>
+            <pubDate>Thu, 19 Nov 2026 03:26:11 -0400</pubDate><georss:point>13.2570 123.6850</georss:point></item>
+          <item><title>no point</title><pubDate>Thu, 19 Nov 2026 03:26:11 -0400</pubDate></item>
+        </channel></rss>"""
+        (e,) = ingest.parse_gvp_rss(xml)
+        self.assertEqual((e["source_id"], e["lat"], e["lng"], e["event_time"]),
+                         ("vn_273030:2026-11-19", 13.257, 123.685, "2026-11-19 07:26:11"))
+
+    def test_nws_keeps_polygon_alerts_only(self):
+        props = {"id": "urn:1", "event": "Flash Flood Warning", "severity": "Severe", "headline": "FFW",
+                 "sent": "2026-11-27T08:09:00-08:00", "onset": None}
+        fc = {"features": [
+            {"id": "https://api.weather.gov/alerts/urn:1", "properties": props,
+             "geometry": {"type": "Polygon", "coordinates": [[[-120, 38], [-118, 38], [-118, 40], [-120, 40]]]}},
+            {"id": "x", "properties": {**props, "id": "urn:2"}, "geometry": None},
+        ]}
+        (e,) = ingest.parse_nws(fc)
+        self.assertEqual((e["category"], e["lng"], e["lat"], e["event_time"]),
+                         ("disaster.flood", -119, 39, "2026-11-27 16:09:00"))
+        self.assertEqual(ingest.nws_category("Tornado Warning"), "disaster.storm")
+
 
 class Store(unittest.TestCase):
     def setUp(self):

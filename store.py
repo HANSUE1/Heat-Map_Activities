@@ -9,6 +9,7 @@ DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.absp
 CATEGORIES = {
     "disaster.earthquake": "Earthquake",
     "disaster.wildfire": "Wildfire",
+    "disaster.fire_hotspot": "Fire hotspot (satellite)",
     "disaster.storm": "Severe storm / cyclone",
     "disaster.flood": "Flood",
     "disaster.volcano": "Volcano",
