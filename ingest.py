@@ -8,6 +8,7 @@ import argparse
 import csv
 import io
 import json
+import re
 import ssl
 import sys
 import urllib.error
@@ -326,6 +327,13 @@ def fetch_police(name, start):
 
 # ---- GDELT 2.0 events (news) -----------------------------------------------
 
+def headline(url):
+    """News URLs usually end in a headline slug: '/2026/11/police-arrest-two-after-stabbing.html' -> 'Police arrest two after stabbing'."""
+    seg = max(urlparse(url or "").path.split("/"), key=len, default="")
+    words = [w for w in re.split(r"[-_+.]+", re.sub(r"\.\w{2,5}$", "", seg)) if w and not w.isdigit()]
+    return " ".join(words).capitalize() if len(words) >= 4 else None  # shorter slugs are usually ids, not headlines
+
+
 def gdelt_category(root, code):
     if root == "18":
         return next((cat for prefix, cat in GDELT_ASSAULT if code.startswith(prefix)), "crime.violent")
@@ -343,7 +351,7 @@ def parse_gdelt_row(r):
     return {
         "source": "gdelt", "source_id": r[0], "category": cat,
         "event_time": ts(datetime.strptime(r[59], "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)),
-        "lat": float(r[56]), "lng": float(r[57]), "title": r[52], "detail": f"CAMEO {r[26]}", "url": r[60],
+        "lat": float(r[56]), "lng": float(r[57]), "title": headline(r[60]) or r[52], "detail": r[52], "url": r[60],
     }
 
 
@@ -376,7 +384,8 @@ def fetch_gdelt(hours):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--days", type=int, default=30, help="window for USGS / EONET (default 30); FIRMS caps at 7 days, GDACS RSS is always ~7 days + ongoing")
-    ap.add_argument("--gdelt-hours", type=int, default=24, help="GDELT news backfill, 4 files per hour (default 24)")
+    ap.add_argument("--gdelt-hours", type=int, default=168,
+                    help="GDELT news backfill, 8 files per hour (default 168 = 7 days, matches the map's default range)")
     ap.add_argument("--min-mag", type=float, default=2.5, help="USGS minimum magnitude (default 2.5)")
     a = ap.parse_args()
 

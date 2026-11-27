@@ -5,7 +5,7 @@ You can filter it by date range and by category. It needs only Python 3.10+ and 
 If `certifi` is installed, ingest uses it for TLS.
 
 ```
-python ingest.py     # pull the last 30 days of disasters and 24 h of GDELT news into events.db (takes a few minutes)
+python ingest.py     # pull the last 30 days of disasters and crime, and 7 days of GDELT news, into events.db (5-15 min)
 python server.py     # open http://localhost:8000
 ```
 
@@ -33,6 +33,7 @@ Meteoalarm (EU weather warnings) has no coordinates, only region codes.
 - `store.py` holds the SQLite schema, the shared category taxonomy, filter validation and queries.
   `/api/heatmap` groups events into grid cells about 4 px wide at the requested zoom, so the browser never receives raw points at a global view.
 - `server.py` is a stdlib HTTP server that serves `static/` and `/api/meta`, `/api/heatmap` and `/api/events`.
-- `static/index.html` is a Leaflet + leaflet.heat page. From zoom 8 it also draws individual events, with links to their sources.
+- `static/index.html` is a Leaflet + leaflet.heat page. Its "Reports in view" list shows the newest 100 events in the current view at any zoom. From zoom 6 it also draws events as dots. News titles come from the article URL slug.
+- After you change `store.py` or pull new code, restart `server.py`: it loads the category list once at start.
 
 Tests: `python -m unittest -v`

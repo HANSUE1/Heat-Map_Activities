@@ -33,6 +33,12 @@ class Parsers(unittest.TestCase):
         self.assertEqual(cat("17", "173"), "crime.arrest")
         self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(root="17")))  # 171, not an arrest
 
+    def test_headline_from_url_slug(self):
+        self.assertEqual(ingest.headline("https://x.com/2026/11/27/police-arrest-two-after-stabbing.html"), "Police arrest two after stabbing")
+        self.assertEqual(ingest.headline("https://x.co.uk/news/26768250.home-office-responds-to-plans"), "Home office responds to plans")
+        self.assertIsNone(ingest.headline("https://allafrica.com/stories/202611270131.html"))
+        self.assertEqual(ingest.parse_gdelt_row(gdelt_row())["title"], "Paris, France")  # no slug: falls back to the place
+
     def test_crime_category_keywords(self):
         cases = {"CRIMINAL SEXUAL ASSAULT": "crime.sexual", "BATTERY": "crime.violent", "Motor Vehicle Theft": "crime.vehicle_theft",
                  "Theft From Motor Vehicle": "crime.theft", "DECEPTIVE PRACTICE": "crime.fraud", "CRIMINAL DAMAGE": "crime.vandalism",
