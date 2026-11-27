@@ -7,6 +7,7 @@ import argparse
 import csv
 import io
 import json
+import ssl
 import sys
 import urllib.error
 import urllib.request
@@ -17,6 +18,11 @@ from datetime import datetime, timedelta, timezone
 import store
 
 UA = {"User-Agent": "heatmap-activities/0.1"}
+try:  # Windows' store can reject newer Let's Encrypt chains (EONET); certifi's bundle accepts them
+    import certifi
+    TLS = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    TLS = None
 
 EONET_CATS = {
     "wildfires": "disaster.wildfire",
@@ -41,9 +47,18 @@ GDELT_CATS = {
 }
 
 
-def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
-        return r.read()
+def get(url, tries=3):
+    for i in range(tries):
+        try:  # GDACS is slow and sometimes stalls; a retry usually goes through
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90, context=TLS) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            # GDACS reports its own DB-pool timeouts as 400; 404 (missing GDELT slot) is final
+            if e.code not in (400, 429, 500, 502, 503, 504) or i == tries - 1:
+                raise
+        except (TimeoutError, ConnectionError):
+            if i == tries - 1:
+                raise
 
 
 def ts(dt):

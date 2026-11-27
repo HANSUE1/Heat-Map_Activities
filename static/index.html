@@ -8,6 +8,7 @@
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <style>
   html, body, #map { height: 100%; margin: 0; }
+  .leaflet-tile-pane { filter: grayscale(1) brightness(.8); }  /* let heat colors stand out */
   body { font: 14px/1.4 system-ui, sans-serif; }
   #panel { position: absolute; z-index: 1000; top: 10px; left: 54px; width: 250px; max-height: calc(100% - 40px);
            overflow: auto; padding: 12px 14px; background: rgba(20,22,28,.92); color: #e8e8e8; border-radius: 8px; }
@@ -47,12 +48,12 @@ const $ = id => document.getElementById(id);
 const labels = {};
 
 const map = L.map('map', { worldCopyJump: true }).setView([20, 0], 2);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-  subdomains: 'abcd', maxZoom: 19,
-  attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
 // maxZoom 0 turns off leaflet.heat's zoom scaling: the server already aggregates per zoom.
-const heat = L.heatLayer([], { radius: 20, blur: 18, maxZoom: 0, max: 1 }).addTo(map);
+// max 3: overlapping cells add up, so only dense clusters reach red.
+const heat = L.heatLayer([], { radius: 16, blur: 14, maxZoom: 0, max: 3 }).addTo(map);
 const points = L.layerGroup().addTo(map);
 
 const day = d => d.toISOString().slice(0, 10);
