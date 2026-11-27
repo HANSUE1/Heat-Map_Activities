@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Heat Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  body { font: 14px/1.4 system-ui, sans-serif; }
+  #panel { position: absolute; z-index: 1000; top: 10px; left: 54px; width: 250px; max-height: calc(100% - 40px);
+           overflow: auto; padding: 12px 14px; background: rgba(20,22,28,.92); color: #e8e8e8; border-radius: 8px; }
+  #panel h1 { font-size: 16px; margin: 0 0 10px; }
+  #panel label { display: block; margin: 3px 0; }
+  #panel input[type=date] { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+  #panel fieldset { border: 0; padding: 0; margin: 10px 0 0; }
+  #panel legend { font-weight: 600; margin-bottom: 4px; }
+  #panel button { margin: 0 4px 6px 0; }
+  .count { color: #999; }
+  #status { margin-top: 10px; color: #aaa; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <h1>Event Heat Map</h1>
+  <label>From <input type="date" id="start"></label>
+  <label>To <input type="date" id="end"></label>
+  <div>
+    <button type="button" data-days="1">24 h</button>
+    <button type="button" data-days="7">7 days</button>
+    <button type="button" data-days="30">30 days</button>
+  </div>
+  <fieldset id="cats"><legend>Categories</legend></fieldset>
+  <div id="status" role="status">Loading…</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"
+        integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin=""></script>
+<script>
+const POINTS_ZOOM = 8;  // at or above this zoom, also draw individual events
+const COLORS = { disaster: '#ff9f1c', civil: '#ffe066', crime: '#ff4d4d', conflict: '#d65bff' };
+const $ = id => document.getElementById(id);
+const labels = {};
+
+const map = L.map('map', { worldCopyJump: true }).setView([20, 0], 2);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  subdomains: 'abcd', maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+}).addTo(map);
+// maxZoom 0 turns off leaflet.heat's zoom scaling: the server already aggregates per zoom.
+const heat = L.heatLayer([], { radius: 20, blur: 18, maxZoom: 0, max: 1 }).addTo(map);
+const points = L.layerGroup().addTo(map);
+
+const day = d => d.toISOString().slice(0, 10);
+function setRange(days) {
+  const end = new Date();
+  $('end').value = day(end);
+  $('start').value = day(new Date(end - (days - 1) * 864e5));
+  refresh();
+}
+
+function popup(e) {
+  const div = document.createElement('div');  // built with textContent: titles come from outside feeds
+  const b = document.createElement('b');
+  b.textContent = labels[e.category];
+  div.append(b, document.createElement('br'), e.title || '', document.createElement('br'),
+             `${e.event_time} UTC${e.detail ? ' · ' + e.detail : ''} · ${e.source}`);
+  if (/^https?:\/\//.test(e.url || '')) {
+    const a = document.createElement('a');
+    a.href = e.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Source';
+    div.append(document.createElement('br'), a);
+  }
+  return div;
+}
+
+let seq = 0, timer;
+function refresh() { clearTimeout(timer); timer = setTimeout(load, 250); }  // debounce pans and clicks
+
+async function load() {
+  const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value);
+  const id = ++seq;
+  if (!cats.length) { heat.setLatLngs([]); points.clearLayers(); $('status').textContent = 'No categories selected.'; return; }
+  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, categories: cats.join(','),
+                                  bbox: map.getBounds().toBBoxString(), zoom: map.getZoom() });
+  const showPoints = map.getZoom() >= POINTS_ZOOM;
+  try {
+    const [cells, evs] = await Promise.all([
+      fetch('/api/heatmap?' + q).then(r => r.ok ? r.json() : Promise.reject(r.statusText)),
+      showPoints ? fetch('/api/events?' + q).then(r => r.json()) : [],
+    ]);
+    if (id !== seq) return;  // a newer request superseded this one
+    const max = Math.log1p(cells.reduce((m, c) => Math.max(m, c[2]), 1));
+    heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
+    points.clearLayers();
+    for (const e of evs) {
+      L.circleMarker([e.lat, e.lng], { radius: 5, weight: 1, color: '#000', fillOpacity: .9,
+                                       fillColor: COLORS[e.category.split('.')[0]] })
+        .bindPopup(popup(e)).addTo(points);
+    }
+    const total = cells.reduce((s, c) => s + c[2], 0);
+    $('status').textContent = `${total.toLocaleString()} events in view` +
+      (showPoints ? ` · ${evs.length} points shown` : ` · zoom to ${POINTS_ZOOM}+ for individual events`);
+  } catch (err) {
+    if (id === seq) $('status').textContent = 'Error loading data: ' + err;
+  }
+}
+
+fetch('/api/meta').then(r => r.json()).then(m => {
+  for (const c of m.categories) {
+    labels[c.id] = c.label;
+    const l = document.createElement('label');
+    const i = Object.assign(document.createElement('input'), { type: 'checkbox', value: c.id, checked: c.count > 0 });
+    const n = Object.assign(document.createElement('span'), { className: 'count', textContent: ` (${c.count.toLocaleString()})` });
+    l.append(i, ' ' + c.label, n);
+    $('cats').append(l);
+  }
+  if (!m.last) { $('status').textContent = 'No data yet. Run: python ingest.py'; return; }
+  setRange(7);
+});
+
+$('cats').addEventListener('change', refresh);
+$('start').addEventListener('change', refresh);
+$('end').addEventListener('change', refresh);
+document.querySelectorAll('[data-days]').forEach(b => b.addEventListener('click', () => setRange(+b.dataset.days)));
+map.on('moveend', refresh);
+</script>
+</body>
+</html>
