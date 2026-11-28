@@ -1,4 +1,5 @@
-"""Natural hazards: USGS earthquakes, NASA EONET, GDACS, NASA FIRMS hotspots, Smithsonian GVP volcanoes, NWS alerts."""
+"""Natural hazards: USGS and EMSC earthquakes, NASA EONET, GDACS, NASA FIRMS hotspots, Smithsonian GVP volcanoes,
+NWS alerts, and severe official warnings worldwide from the IFRC Alert Hub."""
 import csv
 import io
 import json
@@ -185,3 +186,86 @@ def parse_nws(fc):
             "event_time": ts(datetime.fromisoformat(p.get("onset") or p["sent"])), "lat": lat, "lng": lng,
             "title": p.get("headline") or p["event"], "detail": f"{p['event']}, {p['severity']}", "url": f.get("id"),
         }
+
+
+# ---- EMSC (European-Mediterranean Seismological Centre) ----------------------
+
+EMSC_URL = "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=20000&start={}&end={}&minmag={}"
+
+
+def parse_emsc(fc, usgs_rows=()):
+    """EMSC quakes that USGS does not already have: EMSC republishes NEIC (= USGS) solutions, and its own
+    solution of a quake USGS also located lands within ~2 min and ~1 degree of it."""
+    usgs = [(datetime.fromisoformat(r["event_time"]).replace(tzinfo=timezone.utc), r["lat"], r["lng"]) for r in usgs_rows]
+    for f in fc["features"]:
+        p = f["properties"]
+        if p.get("auth") == "NEIC":
+            continue
+        t = datetime.fromisoformat(p["time"].replace("Z", "+00:00"))
+        if any(abs((t - ut).total_seconds()) < 120 and abs(p["lat"] - la) < 1 and abs(p["lon"] - lo) < 1 for ut, la, lo in usgs):
+            continue
+        yield {
+            "source": "emsc", "source_id": p["unid"], "category": "disaster.earthquake", "event_time": ts(t),
+            "lat": p["lat"], "lng": p["lon"], "title": (p.get("flynn_region") or "Earthquake").title(),
+            "detail": f"M{p['mag']} ({p.get('auth') or 'EMSC'})" if p.get("mag") is not None else None,
+            "url": f"https://www.seismicportal.eu/eventdetails.html?unid={p['unid']}",
+        }
+
+
+def fetch_emsc(start, end, min_mag):
+    fc = json.loads(get(EMSC_URL.format(f"{start:%Y-%m-%dT%H:%M:%S}", f"{end:%Y-%m-%dT%H:%M:%S}", min_mag)))
+    return list(parse_emsc(fc, fetch_usgs(start, end, min_mag)))
+
+
+# ---- IFRC Alert Hub (official CAP warnings from national agencies worldwide) ---
+
+ALERTHUB_URL = "https://alerthub-api.ifrc.org/graphql/"
+ALERTHUB_QUERY = """query ($offset: Int!) { public { alerts(pagination: {limit: 100, offset: $offset},
+  filters: {infos: {severity: [SEVERE, EXTREME]}}) { count items { id sent url country { iso3 } admin1s { bbox }
+  info { event category severityDisplay headline senderName areas { areaDesc polygons { value } circles { value } } } } } } }"""
+ALERTHUB_CATS = {"FIRE": "disaster.wildfire", "GEO": "disaster.other", "MET": "disaster.storm"}
+
+
+def cap_point(area, admin1s):
+    """(lat, lng) of a CAP alert: its polygon's centre, its circle's centre, or its province's box. CAP writes 'lat,lon'."""
+    for poly in area.get("polygons") or []:
+        pts = [tuple(map(float, p.split(","))) for p in poly["value"].split()]
+        return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    for circle in area.get("circles") or []:
+        lat, lng = circle["value"].split()[0].split(",")
+        return float(lat), float(lng)
+    if len(admin1s) == 1 and admin1s[0].get("bbox"):  # one province: its box centre; a whole country is skipped
+        ring = admin1s[0]["bbox"]["coordinates"][0] if isinstance(admin1s[0]["bbox"], dict) else None
+        if ring:
+            lng, lat = centroid(ring)
+            return lat, lng
+    return None
+
+
+def parse_alerthub(items):
+    for a in items:
+        info = a.get("info") or {}
+        areas = info.get("areas") or [{}]
+        pt = cap_point(areas[0], a.get("admin1s") or [])
+        if not pt or (a.get("url") or "").startswith("https://api.weather.gov/"):  # US alerts come from the NWS source
+            continue
+        event = info.get("event") or ""
+        cat = nws_category(event) if nws_category(event) != "disaster.other" else ALERTHUB_CATS.get(info.get("category"), "disaster.other")
+        yield {
+            "source": "alerthub", "source_id": a["id"], "category": cat, "event_time": iso(a["sent"]),
+            "lat": pt[0], "lng": pt[1], "title": info.get("headline") or event,
+            "detail": f"{event}, {info.get('severityDisplay')} · {info.get('senderName') or (a.get('country') or {}).get('iso3')}"
+                      + (f" · {areas[0]['areaDesc']}" if areas[0].get("areaDesc") else ""),
+            "url": a.get("url"),
+        }
+
+
+def fetch_alerthub():
+    rows, offset = [], 0
+    while True:  # 100 per page; Severe + Extreme is a few hundred at a time
+        body = json.dumps({"query": ALERTHUB_QUERY, "variables": {"offset": offset}}).encode()
+        page = json.loads(get(ALERTHUB_URL, data=body, headers={"Content-Type": "application/json"}))["data"]["public"]["alerts"]
+        rows += parse_alerthub(page["items"])
+        offset += 100
+        if offset >= page["count"] or not page["items"]:
+            return rows

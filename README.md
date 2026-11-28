@@ -1,6 +1,6 @@
 # Event Heat Map
 
-A heat map of world events: earthquakes, wildfires, satellite fire hotspots, storms, floods, volcanoes, protests, conflict and crime (from the news worldwide, from police data in five US cities, and from public social media posts).
+A heat map of world events: earthquakes, wildfires, satellite fire hotspots, storms, floods, volcanoes, official severe-weather warnings, protests, conflict and crime (from the news worldwide, from police data in five US cities, and from public social media posts).
 You can filter it by date range and by category. It needs only Python 3.10+ and no packages.
 If `certifi` is installed, ingest uses it for TLS.
 
@@ -41,11 +41,14 @@ No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit
 | Source | Categories | Notes |
 |---|---|---|
 | USGS | earthquake | M2.5+ by default (`--min-mag`) |
+| EMSC (seismicportal.eu) | earthquake | Quakes USGS does not list, mostly Europe and the Mediterranean. EMSC's copies of USGS solutions, and its own solution of a quake USGS also has (within 2 min and ~1 degree), are dropped. |
 | NASA EONET | wildfire, storm, flood, volcano, drought, other | 30-day history. Events that EONET took from GDACS are stored under GDACS's own id, so they merge with the GDACS feed rows. |
 | GDACS | storm, flood, volcano, drought, wildfire | Read from the static RSS feeds (`rss.xml` lists ongoing events, `rss_7d.xml` the last 7 days), not the SEARCH API, which is often overloaded. Earthquakes are skipped because USGS covers them. |
 | NASA FIRMS | fire hotspot (satellite) | MODIS active-fire detections, confidence 80+. The public files cover 24 h, 48 h or 7 days only. Includes farm burns and gas flares, not only wildfires. |
 | Smithsonian GVP | volcano | Weekly Volcanic Activity Report RSS, one row per volcano per week. |
 | NWS (api.weather.gov) | flood, storm, wildfire, other | US only. Active Severe/Extreme alerts that carry a polygon (tornado, severe thunderstorm, flash flood). Zone-only alerts are skipped. |
+| IFRC Alert Hub (alerthub.ifrc.org) | storm, flood, wildfire, other | Official CAP warnings from national weather and hazard agencies worldwide, Severe and Extreme only. Placed by the warning's polygon or circle, or by its province when only one is named; country-wide alerts are skipped. US alerts come from NWS instead. |
+| ACLED (acleddata.com) | armed clashes, mass violence, protest | Optional: a free myACLED account with API access, set `ACLED_EMAIL` and `ACLED_PASSWORD`. Battles and explosions are armed clashes, violence against civilians is mass violence, protests and riots are protest. Updated weekly, dated by day. Region-level locations are dropped. Non-commercial use only; the map credits ACLED as its terms ask, and their terms limit publishing raw events, so check them before you share the map publicly. |
 | GDELT 2.0 events | protest (CAMEO 14), arrest (173), assault (18, split into kidnapping, sexual assault, homicide, bombing and other violence), armed clashes (19), mass violence (20) | Machine-coded from world news: the English stream plus the translingual stream (65 languages). Expect noise. Country-centroid locations are dropped. |
 | City police portals (Socrata) | homicide, assault, sexual assault, kidnapping, robbery, burglary, theft, vehicle theft, fraud, vandalism/arson, drugs, weapons, other | Official incident reports from Chicago, San Francisco, Seattle, Dallas and Montgomery County MD. Mapped by keyword from each city's offense names (`CRIME_WORDS` in `sources/police.py`). Non-crime reports such as lost property and collisions are dropped. Chicago runs about 7 days behind. |
 
@@ -59,8 +62,14 @@ No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit
 Headlines and social posts are placed by coordinates in the post (a map link or Telegram location share, shown as "geotagged"), otherwise by the biggest city named in the text, from the GeoNames list of cities over 15,000 people (`cities15000.txt`, downloaded once, about 3 MB).
 Posts that name no city are dropped. The popup says which method placed each post. Name matching misses lowercase and non-Latin-script names, and it can pick a wrong town with the same name.
 
-Not used: Facebook and Instagram (Meta has no public post search; its Content Library is for approved researchers) and X (search needs a paid API plan).
-Also not used, because they need a sign-up: ACLED (conflict, account), UCDP GED (conflict, `x-ucdp-access-token`), ReliefWeb (approved `appname`).
+Not used:
+
+- Facebook and Instagram (Meta has no public post search; its Content Library is for approved researchers) and X (search needs a paid API plan).
+- UCDP GED (needs an `x-ucdp-access-token`) and ReliefWeb (needs an approved `appname`, and its reports carry a country, not a place).
+- LiveUAMap (no public API, refuses automated requests), CityAlert.live, CrimeoMeter (paid API), CityPulse (not real-time), World Monitor (no feed).
+- RSOE EDIS and the Global Flood Monitor (no public data feed), Google Flood Hub (API needs approval).
+- NASA Worldview, GWIS and Watch Fire: satellite imagery, or the same fire detections NASA FIRMS already supplies.
+- alert-hub.org: replaced by the IFRC Alert Hub above.
 Meteoalarm (EU weather warnings) has no coordinates, only region codes.
 
 ## How it works
@@ -69,7 +78,8 @@ Meteoalarm (EU weather warnings) has no coordinates, only region codes.
 ingest.py          the job list, pull(), history months; also a CLI for one-off and heavy pulls
 sources/           one module per family of feeds; parse_* functions are pure and tested, fetch_* do the network
   common.py        HTTP with retries, UTC time helpers, text helpers
-  hazards.py       USGS, EONET, GDACS, FIRMS, GVP, NWS
+  hazards.py       USGS, EMSC, EONET, GDACS, FIRMS, GVP, NWS, IFRC Alert Hub
+  conflict.py      ACLED (optional account)
   police.py        city police portals
   gdelt.py         GDELT 2.0 live and 1.0 history
   news.py          Google News and outlet RSS headlines

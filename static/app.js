@@ -209,6 +209,9 @@ async function load(live = false) {
 // ---- sources and history: what the server is collecting, from /api/status
 const SOURCES = {
   usgs: ['USGS earthquakes', 'Earthquakes M2.5+ worldwide'],
+  emsc: ['EMSC earthquakes', 'Quakes USGS does not list, mostly Europe and the Mediterranean'],
+  alerthub: ['IFRC Alert Hub', 'Severe and extreme official warnings from national agencies worldwide'],
+  acled: ['ACLED', 'Battles, explosions, violence against civilians, protests, riots (free account)'],
   eonet: ['NASA EONET', 'Wildfires, storms, floods, volcanoes, drought'],
   firms: ['NASA FIRMS', 'Satellite fire hotspots, last 24 h'],
   gdacs: ['GDACS', 'UN/EU disaster alerts: cyclones, floods, volcanoes'],
@@ -226,10 +229,15 @@ const SOURCES = {
 const sourceInfo = name => name.startsWith('police-')
   ? [`${name.slice(7).replace('-md', ' (MD)').replace(/^\w/, c => c.toUpperCase())} police`, 'Official incident reports']
   : SOURCES[name] || [name, ''];
-const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines' };
+const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines', acled: 'ACLED conflict events' };
+let acledCredited = false;  // ACLED's terms ask for a credit on the map itself
 let status = null, historyDone = -1, lastHistoryRefresh = 0;
 
 function renderSources(st) {
+  if (!acledCredited && (st.sources.acled || {}).state === 'ok') {
+    acledCredited = true;
+    map.attributionControl.addAttribution('Conflict data: <a href="https://acleddata.com/">ACLED</a> (Armed Conflict Location &amp; Event Data)');
+  }
   const list = $('sources');
   list.replaceChildren();
   if (!st.collecting) {

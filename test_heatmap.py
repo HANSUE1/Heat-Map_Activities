@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 
 import ingest
 import store
-from sources import common, gdelt, hazards, keywords, news, places, police, social
+from sources import common, conflict, gdelt, hazards, keywords, news, places, police, social
 
 
 def gdelt_row(root="14", geo_type="4", lat="10.5", lng="20.5"):
@@ -187,6 +187,45 @@ class Social(unittest.TestCase):
         (a,) = news.parse_news(atom, "rss-x")
         self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "headline.unrest", "2026-11-27 11:00:00"))
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
+
+
+class NewSources(unittest.TestCase):
+    def test_emsc_drops_quakes_usgs_has(self):
+        def feat(unid, auth, t, lat):
+            return {"properties": {"unid": unid, "auth": auth, "time": t, "lat": lat, "lon": 20.0, "mag": 3.1, "flynn_region": "GREECE"}}
+        fc = {"features": [feat("a", "NEIC", "2026-11-28T03:00:00Z", 38.0),     # USGS's own solution
+                           feat("b", "EMSC", "2026-11-28T03:01:00Z", 38.3),     # same quake, EMSC's solution
+                           feat("c", "EMSC", "2026-11-28T05:00:00Z", 38.3)]}    # only EMSC has it
+        usgs = [{"event_time": "2026-11-28 03:00:10", "lat": 38.1, "lng": 20.1}]
+        (e,) = hazards.parse_emsc(fc, usgs)
+        self.assertEqual((e["source_id"], e["title"], e["event_time"]), ("c", "Greece", "2026-11-28 05:00:00"))
+
+    def test_alerthub_places_by_polygon_or_circle_and_skips_nws(self):
+        info = {"event": "Flood Warning", "category": "MET", "severityDisplay": "Severe", "headline": "River flood", "senderName": "BoM"}
+        items = [
+            {"id": "1", "sent": "2026-11-28T03:13:09+00:00", "url": "https://x/1", "admin1s": [],
+             "info": {**info, "areas": [{"areaDesc": "Yarra", "polygons": [{"value": "-37,145 -37,146 -38,146 -38,145"}]}]}},
+            {"id": "2", "sent": "2026-11-28T03:13:09+00:00", "url": "https://x/2", "admin1s": [],
+             "info": {**info, "event": "Wildfire", "category": "FIRE", "areas": [{"circles": [{"value": "-33.5,150.2 10"}]}]}},
+            {"id": "3", "sent": "2026-11-28T03:13:09+00:00", "url": "https://x/3", "admin1s": [], "info": {**info, "areas": [{}]}},
+            {"id": "4", "sent": "2026-11-28T03:13:09+00:00", "url": "https://api.weather.gov/alerts/x", "admin1s": [],
+             "info": {**info, "areas": [{"circles": [{"value": "35,-78 5"}]}]}},
+        ]
+        a, b = hazards.parse_alerthub(items)  # 3: country-wide, no place; 4: the NWS source has it
+        self.assertEqual((a["category"], a["lat"], a["lng"]), ("disaster.flood", -37.5, 145.5))
+        self.assertEqual((b["category"], b["lat"], b["lng"]), ("disaster.wildfire", -33.5, 150.2))
+
+    def test_acled_maps_types_and_skips_vague_places(self):
+        rows = [{"event_id_cnty": "SDN1", "event_date": "2026-11-20", "event_type": "Battles", "sub_event_type": "Armed clash",
+                 "latitude": "13.6", "longitude": "25.3", "geo_precision": "1", "location": "El Fasher", "country": "Sudan",
+                 "fatalities": "4", "notes": "Clashes.", "source": "Radio Dabanga"},
+                {"event_id_cnty": "SDN2", "event_date": "2026-11-20", "event_type": "Protests", "latitude": "13", "longitude": "25",
+                 "geo_precision": "3"},
+                {"event_id_cnty": "SDN3", "event_date": "2026-11-20", "event_type": "Strategic developments", "latitude": "13",
+                 "longitude": "25", "geo_precision": "1"}]
+        (e,) = conflict.parse_acled(rows)
+        self.assertEqual((e["category"], e["event_time"], e["title"]), ("conflict.armed", "2026-11-20 00:00:00", "Armed clash in El Fasher, Sudan"))
+        self.assertTrue(e["detail"].startswith("4 killed"))
 
 
 class Times(unittest.TestCase):

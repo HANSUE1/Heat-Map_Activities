@@ -9,6 +9,7 @@ The state of every feed is kept for /api/status, which the map's Sources tab sho
 """
 import collections
 import math
+import os
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -17,8 +18,13 @@ import ingest
 import store
 
 AUTO_HISTORY = ("usgs", "eonet", "google-news")  # light enough to fetch on demand; gdelt and police stay CLI-only
+
+
+def history_sources():
+    """ACLED joins the on-demand history when an account is set: one request a month."""
+    return AUTO_HISTORY + (("acled",) if os.environ.get("ACLED_EMAIL") and os.environ.get("ACLED_PASSWORD") else ())
 LIVE_WINDOW_DAYS = 30
-SLOW = {"police-": 3600, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900}  # name prefix -> min seconds between pulls
+SLOW = {"police-": 3600, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900, "alerthub": 900, "acled": 6 * 3600}  # name prefix -> min seconds between pulls
 
 
 def utc_now():
@@ -97,7 +103,7 @@ class Collector:
                 return  # already working back at least that far
         con = store.connect()
         try:
-            jobs = ingest.history_jobs(con, datetime(since.year, since.month, since.day, tzinfo=timezone.utc), AUTO_HISTORY)
+            jobs = ingest.history_jobs(con, datetime(since.year, since.month, since.day, tzinfo=timezone.utc), history_sources())
         finally:
             con.close()
         with self.lock:
@@ -130,4 +136,4 @@ class Collector:
             h["since"] = h["since"].isoformat() if isinstance(h["since"], date) else None
             return {"collecting": True, "every_min": self.every / 60, "live": dict(self.live_cycle),
                     "sources": {k: dict(v) for k, v in self.sources.items()}, "history": h,
-                    "history_sources": list(AUTO_HISTORY)}
+                    "history_sources": list(history_sources())}
