@@ -18,18 +18,19 @@ from .places import locate
 MASTODON = ("https://mastodon.social", "https://mastodon.online", "https://mas.to")
 
 
-def social_row(source, sid, cat, when, text, url, raw=""):
+def social_row(source, sid, cat, when, text, url, raw="", author=None):
     loc = text and locate(text, raw)
     if not loc:
         return None
-    return {"source": source, "source_id": sid, "category": cat, "event_time": when, "lat": loc[0], "lng": loc[1],
-            "title": text[:200], "detail": loc[2], "url": url}
+    return {"source": source, "source_id": sid, "category": cat, "event_time": when, "time_kind": "posted",
+            "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3],
+            "title": text[:200], "detail": text[:1000] if len(text) > 200 else None, "actors": author, "url": url}
 
 
 def parse_mastodon(statuses, cat):
     for s in statuses:
         yield social_row("mastodon", s["uri"], cat, iso(s["created_at"]), strip_html(s["content"]),
-                         s.get("url") or s["uri"], s["content"])
+                         s.get("url") or s["uri"], s["content"], "@" + (s.get("account") or {}).get("acct", "?"))
 
 
 def fetch_mastodon():
@@ -52,7 +53,8 @@ def parse_bluesky(posts, cat):
         rec = p["record"]
         link = ((rec.get("embed") or {}).get("external") or {}).get("uri", "")
         yield social_row("bluesky", p["uri"], cat, iso(p["indexedAt"]), " ".join(rec.get("text", "").split()),
-                         f"https://bsky.app/profile/{p['author']['handle']}/post/{p['uri'].rsplit('/', 1)[-1]}", link)
+                         f"https://bsky.app/profile/{p['author']['handle']}/post/{p['uri'].rsplit('/', 1)[-1]}", link,
+                         "@" + p["author"]["handle"])
 
 
 def fetch_bluesky(handle, app_password):
@@ -73,7 +75,7 @@ def parse_reddit(listing, cat):
             continue
         yield social_row("reddit", d["id"], cat, ts(datetime.fromtimestamp(d["created_utc"], timezone.utc)),
                          " ".join(d["title"].split()), "https://www.reddit.com" + d["permalink"],
-                         f"{d.get('url', '')} {d.get('selftext', '')}")
+                         f"{d.get('url', '')} {d.get('selftext', '')}", f"r/{d.get('subreddit', '?')}")
 
 
 def fetch_reddit(client_id, secret):
@@ -97,7 +99,7 @@ def parse_telegram(page):
         kind = word_kind(text)
         if kind and when:
             yield social_row("telegram", post, f"social.{kind}", ts(datetime.fromisoformat(when.group(1))), text,
-                             f"https://t.me/{post}", chunk)
+                             f"https://t.me/{post}", chunk, post.split("/")[0])
 
 
 def fetch_telegram(channels):

@@ -12,6 +12,7 @@ from sources import common, conflict, gdelt, hazards, keywords, news, places, po
 def gdelt_row(root="14", geo_type="4", lat="10.5", lng="20.5"):
     r = [""] * 61
     r[0], r[26], r[28], r[51], r[52], r[56], r[57] = "123", root + "1", root, geo_type, "Paris, France", lat, lng
+    r[1], r[25], r[33], r[32] = "20261127", "1", "3", "2"  # SQLDATE, IsRootEvent, NumArticles, NumSources
     r[59], r[60] = "20261127154500", "https://example.com/a"
     return r
 
@@ -40,7 +41,7 @@ class Parsers(unittest.TestCase):
         self.assertEqual(gdelt.headline("https://x.com/2026/11/27/police-arrest-two-after-stabbing.html"), "Police arrest two after stabbing")
         self.assertEqual(gdelt.headline("https://x.co.uk/news/26768250.home-office-responds-to-plans"), "Home office responds to plans")
         self.assertIsNone(gdelt.headline("https://allafrica.com/stories/202611270131.html"))
-        self.assertEqual(gdelt.parse_gdelt_row(gdelt_row())["title"], "Paris, France")  # no slug: falls back to the place
+        self.assertEqual(gdelt.parse_gdelt_row(gdelt_row())["title"], "Demonstration or rally")  # no slug: what happened
 
     def test_crime_category_keywords(self):
         cases = {"CRIMINAL SEXUAL ASSAULT": "crime.sexual", "BATTERY": "crime.violent", "Motor Vehicle Theft": "crime.vehicle_theft",
@@ -55,9 +56,13 @@ class Parsers(unittest.TestCase):
                 {"incident_id": "3", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Rape", "latitude": "REDACTED", "longitude": "REDACTED"}]
         (e,) = police.parse_police("montgomery-md", rows)
         self.assertEqual((e["source"], e["category"], e["event_time"]), ("police-montgomery-md", "crime.robbery", "2026-11-26 23:12:00"))
-        (d,) = police.parse_police("dallas", [{"servnumid": "9", "date1": "2026-11-26 00:00:00.0000000",
-                                               "nibrs_crime_category": "ROBBERY", "geocoded_column": {"latitude": "32.6", "longitude": "-96.7"}}])
-        self.assertEqual((d["lat"], d["event_time"], d["url"]), (32.6, "2026-11-26 06:00:00", "https://www.dallasopendata.com/d/qv6i-rri7"))
+        dallas = {"servnumid": "9", "date1": "2026-07-26 00:00:00.0000000", "nibrs_crime_category": "ROBBERY",
+                  "incident_address": "4848 MILITARY PKWY", "geocoded_column": {"latitude": "32.6", "longitude": "-96.7"}}
+        (d,) = police.parse_police("dallas", [{**dallas, "time1": "00:40"}])  # date and time are separate fields
+        self.assertEqual((d["lat"], d["event_time"], d["time_precision"], d["place"], d["url"]),
+                         (32.6, "2026-07-26 05:40:00", "exact", "4848 Military Pkwy", "https://www.dallasopendata.com/d/qv6i-rri7"))
+        (d,) = police.parse_police("dallas", [dallas])  # midnight on the dot: only the day is known
+        self.assertEqual((d["event_time"], d["time_precision"]), ("2026-07-26 12:00:00", "day"))
 
     def test_eonet_takes_gdacs_key_and_averages_polygon(self):
         data = {"events": [
@@ -82,7 +87,7 @@ class Parsers(unittest.TestCase):
             <geo:Point><geo:lat>1</geo:lat><geo:long>2</geo:long></geo:Point><gdacs:eventtype>EQ</gdacs:eventtype></item>
         </channel></rss>"""
         (e,) = hazards.parse_gdacs_rss(xml)  # EQ dropped: USGS covers it
-        self.assertEqual((e["source_id"], e["category"], e["lat"], e["lng"], e["event_time"], e["detail"]),
+        self.assertEqual((e["source_id"], e["category"], e["lat"], e["lng"], e["event_time"], e["severity"]),
                          ("WF1034058", "disaster.wildfire", -17.5, 128.25, "2026-11-26 15:26:44", "Green alert"))
 
     def test_firms_drops_low_confidence(self):
@@ -100,8 +105,8 @@ class Parsers(unittest.TestCase):
           <item><title>no point</title><pubDate>Thu, 19 Nov 2026 03:26:11 -0400</pubDate></item>
         </channel></rss>"""
         (e,) = hazards.parse_gvp_rss(xml)
-        self.assertEqual((e["source_id"], e["lat"], e["lng"], e["event_time"]),
-                         ("vn_273030:2026-11-19", 13.257, 123.685, "2026-11-19 07:26:11"))
+        self.assertEqual((e["source_id"], e["lat"], e["lng"], e["event_time"], e["time_precision"], e["place"]),
+                         ("vn_273030:2026-11-19", 13.257, 123.685, "2026-11-19 12:00:00", "week", "Mayon (Philippines)"))
 
     def test_nws_keeps_polygon_alerts_only(self):
         props = {"id": "urn:1", "event": "Flash Flood Warning", "severity": "Severe", "headline": "FFW",
@@ -127,8 +132,8 @@ class Social(unittest.TestCase):
 
     def test_locate_prefers_post_coordinates_then_biggest_city(self):
         self.assertEqual(places.locate("Flood in Paris", '<a href="https://maps.google.com/maps?q=10.5,-20.25">'),
-                         (10.5, -20.25, "geotagged"))
-        self.assertEqual(places.locate("Riot near Paris Hills and New York City"), (40.71, -74.0, "placed by name: New York City"))
+                         (10.5, -20.25, "point", None))
+        self.assertEqual(places.locate("Riot near Paris Hills and New York City"), (40.71, -74.0, "name", "New York City"))
         self.assertIsNone(places.locate("protest in paris today"))  # lowercase names are not matched
         self.assertIsNone(places.locate("Big earthquake", "geo:95.0,10.0"))  # out-of-range coords ignored
 
@@ -224,8 +229,9 @@ class NewSources(unittest.TestCase):
                 {"event_id_cnty": "SDN3", "event_date": "2026-11-20", "event_type": "Strategic developments", "latitude": "13",
                  "longitude": "25", "geo_precision": "1"}]
         (e,) = conflict.parse_acled(rows)
-        self.assertEqual((e["category"], e["event_time"], e["title"]), ("conflict.armed", "2026-11-20 00:00:00", "Armed clash in El Fasher, Sudan"))
-        self.assertTrue(e["detail"].startswith("4 killed"))
+        self.assertEqual((e["category"], e["event_time"], e["time_precision"], e["title"], e["country"], e["deaths"]),
+                         ("conflict.armed", "2026-11-20 12:00:00", "day", "Armed clash in El Fasher", "Sudan", 4))
+        self.assertTrue(e["detail"].startswith("Clashes."))
 
 
 class Times(unittest.TestCase):
@@ -275,12 +281,17 @@ class History(unittest.TestCase):
     def test_gdelt_v1_row_needs_articles(self):
         r = [""] * 58
         r[0], r[1], r[26], r[28], r[33], r[49], r[50], r[53], r[54] = "9", "20150301", "141", "14", "12", "4", "Kyiv", "50.4", "30.5"
-        r[1], r[56] = "20100101", "20150301"  # mentions a 2010 event, reported 2015-03-01: the report date wins
+        r[25], r[32], r[56] = "1", "4", "20150301"
         r[57] = "https://example.com/news/thousands-march-in-kyiv-today"
         e = gdelt.parse_gdelt_row(r, gdelt.GDELT1)
-        self.assertEqual((e["category"], e["event_time"], e["lat"], e["title"]),
-                         ("civil.protest", "2015-03-01 00:00:00", 50.4, "Thousands march in kyiv today"))
-        r[33] = "3"
+        self.assertEqual((e["category"], e["event_time"], e["time_precision"], e["time_kind"], e["lat"], e["title"]),
+                         ("civil.protest", "2015-03-01 12:00:00", "day", "reported", 50.4, "Thousands march in kyiv today"))
+        self.assertEqual((e["place"], e["severity"]), ("Kyiv", "12 articles, 4 sources"))
+        r[1] = "20100101"  # an article looking back at 2010: not a current event
+        self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
+        r[1], r[33] = "20150301", "3"
+        self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
+        r[33], r[25] = "12", "0"  # not the article's main event
         self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
 
     def test_police_pages_past_cap(self):
@@ -311,6 +322,52 @@ class Store(unittest.TestCase):
 
     def f(self, **qs):
         return store.parse_filters({k: [v] for k, v in qs.items()})
+
+    def test_days_follow_the_viewers_time_zone(self):
+        # UTC+8 (tz=-480): local 2026-11-21 runs from 2026-11-20 16:00 to 2026-11-21 16:00 UTC
+        self.assertEqual(store.utc_bounds(self.f(start="2026-11-21", end="2026-11-21", tz="-480")),
+                         ("2026-11-20 16:00:00", "2026-11-21 16:00:00"))
+        cells = store.heatmap(self.con, self.f(start="2026-11-21", end="2026-11-21", tz="-480"))
+        self.assertEqual(sum(c[2] for c in cells), 2)  # 23:59:59 and 00:00:00 UTC are both Nov 21 in UTC+8
+        with self.assertRaises(ValueError):
+            self.f(tz="9999")
+
+    def test_old_table_is_kept_and_new_columns_default(self):
+        import sqlite3
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE events (source, source_id, category, event_time, lat, lng, title, detail, url)")
+        con.execute("INSERT INTO events VALUES ('t', '1', 'civil.protest', '2026-01-01 00:00:00', 1, 1, 'x', 'y', 'z')")
+        store._migrate(con)
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM events_v1").fetchone()[0], 1)
+        store.upsert(con, [{"source": "t", "source_id": "2", "category": "civil.protest", "event_time": "2026-01-01 00:00:00",
+                            "lat": 1, "lng": 1}])
+        self.assertEqual(con.execute("SELECT time_kind, time_precision, located FROM events").fetchone(), ("occurred", "exact", "point"))
+        con.close()
+
+    def test_upgrade_keeps_old_rows_when_connections_race(self):
+        import os, sqlite3, tempfile, threading
+        path = os.path.join(tempfile.mkdtemp(), "old.db")
+        old = sqlite3.connect(path)
+        old.execute("CREATE TABLE events (source, source_id, category, event_time, lat, lng, title, detail, url)")
+        old.executemany("INSERT INTO events VALUES ('t', ?, 'civil.protest', '2026-01-01 00:00:00', 1, 1, 'x', 'y', 'z')",
+                        [(str(i),) for i in range(50)])
+        old.commit()
+        old.close()
+        errors = []
+        def open_store():
+            try:
+                store.connect(path).close()
+            except Exception as e:
+                errors.append(e)
+        threads = [threading.Thread(target=open_store) for _ in range(8)]  # the server opens several at once
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        con = sqlite3.connect(path)
+        self.assertEqual((errors, con.execute("SELECT COUNT(*) FROM events_v1").fetchone()[0]), ([], 50))
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'events_v1%'").fetchone()[0], 1)
+        con.close()
 
     def test_meta_counts_within_range(self):
         m = store.meta(self.con, self.f(start="2026-11-21", end="2026-11-21"))

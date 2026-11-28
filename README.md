@@ -36,6 +36,24 @@ Both work one calendar month at a time, newest first, so a stopped run still has
 
 No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit. A long range over a large backfill makes each map pan slower, because SQLite scans every stored row in range.
 
+## Dates and what each report holds
+
+The map shows times in your computer's time zone, and the date range means your local days. Each report says what its time is, because sources record different moments:
+
+| Shown as | Meaning | Sources |
+|---|---|---|
+| Happened | when the event itself took place | USGS, EMSC, GDACS, police, ACLED |
+| Last observed / Detected | when a satellite or agency last saw it | EONET, FIRMS |
+| Issued | when a warning was published | NWS, IFRC Alert Hub |
+| Reported / Published / Posted | when an article or post appeared | GDELT, Google News, outlet feeds, social posts |
+
+Some sources only know the day (ACLED, GDELT history, police records with no time, EONET and GDACS wildfires) or the week (GVP volcano reports). Those show the date with "time not given", not an invented time.
+US police times use daylight saving, and Dallas's separate date and time fields are combined. GDELT drops articles that look back at events more than 7 days old, and keeps only each article's main event.
+
+Each report also carries, when the source has it: place and country, severity (magnitude, alert level, intensity), deaths, who was involved (actors, the issuing agency, the outlet or account), the source's own description, and how it was located: the source's exact point, the centre of an area, or a city named in the text (approximate).
+
+Updating from an older version moves the old rows to a table `events_v1` in `events.db` and collects everything again in the new format. Once the map looks right you can delete that table: `sqlite3 events.db "DROP TABLE events_v1; VACUUM"`.
+
 ## Sources
 
 | Source | Categories | Notes |

@@ -52,10 +52,11 @@ def _load_gazetteer():
 
 
 def locate(text, raw=""):
-    """(lat, lng, how) from coordinates in the post (raw may hold links or HTML), else from a city name, else None."""
+    """(lat, lng, located, place): the post's own coordinates (raw may hold links or HTML) -> 'point',
+    else the biggest city it names -> 'name'. None when it gives neither."""
     for lat, lng in COORDS.findall(raw + " " + text):
         if abs(float(lat)) <= 90 and abs(float(lng)) <= 180:
-            return float(lat), float(lng), "geotagged"
+            return float(lat), float(lng), "point", None
     # shortcut: capitalized Latin-script names only, biggest city wins; lowercase or non-Latin names are missed
     words = re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text)
     gaz, best = gazetteer(), None
@@ -65,4 +66,4 @@ def locate(text, raw=""):
             city = all(w[0].isupper() for w in seq) and gaz.get(" ".join(seq).lower())
             if city and (best is None or city > best):
                 best = city
-    return (best[1], best[2], f"placed by name: {best[3]}") if best else None
+    return (best[1], best[2], "name", best[3]) if best else None

@@ -51,3 +51,13 @@ def strip_html(s):
 
 def dedup(rows):
     return list({r["source_id"]: r for r in rows if r}.values())  # one post can match several search words
+
+
+def noon(d):
+    """A date-only time in store format. Stored at 12:00 UTC so it stays on the same local day from UTC-12 to UTC+12."""
+    return f"{d:%Y-%m-%d} 12:00:00"
+
+
+def timed(dt, day_only=False):
+    """(event_time, time_precision) for an aware or UTC-naive datetime."""
+    return (noon(dt), "day") if day_only else (ts(dt), "exact")

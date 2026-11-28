@@ -68,8 +68,9 @@ tabs.forEach((t, i) => {
   });
 });
 
-// ---- time range
-const day = d => d.toISOString().slice(0, 10);
+// ---- time range. The date inputs are days in this browser's time zone; the server is told the offset.
+const day = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);  // local calendar day
+const tzParam = () => String(new Date().getTimezoneOffset());
 function syncDates(days) {
   $('end').min = $('start').value;
   $('start').max = $('end').value;
@@ -79,32 +80,62 @@ function syncDates(days) {
 function setRange(days) {
   const end = new Date();
   $('end').value = day(end);
-  $('start').value = days !== 'all' ? day(new Date(end - (days - 1) * 864e5)) : dataFirst ? dataFirst.slice(0, 10) : day(end);
+  $('start').value = days !== 'all' ? day(new Date(end - (days - 1) * 864e5)) : dataFirst ? day(utc(dataFirst)) : day(end);
   syncDates(days);
 }
 
-// ---- popups and the reports list. Built with textContent: titles come from outside feeds.
-const inferred = e => (e.detail || '').startsWith('placed by name');
+// ---- times: stored in UTC, shown in local time at the precision the source has
+const utc = t => new Date(t.replace(' ', 'T') + 'Z');
+const fmtExact = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const fmtDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const KIND = { occurred: 'Happened', observed: 'Last observed', detected: 'Detected', issued: 'Issued',
+               reported: 'Reported', published: 'Published', posted: 'Posted' };
+const LOCATED = { point: 'Exact location from the source', area: 'Centre of the area the source gives',
+                  name: 'Approximate: a city named in the text' };
+function when(e) {
+  const d = utc(e.event_time);
+  if (e.time_precision === 'week') return `Week of ${fmtDay.format(d)}`;
+  return e.time_precision === 'day' ? `${fmtDay.format(d)} (time not given)` : fmtExact.format(d);
+}
+const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
+function since(e) {
+  const h = (utc(e.event_time) - Date.now()) / 36e5;
+  if (e.time_precision !== 'exact') return Math.abs(h) < 24 * 30 ? rel.format(Math.round(h / 24), 'day') : fmtDay.format(utc(e.event_time));
+  if (Math.abs(h) < 1) return rel.format(Math.round(h * 60), 'minute');
+  if (Math.abs(h) < 24) return rel.format(Math.round(h), 'hour');
+  return Math.abs(h) < 24 * 60 ? rel.format(Math.round(h / 24), 'day') : fmtDay.format(utc(e.event_time));
+}
+
+// ---- popups and the reports list. Built with textContent: every field comes from outside feeds.
 function sourceLink(e) {
   if (!/^https?:\/\//.test(e.url || '')) return null;
-  return el('a', { className: 'pop-link', href: e.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open source', icon('external'));
+  const label = { reported: 'Open the article', published: 'Open the article', posted: 'Open the post' }[e.time_kind]
+                || `Open on ${sourceInfo(e.source)[0]}`;
+  return el('a', { className: 'pop-link', href: e.url, target: '_blank', rel: 'noopener noreferrer' }, label, icon('external'));
+}
+function row(label, value, cls = '') {
+  return value ? el('div', { className: `pop-row ${cls}` }, el('dt', { textContent: label }), el('dd', { textContent: value })) : null;
 }
 function popup(e) {
-  const meta = el('p', { className: 'pop-meta' }, el('span', { className: 'num', textContent: `${e.event_time} UTC` }),
-                  ` · ${labels[e.category]} · ${e.source}`);
-  const div = el('div', {}, el('p', { className: 'pop-title', textContent: e.title || labels[e.category] }), meta);
+  const chips = el('div', { className: 'pop-chips' }, el('span', { className: 'chip cat', textContent: labels[e.category] }));
+  chips.firstChild.style.setProperty('--c', color(e.category));
+  if (e.severity) chips.append(el('span', { className: 'chip', textContent: e.severity }));
+  if (e.deaths) chips.append(el('span', { className: 'chip danger', textContent: `${e.deaths.toLocaleString()} killed` }));
+  if (e.located === 'name') chips.append(el('span', { className: 'chip muted', textContent: 'Approximate place' }));
+  const where = [e.place, e.country && !(e.place || '').endsWith(e.country) ? e.country : null].filter(Boolean).join(', ');
+  const rows = el('dl', { className: 'pop-rows' }, ...[
+    row(KIND[e.time_kind] || 'Time', `${when(e)} · ${since(e)}`),
+    e.reported_time && e.reported_time !== e.event_time ? row('Reported', fmtExact.format(utc(e.reported_time))) : null,
+    row('Where', where),
+    row('Involved', e.actors),
+    row('Location', LOCATED[e.located]),
+  ].filter(Boolean));
+  const div = el('div', { className: 'pop' }, el('p', { className: 'pop-title', textContent: e.title || labels[e.category] }), chips, rows);
   if (e.detail) div.append(el('p', { className: 'pop-detail', textContent: e.detail }));
+  div.append(el('p', { className: 'pop-meta' }, `${sourceInfo(e.source)[0]} · `, el('span', { className: 'num', textContent: `${e.event_time} UTC` })));
   const link = sourceLink(e);
   if (link) div.append(link);
   return div;
-}
-
-const rel = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' });
-function since(t) {
-  const h = (Date.parse(t.replace(' ', 'T') + 'Z') - Date.now()) / 36e5;
-  if (Math.abs(h) < 1) return rel.format(Math.round(h * 60), 'minute');
-  if (Math.abs(h) < 24) return rel.format(Math.round(h), 'hour');
-  return Math.abs(h) < 24 * 60 ? rel.format(Math.round(h / 24), 'day') : t.slice(0, 10);
 }
 
 const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
@@ -124,9 +155,11 @@ function renderReports(all, live) {
   for (const e of evs.slice(0, n)) {
     const dot = el('span', { className: 'dot' });
     dot.style.background = color(e.category);
-    const meta = el('small', {}, el('span', { className: 'num', textContent: since(e.event_time) }), labels[e.category], e.source);
+    const meta = el('small', {}, el('span', { className: 'num', textContent: since(e), title: when(e) }),
+                    el('span', { textContent: [e.place, labels[e.category], sourceInfo(e.source)[0]].filter(Boolean).join(' · ') }));
     if (isNew(e)) { meta.prepend(el('span', { className: 'tag new', textContent: 'New' })); arrived = true; }
-    if (inferred(e)) meta.append(el('span', { className: 'tag', textContent: 'Place by name', title: e.detail }));
+    if (e.deaths) meta.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
+    if (e.located === 'name') meta.append(el('span', { className: 'tag', textContent: 'Approx. place', title: LOCATED.name }));
     const b = el('button', { type: 'button', className: 'report' }, dot, el('span', {}, el('b', { textContent: e.title || labels[e.category] }), meta));
     b.addEventListener('click', () => {
       if (phone.matches) setCollapsed(true);
@@ -152,7 +185,7 @@ const getJSON = url => fetch(url).then(r => r.ok ? r.json() : r.json().then(b =>
 // Layer counts follow the selected dates. Re-fetched when the range changes, and on every live tick.
 let countsFor = '';
 function updateCounts(force) {
-  const q = new URLSearchParams({ start: $('start').value, end: $('end').value });
+  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, tz: tzParam() });
   if (!force && String(q) === countsFor) return;
   countsFor = String(q);
   getJSON('/api/meta?' + q).then(m => {
@@ -179,7 +212,7 @@ async function load(live = false) {
     renderReports([], false);
     return;
   }
-  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, categories: cats.join(','),
+  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, tz: tzParam(), categories: cats.join(','),
                                   bbox: map.getBounds().toBBoxString(), zoom: map.getZoom() });
   const showPoints = map.getZoom() >= POINTS_ZOOM;
   $('panel').classList.add('loading');
@@ -342,7 +375,8 @@ function buildLayers(m) {
 
 function showUpdated(m) {
   dataFirst = m.first;
-  $('updated').replaceChildren('Stored data ', el('span', { className: 'num', textContent: `${m.first.slice(0, 10)} → ${m.last.slice(0, 16)} UTC` }));
+  $('updated').replaceChildren('Stored data ', el('span', { className: 'num', textContent: `${fmtDay.format(utc(m.first))} → ${fmtExact.format(utc(m.last))}` }),
+                              ` · times in your time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone})`);
 }
 
 getJSON('/api/meta').then(m => {

@@ -5,10 +5,10 @@ non-commercial use only, ask that ACLED be credited on the map itself, and limit
 """
 import json
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from urllib.parse import urlencode
 
-from .common import get, ts
+from .common import get, noon
 
 ACLED_TOKEN = "https://acleddata.com/oauth/token"
 ACLED_READ = "https://acleddata.com/api/acled/read"
@@ -37,11 +37,14 @@ def parse_acled(rows):
         deaths = int(r.get("fatalities") or 0)
         yield {
             "source": "acled", "source_id": r["event_id_cnty"], "category": cat,
-            "event_time": ts(datetime.fromisoformat(r["event_date"]).replace(tzinfo=timezone.utc)),  # a day, no time
+            "event_time": noon(datetime.fromisoformat(r["event_date"])), "time_precision": "day", "time_kind": "occurred",
             "lat": float(r["latitude"]), "lng": float(r["longitude"]),
-            "title": f"{r.get('sub_event_type') or r['event_type']} in {r.get('location')}, {r.get('country')}",
-            "detail": "; ".join(x for x in (f"{deaths} killed" if deaths else "", (r.get("notes") or "")[:300],
-                                            f"Source: {r.get('source')}" if r.get("source") else "") if x),
+            "located": "point" if str(r.get("geo_precision")) == "1" else "area",  # 2: a nearby town or district
+            "title": f"{r.get('sub_event_type') or r['event_type']} in {r.get('location')}",
+            "place": r.get("location"), "country": r.get("country"), "deaths": deaths,
+            "severity": r.get("sub_event_type") or r["event_type"],
+            "actors": " vs ".join(a for a in (r.get("actor1"), r.get("actor2")) if a) or None,
+            "detail": " · ".join(x for x in ((r.get("notes") or "")[:800], f"Sources: {r['source']}" if r.get("source") else "") if x) or None,
             "url": "https://acleddata.com/",
         }
 

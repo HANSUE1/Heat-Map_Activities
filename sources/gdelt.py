@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from .common import get, ts
+from .common import get, noon, ts
 
 # CAMEO root event codes in GDELT. Root 18 (assault) is split by sub-code in gdelt_category.
 GDELT_CATS = {
@@ -43,26 +43,55 @@ def gdelt_category(root, code):
     return GDELT_CATS.get(root)
 
 
-# Column numbers of the fields used. GDELT 2.0 export files have 61 columns; 1.0 daily files (history) have 58.
+# What GDELT's CAMEO codes mean, for the report text (most specific prefix wins)
+CAMEO = {"14": "Protest", "141": "Demonstration or rally", "142": "Hunger strike", "143": "Strike or boycott",
+         "144": "Obstructing passage, blockade", "145": "Violent protest or riot", "173": "Arrest, detention or charges",
+         "18": "Assault", "180": "Unconventional violence", "181": "Abduction, hijacking or hostage-taking",
+         "182": "Physical assault", "1821": "Sexual assault", "1822": "Torture", "1823": "Killing by physical assault",
+         "183": "Bombing", "1831": "Suicide bombing", "1832": "Vehicle bombing", "1833": "Roadside bombing",
+         "184": "Use of human shield", "185": "Assassination attempt", "186": "Assassination",
+         "19": "Fighting", "190": "Use of conventional military force", "191": "Blockade or restricting movement",
+         "192": "Occupying territory", "193": "Fighting with small arms and light weapons", "194": "Fighting with artillery and tanks",
+         "195": "Aerial weapons", "196": "Ceasefire violation", "20": "Mass violence", "201": "Mass expulsion",
+         "202": "Mass killings", "203": "Ethnic cleansing", "204": "Weapons of mass destruction"}
+
+# Column numbers that differ between the files. GDELT 2.0 export files have 61 columns; 1.0 daily files (history) 58.
+# Both: 1 SQLDATE (the day the article says it happened), 6/16 actor names, 25 IsRootEvent, 26 event code,
+# 32 NumSources, 33 NumArticles. time = DATEADDED (when GDELT read the article).
 GDELT2 = {"geo": 51, "place": 52, "lat": 56, "lng": 57, "time": 59, "url": 60, "fmt": "%Y%m%d%H%M%S", "min_articles": 0}
-
-
 # shortcut: history keeps events covered by 10+ articles only, else one day adds ~30k rows; lower it if you want more
-# time = DATEADDED (the day it was reported), not SQLDATE (the day the article talks about, often years earlier)
 GDELT1 = {"geo": 49, "place": 50, "lat": 53, "lng": 54, "time": 56, "url": 57, "fmt": "%Y%m%d", "min_articles": 10}
+LOOKBACK_DAYS = 7  # an article about something older than this is a look back, not a current event
 
 
 def parse_gdelt_row(r, c=GDELT2):
     """One tab-separated row of a GDELT export file."""
     cat = gdelt_category(r[28], r[26])
     # ActionGeo_Type 0 = none, 1 = country centroid: drop, they pile into fake national hotspots.
-    if not cat or r[c["geo"]] in ("0", "1") or not r[c["lat"]] or not r[c["lng"]] or int(r[33] or 0) < c["min_articles"]:
+    # IsRootEvent 0: a side event coded from a later paragraph, where most miscoding happens.
+    if (not cat or r[c["geo"]] in ("0", "1") or not r[c["lat"]] or not r[c["lng"]] or r[25] == "0"
+            or int(r[33] or 0) < c["min_articles"]):
         return None
+    added = datetime.strptime(r[c["time"]], c["fmt"]).replace(tzinfo=timezone.utc)
+    happened = datetime.strptime(r[1], "%Y%m%d").replace(tzinfo=timezone.utc)
+    if (added - happened).days > LOOKBACK_DAYS:
+        return None
+    exact = c["fmt"].endswith("%H%M%S")
+    code = r[26]
+    what = next((CAMEO[code[:n]] for n in (4, 3, 2) if code[:n] in CAMEO), None)
+    place = r[c["place"]]
+    actors = " → ".join(a.title() for a in (r[6], r[16]) if a)
     return {
         "source": "gdelt", "source_id": r[0], "category": cat,
-        "event_time": ts(datetime.strptime(r[c["time"]], c["fmt"]).replace(tzinfo=timezone.utc)),
-        "lat": float(r[c["lat"]]), "lng": float(r[c["lng"]]), "title": headline(r[c["url"]]) or r[c["place"]],
-        "detail": r[c["place"]], "url": r[c["url"]],
+        "event_time": ts(added) if exact else noon(added), "time_precision": "exact" if exact else "day",
+        "time_kind": "reported", "lat": float(r[c["lat"]]), "lng": float(r[c["lng"]]),
+        "located": "point" if r[c["geo"]] in ("3", "4") else "area",  # 3/4 = city, 2/5 = state or province
+        "title": headline(r[c["url"]]) or what or place, "place": place,
+        "country": place.rsplit(", ", 1)[-1] if place else None,
+        "severity": f"{r[33]} articles, {r[32]} sources", "actors": actors or None,
+        "detail": " · ".join(x for x in (what and f"Coded as: {what}",
+                                         f"Article dates it {happened:%Y-%m-%d}" if happened.date() != added.date() else None) if x) or None,
+        "url": r[c["url"]],
     }
 
 
@@ -94,8 +123,7 @@ def fetch_gdelt_days(start, end):
     with ThreadPoolExecutor(4) as pool:
         rows = [row for rows in pool.map(lambda n: _gdelt_file(n, "https://data.gdeltproject.org/events/", GDELT1), names)
                 for row in rows]
-    # one article is often coded as several events: keep one per article and category (~4.5k a day instead of ~6k)
-    return list({(r["url"], r["category"]): r for r in rows}.values())
+    return one_per_article(rows)
 
 
 def fetch_gdelt(hours):
@@ -105,4 +133,14 @@ def fetch_gdelt(hours):
         t = datetime.strptime(latest.rsplit("/", 1)[1][:14], "%Y%m%d%H%M%S")
         names += [f"{t - timedelta(minutes=15 * i):%Y%m%d%H%M%S}{suffix}" for i in range(hours * 4)]
     with ThreadPoolExecutor(8) as pool:
-        return [row for rows in pool.map(_gdelt_file, names) for row in rows]
+        return one_per_article([row for rows in pool.map(_gdelt_file, names) for row in rows])
+
+
+def one_per_article(rows):
+    """One article is often coded as several events: keep the best-covered one per article and category."""
+    best = {}
+    for r in rows:
+        k = (r["url"], r["category"])
+        if k not in best or int(r["severity"].split()[0]) > int(best[k]["severity"].split()[0]):
+            best[k] = r
+    return list(best.values())

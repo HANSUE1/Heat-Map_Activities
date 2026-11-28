@@ -53,10 +53,17 @@ def parse_news(xml, source):
         title = " ".join(title.split())
         kind = word_kind(f"{title} {summary}", NEWS_WORDS)
         loc = kind and locate(f"{title}. {summary}")
-        if loc:  # Google lists one story per edition under different links, so its id is the "Headline - Outlet" title
-            yield {"source": source, "source_id": title.lower() if source == "google-news" else link or title,
-                   "category": f"headline.{kind}", "event_time": when, "lat": loc[0], "lng": loc[1],
-                   "title": title[:200], "detail": loc[2], "url": link}
+        if not loc:
+            continue
+        outlet = None
+        if source == "google-news" and " - " in title:  # Google titles end in " - Outlet"
+            title, outlet = title.rsplit(" - ", 1)
+        # Google lists one story per edition under different links, so its id is the headline plus outlet
+        yield {"source": source, "source_id": f"{title}|{outlet}".lower() if source == "google-news" else link or title,
+               "category": f"headline.{kind}", "event_time": when, "time_kind": "published",
+               "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title[:200],
+               "detail": summary[:600] if summary and summary != title and source != "google-news" else None,
+               "actors": outlet or source.removeprefix("rss-").replace("-", " ").title(), "url": link}
 
 
 def fetch_google_news(when, editions=GNEWS_EDITIONS):
