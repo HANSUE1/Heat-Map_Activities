@@ -158,6 +158,34 @@ class Social(unittest.TestCase):
                          ("chan/1", "social.disaster", "https://t.me/chan/1", "Earthquake felt in Paris"))
 
 
+    def test_word_kind_needs_word_start(self):
+        self.assertIsNone(ingest.word_kind("Patriots win in Paris"))  # "riot" inside "patriot"
+        self.assertEqual(ingest.word_kind("Floods hit Paris"), "disaster")
+        self.assertIsNone(ingest.word_kind("Gunman held"))  # news-only word
+        self.assertEqual(ingest.word_kind("Gunman held", ingest.NEWS_WORDS), "crime")
+
+    def test_news_rss_rdf_and_atom(self):
+        rss = b"""<rss><channel>
+          <item><title>Flood hits Paris - Le Monde</title><link>https://g.co/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
+          <item><title>Flood hits Paris - Le Monde</title><link>https://g.co/2</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
+          <item><title>Election results</title><link>https://g.co/3</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
+          <item><title>Gunman arrested</title><description>Police in &lt;b&gt;Paris&lt;/b&gt; said</description>
+            <link>https://g.co/4</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
+        </channel></rss>"""
+        rows = ingest.dedup(ingest.parse_news(rss, "google-news"))  # same headline from two editions: one row
+        self.assertEqual([(r["category"], r["event_time"], r["lat"]) for r in rows],
+                         [("headline.disaster", "2026-11-27 10:00:00", 48.85), ("headline.crime", "2026-11-27 10:00:00", 48.85)])
+        rdf = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"
+                   xmlns:dc="http://purl.org/dc/elements/1.1/"><item><title>Protest in Paris</title><link>https://dw.com/a</link>
+                   <dc:date>2026-11-27T11:00:00Z</dc:date></item></rdf:RDF>"""
+        atom = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Earthquake near Paris</title>
+                   <link href="https://x.org/b"/><updated>2026-11-27T12:00:00+01:00</updated></entry></feed>"""
+        (d,) = ingest.parse_news(rdf, "rss-dw")
+        (a,) = ingest.parse_news(atom, "rss-x")
+        self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "headline.unrest", "2026-11-27 11:00:00"))
+        self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
+
+
 class Store(unittest.TestCase):
     def setUp(self):
         self.con = store.connect(":memory:")

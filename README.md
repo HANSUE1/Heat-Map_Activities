@@ -9,7 +9,9 @@ python ingest.py     # pull the last 30 days of disasters and crime, and 7 days 
 python server.py     # open http://localhost:8000
 ```
 
-Re-run `ingest.py` every 15–60 min (Task Scheduler / cron) to keep it fresh. It is idempotent, so short windows are fine:
+For a live map, leave `python ingest.py --every 5` running next to the server. It does the full pull once, then pulls the last day again every 5 minutes.
+The page re-loads the current view every 60 seconds, and it pauses while a popup is open or the tab is hidden.
+Or re-run `ingest.py` every 15–60 min (Task Scheduler / cron). It is idempotent, so short windows are fine:
 `python ingest.py --days 2 --gdelt-hours 1`. See `python ingest.py -h` for the other options.
 
 ## Sources
@@ -25,12 +27,14 @@ Re-run `ingest.py` every 15–60 min (Task Scheduler / cron) to keep it fresh. I
 | GDELT 2.0 events | protest (CAMEO 14), arrest (173), assault (18, split into kidnapping, sexual assault, homicide, bombing and other violence), armed clashes (19), mass violence (20) | Machine-coded from world news: the English stream plus the translingual stream (65 languages). Expect noise. Country-centroid locations are dropped. |
 | City police portals (Socrata) | homicide, assault, sexual assault, kidnapping, robbery, burglary, theft, vehicle theft, fraud, vandalism/arson, drugs, weapons, other | Official incident reports from Chicago, San Francisco, Seattle, Dallas and Montgomery County MD. Mapped by keyword from each city's offense names (`CRIME_WORDS` in `ingest.py`). Non-crime reports such as lost property and collisions are dropped. Chicago runs about 7 days behind. |
 
+| Google News search | disaster, protest/conflict and crime headlines | Headlines from thousands of outlets, through the news.google.com RSS search. One query per kind in 10 English editions (`GNEWS_EDITIONS`), about 100 newest items each. Kept when a word in `NEWS_WORDS` appears and a city is named. No key needed. |
+| Outlet RSS feeds | same | BBC, Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN News, ABC Australia, CBC. Add any RSS or Atom feed to `NEWS_FEEDS`. A dead feed is logged and skipped. |
 | Mastodon (mastodon.social) | disaster, protest/conflict and crime posts | Public hashtag timelines (#earthquake, #protest, #shooting... see `SOCIAL_WORDS`), newest 40 per tag. No account needed. |
 | Bluesky | same | Post search. Runs only when `BSKY_HANDLE` and `BSKY_APP_PASSWORD` (an app password, not your login password) are set. |
 | Reddit | same | Post search, last week, NSFW skipped. Runs only when `REDDIT_CLIENT_ID` and `REDDIT_SECRET` (a "script" app from reddit.com/prefs/apps) are set. |
 | Telegram | same | Web preview of public channels, about 20 newest posts each, kept if they use a search word. Runs only when `TELEGRAM_CHANNELS` is set, e.g. `channel1,channel2`. |
 
-Social posts are placed by coordinates in the post (a map link or Telegram location share, shown as "geotagged"), otherwise by the biggest city named in the text, from the GeoNames list of cities over 15,000 people (`cities15000.txt`, downloaded once, about 3 MB).
+Headlines and social posts are placed by coordinates in the post (a map link or Telegram location share, shown as "geotagged"), otherwise by the biggest city named in the text, from the GeoNames list of cities over 15,000 people (`cities15000.txt`, downloaded once, about 3 MB).
 Posts that name no city are dropped. The popup says which method placed each post. Name matching misses lowercase and non-Latin-script names, and it can pick a wrong town with the same name.
 
 Not used: Facebook and Instagram (Meta has no public post search; its Content Library is for approved researchers) and X (search needs a paid API plan).

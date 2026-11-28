@@ -14,6 +14,7 @@ import os
 import re
 import ssl
 import sys
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -388,14 +389,18 @@ def fetch_gdelt(hours):
 # ---- Social media -------------------------------------------------------------
 
 # Facebook, Instagram and X have no free public post search, so they are not pulled.
-# Search word -> category. A post is placed by its own coordinates (a map link or location share),
-# else by a city name in its text (GeoNames). Posts that name no place are dropped.
+# Search word -> kind; the category is "social.<kind>" or "headline.<kind>". A post is placed by its own
+# coordinates (a map link or location share), else by a city name in its text (GeoNames). Unplaced posts are dropped.
 SOCIAL_WORDS = {
-    "earthquake": "social.disaster", "wildfire": "social.disaster", "flood": "social.disaster",
-    "hurricane": "social.disaster", "typhoon": "social.disaster", "tornado": "social.disaster",
-    "protest": "social.unrest", "riot": "social.unrest", "airstrike": "social.unrest",
-    "shooting": "social.crime", "stabbing": "social.crime", "bombing": "social.crime",
+    "earthquake": "disaster", "wildfire": "disaster", "flood": "disaster",
+    "hurricane": "disaster", "typhoon": "disaster", "tornado": "disaster",
+    "protest": "unrest", "riot": "unrest", "airstrike": "unrest",
+    "shooting": "crime", "stabbing": "crime", "bombing": "crime",
 }
+# headlines are filtered locally, so they can afford a longer list than the per-word social searches
+NEWS_WORDS = {**SOCIAL_WORDS, "tsunami": "disaster", "landslide": "disaster", "cyclone": "disaster", "eruption": "disaster",
+              "blaze": "disaster", "clashes": "unrest", "demonstrators": "unrest", "shelling": "unrest",
+              "gunman": "crime", "murder": "crime", "kidnap": "crime", "explosion": "crime", "robbery": "crime"}
 MASTODON = "https://mastodon.social"
 GEONAMES_URL = "https://download.geonames.org/export/dump/cities15000.zip"
 GEONAMES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cities15000.txt")
@@ -464,8 +469,8 @@ def parse_mastodon(statuses, cat):
 
 
 def fetch_mastodon():
-    return dedup(r for w, cat in SOCIAL_WORDS.items()
-                 for r in parse_mastodon(json.loads(get(f"{MASTODON}/api/v1/timelines/tag/{w}?limit=40")), cat))
+    return dedup(r for w, kind in SOCIAL_WORDS.items()
+                 for r in parse_mastodon(json.loads(get(f"{MASTODON}/api/v1/timelines/tag/{w}?limit=40")), f"social.{kind}"))
 
 
 def parse_bluesky(posts, cat):
@@ -482,9 +487,9 @@ def fetch_bluesky(handle, app_password):
     jwt = json.loads(get("https://bsky.social/xrpc/com.atproto.server.createSession", tries=1, data=body,
                          headers={"Content-Type": "application/json"}))["accessJwt"]
     auth = {"Authorization": f"Bearer {jwt}"}
-    return dedup(r for w, cat in SOCIAL_WORDS.items() for r in parse_bluesky(json.loads(get(
+    return dedup(r for w, kind in SOCIAL_WORDS.items() for r in parse_bluesky(json.loads(get(
         f"https://bsky.social/xrpc/app.bsky.feed.searchPosts?{urlencode({'q': w, 'sort': 'latest', 'limit': 100})}",
-        headers=auth))["posts"], cat))
+        headers=auth))["posts"], f"social.{kind}"))
 
 
 def parse_reddit(listing, cat):
@@ -503,14 +508,17 @@ def fetch_reddit(client_id, secret):
     token = json.loads(get("https://www.reddit.com/api/v1/access_token", tries=1, data=b"grant_type=client_credentials",
                            headers={"Authorization": f"Basic {basic}"}))["access_token"]
     auth = {"Authorization": f"Bearer {token}"}
-    return dedup(r for w, cat in SOCIAL_WORDS.items() for r in parse_reddit(json.loads(get(
+    return dedup(r for w, kind in SOCIAL_WORDS.items() for r in parse_reddit(json.loads(get(
         f"https://oauth.reddit.com/search?{urlencode({'q': w, 'sort': 'new', 't': 'week', 'limit': 100})}",
-        headers=auth)), cat))
+        headers=auth)), f"social.{kind}"))
 
 
-def social_category(text):
-    t = text.lower()
-    return next((cat for w, cat in SOCIAL_WORDS.items() if w in t), None)
+_WORD_RE = re.compile("|".join(rf"\b({re.escape(w)})" for w in NEWS_WORDS), re.I)  # \b: "riot" must not match "patriot"
+
+
+def word_kind(text, words=SOCIAL_WORDS):
+    """'disaster' / 'unrest' / 'crime' for the first search word in the text, else None."""
+    return next((words[w] for m in _WORD_RE.finditer(text) if (w := m.group(m.lastindex).lower()) in words), None)
 
 
 def parse_telegram(page):
@@ -520,14 +528,83 @@ def parse_telegram(page):
         m = re.search(r'class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', chunk, re.S)
         when = re.search(r'<time datetime="([^"]+)"', chunk)
         text = strip_html(m.group(1)) if m else ""
-        cat = social_category(text)
-        if cat and when:
-            yield social_row("telegram", post, cat, ts(datetime.fromisoformat(when.group(1))), text,
+        kind = word_kind(text)
+        if kind and when:
+            yield social_row("telegram", post, f"social.{kind}", ts(datetime.fromisoformat(when.group(1))), text,
                              f"https://t.me/{post}", chunk)
 
 
 def fetch_telegram(channels):
     return dedup(r for ch in channels if ch.strip() for r in parse_telegram(get(f"https://t.me/s/{ch.strip()}").decode()))
+
+
+# ---- News headlines (RSS) ----------------------------------------------------
+
+# Google News search aggregates thousands of outlets. One query per kind and edition, ~100 newest items each.
+# shortcut: English editions only, since the search words and the city matching are English; add editions as needed.
+GNEWS_EDITIONS = ("US", "GB", "IN", "AU", "CA", "PH", "NG", "ZA", "KE", "SG")
+# Outlet feeds read directly. Each stands alone: a dead URL is logged, the rest still load. Add any RSS/Atom feed here.
+NEWS_FEEDS = {
+    "bbc": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "aljazeera": "https://www.aljazeera.com/xml/rss/all.xml",
+    "guardian": "https://www.theguardian.com/world/rss",
+    "nyt": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+    "npr": "https://feeds.npr.org/1004/rss.xml",
+    "dw": "https://rss.dw.com/rdf/rss-en-all",
+    "france24": "https://www.france24.com/en/rss",
+    "un-news": "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
+    "abc-au": "https://www.abc.net.au/news/feed/51120/rss.xml",
+    "cbc": "https://www.cbc.ca/webfeed/rss/rss-world",
+}
+
+
+def parse_feed(xml):
+    """RSS 2.0, RSS 1.0 (RDF) or Atom -> (title, link, utc time, summary). Namespaces are ignored."""
+    def text(el, *names):
+        for c in el:
+            if c.tag.rsplit("}", 1)[-1] in names:
+                return (c.text or c.get("href") or "").strip()
+        return ""
+    for el in ET.fromstring(xml).iter():
+        if el.tag.rsplit("}", 1)[-1] not in ("item", "entry"):
+            continue
+        when = text(el, "pubDate", "date", "published", "updated")
+        try:
+            t = parsedate_to_datetime(when) if when[:1].isalpha() else datetime.fromisoformat(when.replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            continue
+        yield text(el, "title"), text(el, "link", "guid"), ts(t), strip_html(text(el, "description", "summary"))
+
+
+def parse_news(xml, source):
+    for title, link, when, summary in parse_feed(xml):
+        title = " ".join(title.split())
+        kind = word_kind(f"{title} {summary}", NEWS_WORDS)
+        loc = kind and locate(f"{title}. {summary}")
+        if loc:  # Google lists one story per edition under different links, so its id is the "Headline - Outlet" title
+            yield {"source": source, "source_id": title.lower() if source == "google-news" else link or title,
+                   "category": f"headline.{kind}", "event_time": when, "lat": loc[0], "lng": loc[1],
+                   "title": title[:200], "detail": loc[2], "url": link}
+
+
+def fetch_google_news(days):
+    urls = []
+    for kind in ("disaster", "unrest", "crime"):
+        q = " OR ".join(w for w, k in NEWS_WORDS.items() if k == kind) + f" when:{min(days, 7)}d"
+        urls += [f"https://news.google.com/rss/search?{urlencode({'q': q, 'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
+                 for ed in GNEWS_EDITIONS]
+    with ThreadPoolExecutor(4) as pool:
+        return dedup(r for page in pool.map(get, urls) for r in parse_news(page, "google-news"))
+
+
+def fetch_news_feeds():
+    rows = []
+    for name, url in NEWS_FEEDS.items():
+        try:  # one dead feed must not drop the others
+            rows += parse_news(get(url, tries=1), f"rss-{name}")
+        except Exception as e:
+            print(f"news-feeds: {name} failed, {type(e).__name__}: {e}", file=sys.stderr)
+    return dedup(rows)
 
 
 def main():
@@ -536,20 +613,33 @@ def main():
     ap.add_argument("--gdelt-hours", type=int, default=168,
                     help="GDELT news backfill, 8 files per hour (default 168 = 7 days, matches the map's default range)")
     ap.add_argument("--min-mag", type=float, default=2.5, help="USGS minimum magnitude (default 2.5)")
+    ap.add_argument("--every", type=float, metavar="MIN",
+                    help="keep running: after the first pull, pull the last day again every MIN minutes (Ctrl+C stops)")
     a = ap.parse_args()
+    failed = run(a.days, a.gdelt_hours, a.min_mag)
+    while a.every:  # live mode: short windows, the upserts make repeats harmless
+        time.sleep(a.every * 60)
+        print(f"--- {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC")
+        run(1, 1, a.min_mag)
+    sys.exit(1 if failed else 0)
 
+
+def run(days, gdelt_hours, min_mag):
+    """One pull of every feed into the store. Returns True if any feed failed."""
     end = datetime.now(timezone.utc)
-    start = end - timedelta(days=a.days)
+    start = end - timedelta(days=days)
     jobs = {
-        "usgs": lambda: fetch_usgs(start, end, a.min_mag),
+        "usgs": lambda: fetch_usgs(start, end, min_mag),
         "eonet": lambda: fetch_eonet(start, end),
-        "firms": lambda: fetch_firms(a.days),
+        "firms": lambda: fetch_firms(days),
         "gdacs": fetch_gdacs,
         "gvp": lambda: list(parse_gvp_rss(get(GVP_FEED))),
         "nws": lambda: list(parse_nws(json.loads(get(NWS_URL)))),
-        "gdelt": lambda: fetch_gdelt(a.gdelt_hours),
+        "gdelt": lambda: fetch_gdelt(gdelt_hours),
         **{f"police-{n}": (lambda n=n: fetch_police(n, start)) for n in POLICE},
         "mastodon": fetch_mastodon,
+        "google-news": lambda: fetch_google_news(days),
+        "news-feeds": fetch_news_feeds,
     }
     env = os.environ.get
     optional = {  # job -> (env vars it needs, job)
@@ -570,7 +660,8 @@ def main():
         except Exception as e:
             failed = True
             print(f"{name}: FAILED {type(e).__name__}: {e}", file=sys.stderr)
-    sys.exit(1 if failed else 0)
+    con.close()
+    return failed
 
 
 if __name__ == "__main__":

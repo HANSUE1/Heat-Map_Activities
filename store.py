@@ -38,6 +38,10 @@ CATEGORIES = {
     "social.disaster": "Disaster posts",
     "social.unrest": "Protest / conflict posts",
     "social.crime": "Crime / violence posts",
+    # headline.* = news site headlines (Google News search, outlet RSS feeds), placed by the city they name
+    "headline.disaster": "Disaster headlines",
+    "headline.unrest": "Protest / conflict headlines",
+    "headline.crime": "Crime / violence headlines",
 }
 
 SCHEMA = """
