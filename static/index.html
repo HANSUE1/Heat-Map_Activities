@@ -161,8 +161,9 @@
 const POINTS_ZOOM = 6;  // at or above this zoom, also draw individual events
 const REPORTS_SHOWN = 100;  // /api/events returns up to 1000, newest first
 const phone = matchMedia('(max-width: 640px)');
-const COLORS = { disaster: '#ff9f1c', civil: '#ffe066', crime: '#ff4d4d', conflict: '#d65bff' };
-const GROUPS = { disaster: 'Natural hazards', crime: 'Crime (police data + news)', news: 'Unrest and conflict (news)' };
+const COLORS = { disaster: '#ff9f1c', civil: '#ffe066', crime: '#ff4d4d', conflict: '#d65bff', social: '#3ddbd9' };
+const GROUPS = { disaster: 'Natural hazards', crime: 'Crime (police data + news)', news: 'Unrest and conflict (news)',
+                 social: 'Social media posts' };
 const group = id => { const p = id.split('.')[0]; return p in GROUPS ? p : 'news'; };
 const $ = id => document.getElementById(id);
 const labels = {};

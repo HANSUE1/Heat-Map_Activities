@@ -114,6 +114,50 @@ class Parsers(unittest.TestCase):
         self.assertEqual(ingest.nws_category("Tornado Warning"), "disaster.storm")
 
 
+class Social(unittest.TestCase):
+    def setUp(self):  # stub gazetteer: no GeoNames download in tests
+        ingest._gazetteer = {"paris": (2_100_000, 48.85, 2.35, "Paris"), "paris hills": (20_000, 1.0, 1.0, "Paris Hills"),
+                             "new york city": (8_000_000, 40.71, -74.0, "New York City")}
+
+    def tearDown(self):
+        ingest._gazetteer = None
+
+    def test_locate_prefers_post_coordinates_then_biggest_city(self):
+        self.assertEqual(ingest.locate("Flood in Paris", '<a href="https://maps.google.com/maps?q=10.5,-20.25">'),
+                         (10.5, -20.25, "geotagged"))
+        self.assertEqual(ingest.locate("Riot near Paris Hills and New York City"), (40.71, -74.0, "placed by name: New York City"))
+        self.assertIsNone(ingest.locate("protest in paris today"))  # lowercase names are not matched
+        self.assertIsNone(ingest.locate("Big earthquake", "geo:95.0,10.0"))  # out-of-range coords ignored
+
+    def test_mastodon_strips_html_and_drops_unplaced(self):
+        statuses = [{"uri": "u1", "url": "https://m.s/@a/1", "created_at": "2026-11-27T10:00:00.000Z",
+                     "content": "<p>Big <a href='#'>#flood</a> in Paris &amp; suburbs</p>"},
+                    {"uri": "u2", "url": None, "created_at": "2026-11-27T10:00:00.000Z", "content": "<p>no place</p>"}]
+        e, none = ingest.parse_mastodon(statuses, "social.disaster")
+        self.assertIsNone(none)
+        self.assertEqual((e["title"], e["lat"], e["event_time"], e["category"]),
+                         ("Big #flood in Paris & suburbs", 48.85, "2026-11-27 10:00:00", "social.disaster"))
+
+    def test_bluesky_and_reddit_rows(self):
+        (b,) = ingest.parse_bluesky([{"uri": "at://did:plc:x/app.bsky.feed.post/3kabc", "author": {"handle": "a.bsky.social"},
+                                      "indexedAt": "2026-11-27T10:00:00.123Z", "record": {"text": "Shooting in Paris"}}], "social.crime")
+        self.assertEqual(b["url"], "https://bsky.app/profile/a.bsky.social/post/3kabc")
+        listing = {"data": {"children": [
+            {"data": {"id": "r1", "title": "Protest in Paris", "permalink": "/r/x/1", "created_utc": 1795780800, "over_18": False}},
+            {"data": {"id": "r2", "title": "Protest in Paris", "permalink": "/r/x/2", "created_utc": 1795780800, "over_18": True}}]}}
+        (r,) = ingest.parse_reddit(listing, "social.unrest")
+        self.assertEqual((r["source_id"], r["url"]), ("r1", "https://www.reddit.com/r/x/1"))
+
+    def test_telegram_keeps_keyword_posts_only(self):
+        page = ('<div data-post="chan/1"><div class="tgme_widget_message_text js-message_text" dir="auto">Earthquake felt in'
+                ' <b>Paris</b></div><time datetime="2026-11-27T10:00:00+00:00"></time></div>'
+                '<div data-post="chan/2"><div class="tgme_widget_message_text">Hello Paris</div>'
+                '<time datetime="2026-11-27T10:00:00+00:00"></time></div>')
+        (e,) = ingest.parse_telegram(page)
+        self.assertEqual((e["source_id"], e["category"], e["url"], e["title"]),
+                         ("chan/1", "social.disaster", "https://t.me/chan/1", "Earthquake felt in Paris"))
+
+
 class Store(unittest.TestCase):
     def setUp(self):
         self.con = store.connect(":memory:")

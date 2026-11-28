@@ -1,13 +1,16 @@
-"""Pull events from USGS, NASA EONET, NASA FIRMS, GDACS, Smithsonian GVP, NWS, GDELT and city police portals
-into the local store.
+"""Pull events from USGS, NASA EONET, NASA FIRMS, GDACS, Smithsonian GVP, NWS, GDELT, city police portals
+and social media (Mastodon, plus Bluesky, Reddit and Telegram when their env vars are set) into the local store.
 
 Idempotent: re-running replaces events it has seen. Schedule it every 15-60 min
 (Windows Task Scheduler / cron), e.g.  python ingest.py --days 2 --gdelt-hours 1
 """
 import argparse
+import base64
 import csv
+import html
 import io
 import json
+import os
 import re
 import ssl
 import sys
@@ -59,10 +62,11 @@ GDELT_ASSAULT = (  # CAMEO 18x sub-codes; anything else under 18 stays crime.vio
 )
 
 
-def get(url, tries=3):
+def get(url, tries=3, headers=None, data=None):
     for i in range(tries):
         try:  # GDACS is slow and sometimes stalls; a retry usually goes through
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90, context=TLS) as r:
+            req = urllib.request.Request(url, data=data, headers={**UA, **(headers or {})})
+            with urllib.request.urlopen(req, timeout=90, context=TLS) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or i == tries - 1:  # 404 (missing GDELT slot) is final
@@ -381,6 +385,151 @@ def fetch_gdelt(hours):
         return [row for rows in pool.map(_gdelt_file, names) for row in rows]
 
 
+# ---- Social media -------------------------------------------------------------
+
+# Facebook, Instagram and X have no free public post search, so they are not pulled.
+# Search word -> category. A post is placed by its own coordinates (a map link or location share),
+# else by a city name in its text (GeoNames). Posts that name no place are dropped.
+SOCIAL_WORDS = {
+    "earthquake": "social.disaster", "wildfire": "social.disaster", "flood": "social.disaster",
+    "hurricane": "social.disaster", "typhoon": "social.disaster", "tornado": "social.disaster",
+    "protest": "social.unrest", "riot": "social.unrest", "airstrike": "social.unrest",
+    "shooting": "social.crime", "stabbing": "social.crime", "bombing": "social.crime",
+}
+MASTODON = "https://mastodon.social"
+GEONAMES_URL = "https://download.geonames.org/export/dump/cities15000.zip"
+GEONAMES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cities15000.txt")
+# City names that are also everyday or title-case words ("Police" is a town in Poland, "Man" one in Ivory Coast)
+PLACE_STOP = {"police", "mobile", "reading", "nice", "split", "bath", "most", "mission", "hope", "union", "independence",
+              "enterprise", "normal", "paradise", "liberty", "orange", "university", "central", "republic", "best",
+              "deal", "march", "marina", "sale", "breaking", "update", "video", "live", "news", "flood", "riot"}
+COORDS = re.compile(r"(?:[?&](?:q|ll|query)=|/@|#map=\d+/|geo:)(-?\d{1,2}\.\d+)(?:,|%2C|/)\s*(-?\d{1,3}\.\d+)")
+_gazetteer = None
+
+
+def strip_html(s):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", s or "")).split())
+
+
+def gazetteer():
+    """lowercase city name -> (population, lat, lng, name); the largest city wins a shared name."""
+    global _gazetteer
+    if _gazetteer is None:
+        if not os.path.exists(GEONAMES_FILE):  # ~3 MB zip, downloaded once
+            with zipfile.ZipFile(io.BytesIO(get(GEONAMES_URL))) as z, open(GEONAMES_FILE, "wb") as f:
+                f.write(z.read("cities15000.txt"))
+        _gazetteer = {}
+        with open(GEONAMES_FILE, encoding="utf-8") as f:
+            for r in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+                city = (int(r[14] or 0), float(r[4]), float(r[5]), r[1])
+                for name in {r[1].lower(), r[2].lower()}:
+                    if len(name) >= 4 and name not in PLACE_STOP and city > _gazetteer.get(name, (-1,)):
+                        _gazetteer[name] = city
+    return _gazetteer
+
+
+def locate(text, raw=""):
+    """(lat, lng, how) from coordinates in the post (raw may hold links or HTML), else from a city name, else None."""
+    for lat, lng in COORDS.findall(raw + " " + text):
+        if abs(float(lat)) <= 90 and abs(float(lng)) <= 180:
+            return float(lat), float(lng), "geotagged"
+    # shortcut: capitalized Latin-script names only, biggest city wins; lowercase or non-Latin names are missed
+    words = re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text)
+    gaz, best = gazetteer(), None
+    for n in (3, 2, 1):
+        for i in range(len(words) - n + 1):
+            seq = words[i:i + n]
+            city = all(w[0].isupper() for w in seq) and gaz.get(" ".join(seq).lower())
+            if city and (best is None or city > best):
+                best = city
+    return (best[1], best[2], f"placed by name: {best[3]}") if best else None
+
+
+def social_row(source, sid, cat, when, text, url, raw=""):
+    loc = text and locate(text, raw)
+    if not loc:
+        return None
+    return {"source": source, "source_id": sid, "category": cat, "event_time": when, "lat": loc[0], "lng": loc[1],
+            "title": text[:200], "detail": loc[2], "url": url}
+
+
+def dedup(rows):
+    return list({r["source_id"]: r for r in rows if r}.values())  # one post can match several search words
+
+
+def parse_mastodon(statuses, cat):
+    for s in statuses:
+        yield social_row("mastodon", s["uri"], cat, iso(s["created_at"]), strip_html(s["content"]),
+                         s.get("url") or s["uri"], s["content"])
+
+
+def fetch_mastodon():
+    return dedup(r for w, cat in SOCIAL_WORDS.items()
+                 for r in parse_mastodon(json.loads(get(f"{MASTODON}/api/v1/timelines/tag/{w}?limit=40")), cat))
+
+
+def parse_bluesky(posts, cat):
+    for p in posts:
+        rec = p["record"]
+        link = ((rec.get("embed") or {}).get("external") or {}).get("uri", "")
+        yield social_row("bluesky", p["uri"], cat, iso(p["indexedAt"]), " ".join(rec.get("text", "").split()),
+                         f"https://bsky.app/profile/{p['author']['handle']}/post/{p['uri'].rsplit('/', 1)[-1]}", link)
+
+
+def fetch_bluesky(handle, app_password):
+    # search needs a login: use an app password (Bluesky Settings > Privacy and security > App passwords)
+    body = json.dumps({"identifier": handle, "password": app_password}).encode()
+    jwt = json.loads(get("https://bsky.social/xrpc/com.atproto.server.createSession", tries=1, data=body,
+                         headers={"Content-Type": "application/json"}))["accessJwt"]
+    auth = {"Authorization": f"Bearer {jwt}"}
+    return dedup(r for w, cat in SOCIAL_WORDS.items() for r in parse_bluesky(json.loads(get(
+        f"https://bsky.social/xrpc/app.bsky.feed.searchPosts?{urlencode({'q': w, 'sort': 'latest', 'limit': 100})}",
+        headers=auth))["posts"], cat))
+
+
+def parse_reddit(listing, cat):
+    for c in listing["data"]["children"]:
+        d = c["data"]
+        if d.get("over_18"):
+            continue
+        yield social_row("reddit", d["id"], cat, ts(datetime.fromtimestamp(d["created_utc"], timezone.utc)),
+                         " ".join(d["title"].split()), "https://www.reddit.com" + d["permalink"],
+                         f"{d.get('url', '')} {d.get('selftext', '')}")
+
+
+def fetch_reddit(client_id, secret):
+    # app-only OAuth: create a "script" app at https://www.reddit.com/prefs/apps
+    basic = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
+    token = json.loads(get("https://www.reddit.com/api/v1/access_token", tries=1, data=b"grant_type=client_credentials",
+                           headers={"Authorization": f"Basic {basic}"}))["access_token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    return dedup(r for w, cat in SOCIAL_WORDS.items() for r in parse_reddit(json.loads(get(
+        f"https://oauth.reddit.com/search?{urlencode({'q': w, 'sort': 'new', 't': 'week', 'limit': 100})}",
+        headers=auth)), cat))
+
+
+def social_category(text):
+    t = text.lower()
+    return next((cat for w, cat in SOCIAL_WORDS.items() if w in t), None)
+
+
+def parse_telegram(page):
+    """Public channel web preview (t.me/s/<channel>): ~20 newest posts, kept only if they use a search word."""
+    for chunk in page.split('data-post="')[1:]:
+        post = chunk.split('"', 1)[0]
+        m = re.search(r'class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', chunk, re.S)
+        when = re.search(r'<time datetime="([^"]+)"', chunk)
+        text = strip_html(m.group(1)) if m else ""
+        cat = social_category(text)
+        if cat and when:
+            yield social_row("telegram", post, cat, ts(datetime.fromisoformat(when.group(1))), text,
+                             f"https://t.me/{post}", chunk)
+
+
+def fetch_telegram(channels):
+    return dedup(r for ch in channels if ch.strip() for r in parse_telegram(get(f"https://t.me/s/{ch.strip()}").decode()))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--days", type=int, default=30, help="window for USGS / EONET (default 30); FIRMS caps at 7 days, GDACS RSS is always ~7 days + ongoing")
@@ -400,7 +549,19 @@ def main():
         "nws": lambda: list(parse_nws(json.loads(get(NWS_URL)))),
         "gdelt": lambda: fetch_gdelt(a.gdelt_hours),
         **{f"police-{n}": (lambda n=n: fetch_police(n, start)) for n in POLICE},
+        "mastodon": fetch_mastodon,
     }
+    env = os.environ.get
+    optional = {  # job -> (env vars it needs, job)
+        "bluesky": (("BSKY_HANDLE", "BSKY_APP_PASSWORD"), lambda: fetch_bluesky(env("BSKY_HANDLE"), env("BSKY_APP_PASSWORD"))),
+        "reddit": (("REDDIT_CLIENT_ID", "REDDIT_SECRET"), lambda: fetch_reddit(env("REDDIT_CLIENT_ID"), env("REDDIT_SECRET"))),
+        "telegram": (("TELEGRAM_CHANNELS",), lambda: fetch_telegram(env("TELEGRAM_CHANNELS").split(","))),
+    }
+    for name, (needs, job) in optional.items():
+        if all(env(v) for v in needs):
+            jobs[name] = job
+        else:
+            print(f"{name}: skipped, set {' and '.join(needs)}")
     con = store.connect()
     failed = False
     for name, job in jobs.items():
