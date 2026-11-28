@@ -14,6 +14,27 @@ The page re-loads the current view every 60 seconds, and it pauses while a popup
 Or re-run `ingest.py` every 15–60 min (Task Scheduler / cron). It is idempotent, so short windows are fine:
 `python ingest.py --days 2 --gdelt-hours 1`. See `python ingest.py -h` for the other options.
 
+### History
+
+The map shows only what is in `events.db`. A normal pull stores the last 30 days (7 days for GDELT news), so a range from 2000 is empty until you backfill it:
+
+```
+python ingest.py --since 2000-01-01                                       # earthquakes, EONET events, Google News headlines
+python ingest.py --since 2000-01-01 --history usgs,eonet,google-news,police,gdelt   # everything with an archive
+```
+
+It works one calendar month at a time, newest first, so a stopped run still has the recent years. Re-running is harmless.
+
+| Source | History from | Cost |
+|---|---|---|
+| `usgs` | 1900s | 1 request a month. M2.5+ is ~25k quakes a year; use `--min-mag 4.5` for a smaller store. |
+| `eonet` | ~2000, sparse before 2015 | 1 request a month |
+| `google-news` | whatever Google indexed; thin before ~2005 | 3 requests a month, US edition only |
+| `police` | Chicago 2001, Seattle 2008, Dallas 2014, Montgomery MD 2016, SF 2018 | Millions of rows, ~4 GB of downloads |
+| `gdelt` | April 2013 (daily files with article links) | ~10 MB download a day, ~50 GB for the full archive. Only events covered by 10+ articles are kept. |
+
+No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit. A long range over a large backfill makes each map pan slower, because SQLite scans every stored row in range.
+
 ## Sources
 
 | Source | Categories | Notes |

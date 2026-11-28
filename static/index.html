@@ -285,6 +285,8 @@ async function load() {
     $('status').textContent = `${total.toLocaleString()} events in view`;
     $('hint').textContent = showPoints ? `${evs.length.toLocaleString()} events drawn as dots. Tap one for details.`
                                        : `Zoom in to level ${POINTS_ZOOM}+ to see events as dots, or pick a report below.`;
+    if (dataFirst && $('start').value < dataFirst.slice(0, 10))  // the range is fine, the store just has no history
+      $('hint').textContent += ` Nothing stored before ${dataFirst.slice(0, 10)}. To fill it, run: python ingest.py --since ${$('start').value}`;
   } catch (err) {
     if (id === seq) $('status').textContent = 'Error loading data: ' + err;
   } finally {
@@ -334,7 +336,8 @@ fetch('/api/meta').then(r => r.json()).then(m => {
   setRange(7);
 }).catch(err => { $('status').textContent = 'Error loading data: ' + err; });
 
-function showUpdated(m) { $('updated').textContent = `Live · data from ${m.first.slice(0, 10)} to ${m.last.slice(0, 16)} UTC`; }
+let dataFirst;
+function showUpdated(m) { dataFirst = m.first; $('updated').textContent = `Live · data from ${m.first.slice(0, 10)} to ${m.last.slice(0, 16)} UTC`; }
 
 // live: re-pull the view on a timer. Category counts refresh on page reload only.
 let popupOpen = false;

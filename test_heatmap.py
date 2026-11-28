@@ -1,6 +1,8 @@
 """python -m unittest -v"""
+import json
 import unittest
-from datetime import date
+from unittest import mock
+from datetime import date, datetime, timezone
 
 import ingest
 import store
@@ -184,6 +186,35 @@ class Social(unittest.TestCase):
         (a,) = ingest.parse_news(atom, "rss-x")
         self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "headline.unrest", "2026-11-27 11:00:00"))
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
+
+
+class History(unittest.TestCase):
+    def test_months_newest_first_clipped_to_since(self):
+        utc = timezone.utc
+        w = list(ingest.months(datetime(2025, 12, 15, tzinfo=utc), datetime(2026, 2, 10, 12, tzinfo=utc)))
+        self.assertEqual([(s.date().isoformat(), e.date().isoformat()) for s, e in w],
+                         [("2026-02-01", "2026-02-10"), ("2026-01-01", "2026-02-01"), ("2025-12-15", "2026-01-01")])
+
+    def test_gdelt_v1_row_needs_articles(self):
+        r = [""] * 58
+        r[0], r[1], r[26], r[28], r[33], r[49], r[50], r[53], r[54] = "9", "20150301", "141", "14", "12", "4", "Kyiv", "50.4", "30.5"
+        r[57] = "https://example.com/news/thousands-march-in-kyiv-today"
+        e = ingest.parse_gdelt_row(r, ingest.GDELT1)
+        self.assertEqual((e["category"], e["event_time"], e["lat"], e["title"]),
+                         ("civil.protest", "2015-03-01 00:00:00", 50.4, "Thousands march in kyiv today"))
+        r[33] = "3"
+        self.assertIsNone(ingest.parse_gdelt_row(r, ingest.GDELT1))
+
+    def test_police_pages_past_cap(self):
+        row = {"incident_id": "1", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "39.1", "longitude": "-77.1"}
+        pages = [[{**row, "incident_id": str(i)} for i in range(3)], [row]]
+        urls = []
+        with mock.patch.object(ingest, "SOCRATA_LIMIT", 3), \
+             mock.patch.object(ingest, "get", lambda u: urls.append(u) or json.dumps(pages[len(urls) - 1]).encode()):
+            rows = ingest.fetch_police("montgomery-md", datetime(2026, 1, 1), datetime(2026, 2, 1))
+        self.assertEqual(len(rows), 4)
+        self.assertIn("%24offset=3", urls[1])
+        self.assertIn("start_date+%3C+%272026-02-01%27", urls[0])
 
 
 class Store(unittest.TestCase):

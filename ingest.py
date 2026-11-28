@@ -321,13 +321,16 @@ def parse_police(name, rows):
         }
 
 
-def fetch_police(name, start):
+def fetch_police(name, start, end=None):
     c = POLICE[name]
-    q = urlencode({"$where": f"{c['time']} >= '{start:%Y-%m-%d}'", "$order": f"{c['time']} DESC", "$limit": SOCRATA_LIMIT})
-    rows = json.loads(get(f"{c['url']}?{q}"))
-    if len(rows) == SOCRATA_LIMIT:
-        print(f"police-{name}: hit the {SOCRATA_LIMIT}-row cap, oldest rows dropped", file=sys.stderr)
-    return list(parse_police(name, rows))
+    where = f"{c['time']} >= '{start:%Y-%m-%d}'" + (f" AND {c['time']} < '{end:%Y-%m-%d}'" if end else "")
+    rows = []
+    while True:  # page past Socrata's per-request cap; :id keeps the order stable between pages
+        q = urlencode({"$where": where, "$order": f"{c['time']} DESC, :id", "$limit": SOCRATA_LIMIT, "$offset": len(rows)})
+        page = json.loads(get(f"{c['url']}?{q}"))
+        rows += page
+        if len(page) < SOCRATA_LIMIT:
+            return list(parse_police(name, rows))
 
 
 # ---- GDELT 2.0 events (news) -----------------------------------------------
@@ -347,16 +350,23 @@ def gdelt_category(root, code):
     return GDELT_CATS.get(root)
 
 
-def parse_gdelt_row(r):
-    """One tab-separated row of a GDELT 2.0 export file (61 columns)."""
+# Column numbers of the fields used. GDELT 2.0 export files have 61 columns; 1.0 daily files (history) have 58.
+GDELT2 = {"geo": 51, "place": 52, "lat": 56, "lng": 57, "time": 59, "url": 60, "fmt": "%Y%m%d%H%M%S", "min_articles": 0}
+# shortcut: history keeps events covered by 10+ articles only, else one day adds ~30k rows; lower it if you want more
+GDELT1 = {"geo": 49, "place": 50, "lat": 53, "lng": 54, "time": 1, "url": 57, "fmt": "%Y%m%d", "min_articles": 10}
+
+
+def parse_gdelt_row(r, c=GDELT2):
+    """One tab-separated row of a GDELT export file."""
     cat = gdelt_category(r[28], r[26])
     # ActionGeo_Type 0 = none, 1 = country centroid: drop, they pile into fake national hotspots.
-    if not cat or r[51] in ("0", "1") or not r[56] or not r[57]:
+    if not cat or r[c["geo"]] in ("0", "1") or not r[c["lat"]] or not r[c["lng"]] or int(r[33] or 0) < c["min_articles"]:
         return None
     return {
         "source": "gdelt", "source_id": r[0], "category": cat,
-        "event_time": ts(datetime.strptime(r[59], "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)),
-        "lat": float(r[56]), "lng": float(r[57]), "title": headline(r[60]) or r[52], "detail": r[52], "url": r[60],
+        "event_time": ts(datetime.strptime(r[c["time"]], c["fmt"]).replace(tzinfo=timezone.utc)),
+        "lat": float(r[c["lat"]]), "lng": float(r[c["lng"]]), "title": headline(r[c["url"]]) or r[c["place"]],
+        "detail": r[c["place"]], "url": r[c["url"]],
     }
 
 
@@ -365,15 +375,27 @@ GDELT = "https://data.gdeltproject.org/gdeltv2/"
 GDELT_FEEDS = (("lastupdate.txt", ".export.CSV.zip"), ("lastupdate-translation.txt", ".translation.export.CSV.zip"))
 
 
-def _gdelt_file(name):
+def _gdelt_file(name, base=GDELT, cols=GDELT2):
     try:
-        data = get(GDELT + name)
+        data = get(base + name)
     except urllib.error.HTTPError:
         return []  # GDELT occasionally skips a 15-min slot
     z = zipfile.ZipFile(io.BytesIO(data))
     text = io.TextIOWrapper(z.open(z.namelist()[0]), "utf-8", errors="replace")
-    rows = (parse_gdelt_row(r) for r in csv.reader(text, delimiter="\t") if len(r) >= 61)
+    rows = (parse_gdelt_row(r, cols) for r in csv.reader(text, delimiter="\t") if len(r) > cols["url"])
     return [r for r in rows if r]
+
+
+GDELT1_START = datetime(2013, 4, 1, tzinfo=timezone.utc)  # first daily 1.0 file with source URLs
+
+
+def fetch_gdelt_days(start, end):
+    """History from GDELT 1.0 daily files (~10 MB download per day). Older monthly/yearly files have no URLs: skipped."""
+    days = [start + timedelta(days=i) for i in range((end - start).days)]
+    names = [f"{d:%Y%m%d}.export.CSV.zip" for d in days if d >= GDELT1_START]
+    with ThreadPoolExecutor(4) as pool:
+        return [row for rows in pool.map(lambda n: _gdelt_file(n, "https://data.gdeltproject.org/events/", GDELT1), names)
+                for row in rows]
 
 
 def fetch_gdelt(hours):
@@ -587,12 +609,13 @@ def parse_news(xml, source):
                    "title": title[:200], "detail": loc[2], "url": link}
 
 
-def fetch_google_news(days):
+def fetch_google_news(when, editions=GNEWS_EDITIONS):
+    """when: a Google date operator, 'when:7d' or 'after:2005-01-01 before:2005-02-01'."""
     urls = []
     for kind in ("disaster", "unrest", "crime"):
-        q = " OR ".join(w for w, k in NEWS_WORDS.items() if k == kind) + f" when:{min(days, 7)}d"
+        q = " OR ".join(w for w, k in NEWS_WORDS.items() if k == kind) + " " + when
         urls += [f"https://news.google.com/rss/search?{urlencode({'q': q, 'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
-                 for ed in GNEWS_EDITIONS]
+                 for ed in editions]
     with ThreadPoolExecutor(4) as pool:
         return dedup(r for page in pool.map(get, urls) for r in parse_news(page, "google-news"))
 
@@ -615,13 +638,55 @@ def main():
     ap.add_argument("--min-mag", type=float, default=2.5, help="USGS minimum magnitude (default 2.5)")
     ap.add_argument("--every", type=float, metavar="MIN",
                     help="keep running: after the first pull, pull the last day again every MIN minutes (Ctrl+C stops)")
+    ap.add_argument("--since", type=lambda v: datetime.fromisoformat(v).replace(tzinfo=timezone.utc), metavar="YYYY-MM-DD",
+                    help="backfill history from this date, one month at a time, newest month first, then do the normal pull")
+    ap.add_argument("--history", default="usgs,eonet,google-news", metavar="LIST",
+                    help="sources for --since (default usgs,eonet,google-news). Heavy extras: police (5 US cities, "
+                         "Chicago from 2001, ~4 GB), gdelt (news events from 2013-04, ~10 MB download per day)")
     a = ap.parse_args()
-    failed = run(a.days, a.gdelt_hours, a.min_mag)
+    failed = backfill(a.since, a.history.split(","), a.min_mag) if a.since else False
+    failed = run(a.days, a.gdelt_hours, a.min_mag) or failed
     while a.every:  # live mode: short windows, the upserts make repeats harmless
         time.sleep(a.every * 60)
         print(f"--- {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC")
         run(1, 1, a.min_mag)
     sys.exit(1 if failed else 0)
+
+
+HISTORY = {  # source -> pull of one past window [start, end)
+    "usgs": lambda s, e, mag: fetch_usgs(s, e, mag),
+    "eonet": lambda s, e, mag: fetch_eonet(s, e),
+    # shortcut: US edition only for history (3 requests a month); add editions if Google allows the extra load
+    "google-news": lambda s, e, mag: fetch_google_news(f"after:{s:%Y-%m-%d} before:{e:%Y-%m-%d}", ("US",)),
+    "police": lambda s, e, mag: [r for n in POLICE for r in fetch_police(n, s, e)],
+    "gdelt": lambda s, e, mag: fetch_gdelt_days(s, e),
+}
+
+
+def months(since, until):
+    """Calendar-month windows from until back to since, newest first: a stopped backfill still has the recent years."""
+    start = datetime(until.year, until.month, 1, tzinfo=timezone.utc)
+    end = until
+    while end > since:
+        yield max(start, since), end
+        end, start = start, (start - timedelta(days=1)).replace(day=1)
+
+
+def backfill(since, names, min_mag):
+    """Store history month by month, so memory stays small and progress shows. Returns True if any month failed."""
+    bad = [n for n in names if n not in HISTORY]
+    if bad:
+        sys.exit(f"--history: unknown {bad}, pick from {list(HISTORY)}")
+    con, failed = store.connect(), False
+    for s, e in months(since, datetime.now(timezone.utc)):
+        for name in names:
+            try:  # a failed month is logged; re-run with --since to fill it, repeats are harmless
+                print(f"{name} {s:%Y-%m}: {store.upsert(con, HISTORY[name](s, e, min_mag))} events")
+            except Exception as ex:
+                failed = True
+                print(f"{name} {s:%Y-%m}: FAILED {type(ex).__name__}: {ex}", file=sys.stderr)
+    con.close()
+    return failed
 
 
 def run(days, gdelt_hours, min_mag):
@@ -638,7 +703,7 @@ def run(days, gdelt_hours, min_mag):
         "gdelt": lambda: fetch_gdelt(gdelt_hours),
         **{f"police-{n}": (lambda n=n: fetch_police(n, start)) for n in POLICE},
         "mastodon": fetch_mastodon,
-        "google-news": lambda: fetch_google_news(days),
+        "google-news": lambda: fetch_google_news(f"when:{min(days, 7)}d"),
         "news-feeds": fetch_news_feeds,
     }
     env = os.environ.get
