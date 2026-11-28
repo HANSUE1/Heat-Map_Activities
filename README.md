@@ -46,10 +46,10 @@ No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit
 | Smithsonian GVP | volcano | Weekly Volcanic Activity Report RSS, one row per volcano per week. |
 | NWS (api.weather.gov) | flood, storm, wildfire, other | US only. Active Severe/Extreme alerts that carry a polygon (tornado, severe thunderstorm, flash flood). Zone-only alerts are skipped. |
 | GDELT 2.0 events | protest (CAMEO 14), arrest (173), assault (18, split into kidnapping, sexual assault, homicide, bombing and other violence), armed clashes (19), mass violence (20) | Machine-coded from world news: the English stream plus the translingual stream (65 languages). Expect noise. Country-centroid locations are dropped. |
-| City police portals (Socrata) | homicide, assault, sexual assault, kidnapping, robbery, burglary, theft, vehicle theft, fraud, vandalism/arson, drugs, weapons, other | Official incident reports from Chicago, San Francisco, Seattle, Dallas and Montgomery County MD. Mapped by keyword from each city's offense names (`CRIME_WORDS` in `ingest.py`). Non-crime reports such as lost property and collisions are dropped. Chicago runs about 7 days behind. |
+| City police portals (Socrata) | homicide, assault, sexual assault, kidnapping, robbery, burglary, theft, vehicle theft, fraud, vandalism/arson, drugs, weapons, other | Official incident reports from Chicago, San Francisco, Seattle, Dallas and Montgomery County MD. Mapped by keyword from each city's offense names (`CRIME_WORDS` in `sources/police.py`). Non-crime reports such as lost property and collisions are dropped. Chicago runs about 7 days behind. |
 
-| Google News search | disaster, protest/conflict and crime headlines | Headlines from thousands of outlets, through the news.google.com RSS search. One query per kind in 10 English editions (`GNEWS_EDITIONS`), about 100 newest items each. Kept when a word in `NEWS_WORDS` appears and a city is named. No key needed. |
-| Outlet RSS feeds | same | BBC, Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN News, ABC Australia, CBC. Add any RSS or Atom feed to `NEWS_FEEDS`. A dead feed is logged and skipped. |
+| Google News search | disaster, protest/conflict and crime headlines | Headlines from thousands of outlets, through the news.google.com RSS search. One query per kind in 10 English editions (`GNEWS_EDITIONS` in `sources/news.py`), about 100 newest items each. Kept when a word in `NEWS_WORDS` (`sources/keywords.py`) appears and a city is named. No key needed. |
+| Outlet RSS feeds | same | BBC, Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN News, ABC Australia, CBC. Add any RSS or Atom feed to `NEWS_FEEDS` in `sources/news.py`. A dead feed is logged and skipped. |
 | Mastodon (mastodon.social) | disaster, protest/conflict and crime posts | Public hashtag timelines (#earthquake, #protest, #shooting... see `SOCIAL_WORDS`), newest 40 per tag. No account needed. |
 | Bluesky | same | Post search. Runs only when `BSKY_HANDLE` and `BSKY_APP_PASSWORD` (an app password, not your login password) are set. |
 | Reddit | same | Post search, last week, NSFW skipped. Runs only when `REDDIT_CLIENT_ID` and `REDDIT_SECRET` (a "script" app from reddit.com/prefs/apps) are set. |
@@ -64,10 +64,26 @@ Meteoalarm (EU weather warnings) has no coordinates, only region codes.
 
 ## How it works
 
-- `store.py` holds the SQLite schema, the shared category taxonomy, filter validation and queries.
-  `/api/heatmap` groups events into grid cells about 4 px wide at the requested zoom, so the browser never receives raw points at a global view.
-- `server.py` is a stdlib HTTP server that serves `static/` and `/api/meta`, `/api/heatmap` and `/api/events`.
-- `static/index.html` is a Leaflet + leaflet.heat page. Its "Reports in view" list shows the newest 100 events in the current view at any zoom. From zoom 6 it also draws events as dots. News titles come from the article URL slug.
+```
+ingest.py          CLI: one pull of every source, --every (live), --since (history)
+sources/           one module per family of feeds; parse_* functions are pure and tested, fetch_* do the network
+  common.py        HTTP with retries, UTC time helpers, text helpers
+  hazards.py       USGS, EONET, GDACS, FIRMS, GVP, NWS
+  police.py        city police portals
+  gdelt.py         GDELT 2.0 live and 1.0 history
+  news.py          Google News and outlet RSS headlines
+  social.py        Mastodon, Bluesky, Reddit, Telegram
+  keywords.py      search words shared by news and social
+  places.py        coordinates in a post, else a GeoNames city name
+store.py           SQLite schema (WAL mode), category list, filter validation, queries
+server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events
+static/            index.html, app.css, app.js (Leaflet + leaflet.heat, no build step)
+```
+
+- `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom, so the browser never receives raw points at a global view. The page draws them in six hard-edged density bands.
+- The Reports tab lists the newest 100 events in the current view at any zoom. From zoom 6 the map also draws events as dots. In live mode, reports that arrived since the last refresh are marked New.
+- Layer counts follow the selected date range.
+- The design system is recorded in `DESIGN.md`.
 - After you change `store.py` or pull new code, restart `server.py`: it loads the category list once at start.
 
 Tests: `python -m unittest -v`

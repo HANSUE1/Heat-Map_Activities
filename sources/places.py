@@ -1,0 +1,59 @@
+"""Place a post or headline on the map: its own coordinates first, else a city it names (GeoNames)."""
+import csv
+import io
+import os
+import re
+import zipfile
+
+from .common import get
+
+GEONAMES_URL = "https://download.geonames.org/export/dump/cities15000.zip"
+
+
+GEONAMES_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cities15000.txt")
+
+
+# City names that are also everyday or title-case words ("Police" is a town in Poland, "Man" one in Ivory Coast)
+PLACE_STOP = {"police", "mobile", "reading", "nice", "split", "bath", "most", "mission", "hope", "union", "independence",
+              "enterprise", "normal", "paradise", "liberty", "orange", "university", "central", "republic", "best",
+              "deal", "march", "marina", "sale", "breaking", "update", "video", "live", "news", "flood", "riot"}
+
+
+COORDS = re.compile(r"(?:[?&](?:q|ll|query)=|/@|#map=\d+/|geo:)(-?\d{1,2}\.\d+)(?:,|%2C|/)\s*(-?\d{1,3}\.\d+)")
+
+
+_gazetteer = None
+
+
+def gazetteer():
+    """lowercase city name -> (population, lat, lng, name); the largest city wins a shared name."""
+    global _gazetteer
+    if _gazetteer is None:
+        if not os.path.exists(GEONAMES_FILE):  # ~3 MB zip, downloaded once
+            with zipfile.ZipFile(io.BytesIO(get(GEONAMES_URL))) as z, open(GEONAMES_FILE, "wb") as f:
+                f.write(z.read("cities15000.txt"))
+        _gazetteer = {}
+        with open(GEONAMES_FILE, encoding="utf-8") as f:
+            for r in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+                city = (int(r[14] or 0), float(r[4]), float(r[5]), r[1])
+                for name in {r[1].lower(), r[2].lower()}:
+                    if len(name) >= 4 and name not in PLACE_STOP and city > _gazetteer.get(name, (-1,)):
+                        _gazetteer[name] = city
+    return _gazetteer
+
+
+def locate(text, raw=""):
+    """(lat, lng, how) from coordinates in the post (raw may hold links or HTML), else from a city name, else None."""
+    for lat, lng in COORDS.findall(raw + " " + text):
+        if abs(float(lat)) <= 90 and abs(float(lng)) <= 180:
+            return float(lat), float(lng), "geotagged"
+    # shortcut: capitalized Latin-script names only, biggest city wins; lowercase or non-Latin names are missed
+    words = re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text)
+    gaz, best = gazetteer(), None
+    for n in (3, 2, 1):
+        for i in range(len(words) - n + 1):
+            seq = words[i:i + n]
+            city = all(w[0].isupper() for w in seq) and gaz.get(" ".join(seq).lower())
+            if city and (best is None or city > best):
+                best = city
+    return (best[1], best[2], f"placed by name: {best[3]}") if best else None

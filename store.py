@@ -1,7 +1,7 @@
 """SQLite event store: schema, shared category taxonomy, filter parsing and heatmap queries."""
 import os
 import sqlite3
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
 
@@ -58,11 +58,14 @@ CREATE TABLE IF NOT EXISTS events (
     PRIMARY KEY (source, source_id)
 );
 CREATE INDEX IF NOT EXISTS events_cat_time ON events (category, event_time);
+CREATE INDEX IF NOT EXISTS events_time ON events (event_time);  -- MIN/MAX and newest-first without a full scan
 """
 
 
 def connect(path=None):
-    con = sqlite3.connect(path or DB_PATH)
+    con = sqlite3.connect(path or DB_PATH, timeout=30)
+    # WAL: the map server keeps reading while `ingest.py --every` writes, instead of failing with "database is locked"
+    con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
     return con
 
@@ -83,7 +86,7 @@ def parse_filters(qs):
     def one(name, default=None):
         return qs.get(name, [default])[0]
 
-    end = date.fromisoformat(one("end", date.today().isoformat()))
+    end = date.fromisoformat(one("end", datetime.now(timezone.utc).date().isoformat()))  # events are stored in UTC
     start = date.fromisoformat(one("start", (end - timedelta(days=7)).isoformat()))
     if start > end:
         raise ValueError("start after end")
@@ -111,8 +114,9 @@ def _where(f):
 
 
 def heatmap(con, f):
-    """Server-side grid aggregation: [[lat, lng, count], ...] with cells ~4px wide at the given zoom."""
-    cell = 360 / 2 ** f["zoom"] / 64
+    """Server-side grid aggregation: [[lat, lng, count], ...] with cells ~16px wide at the given zoom.
+    Cells near the heat radius keep blobs from piling up: at 4px, ~200 overlapped per pixel and everything saturated."""
+    cell = 360 / 2 ** f["zoom"] / 16
     sql, args = _where(f)
     rows = con.execute(
         f"SELECT ROUND(lat / ?) * ?, ROUND(lng / ?) * ?, COUNT(*) FROM events WHERE {sql} GROUP BY 1, 2",
@@ -133,8 +137,12 @@ def events(con, f, limit=1000):
     return [dict(zip(cols, r)) for r in cur]
 
 
-def meta(con):
-    counts = dict(con.execute("SELECT category, COUNT(*) FROM events GROUP BY 1"))
+def meta(con, f=None):
+    """Categories with counts (within f's date range when given, else all stored), plus first/last event time."""
+    where, args = "", []
+    if f:
+        where, args = "WHERE event_time >= ? AND event_time < ?", [f["start"].isoformat(), (f["end"] + timedelta(days=1)).isoformat()]
+    counts = dict(con.execute(f"SELECT category, COUNT(*) FROM events {where} GROUP BY 1", args))
     first, last = con.execute("SELECT MIN(event_time), MAX(event_time) FROM events").fetchone()
     return {
         "categories": [{"id": k, "label": v, "count": counts.get(k, 0)} for k, v in CATEGORIES.items()],

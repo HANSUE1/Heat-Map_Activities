@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 
 import ingest
 import store
+from sources import common, gdelt, hazards, keywords, news, places, police, social
 
 
 def gdelt_row(root="14", geo_type="4", lat="10.5", lng="20.5"):
@@ -17,44 +18,44 @@ def gdelt_row(root="14", geo_type="4", lat="10.5", lng="20.5"):
 
 class Parsers(unittest.TestCase):
     def test_gdelt_keeps_protest_with_city_geo(self):
-        e = ingest.parse_gdelt_row(gdelt_row())
+        e = gdelt.parse_gdelt_row(gdelt_row())
         self.assertEqual((e["category"], e["lat"], e["event_time"]), ("civil.protest", 10.5, "2026-11-27 15:45:00"))
 
     def test_gdelt_drops_other_codes_and_country_centroids(self):
-        self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(root="04")))
-        self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(geo_type="1")))
-        self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(lat="")))
+        self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(root="04")))
+        self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(geo_type="1")))
+        self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(lat="")))
 
     def test_gdelt_splits_assault_and_takes_arrests(self):
-        cat = lambda root, code: ingest.parse_gdelt_row(gdelt_row(root=root) if code is None else
+        cat = lambda root, code: gdelt.parse_gdelt_row(gdelt_row(root=root) if code is None else
                                                         [*gdelt_row(root=root)[:26], code, *gdelt_row(root=root)[27:]])["category"]
         self.assertEqual(cat("18", "181"), "crime.kidnapping")
         self.assertEqual(cat("18", "1823"), "crime.homicide")
         self.assertEqual(cat("18", "1831"), "crime.bombing")
         self.assertEqual(cat("18", "182"), "crime.violent")
         self.assertEqual(cat("17", "173"), "crime.arrest")
-        self.assertIsNone(ingest.parse_gdelt_row(gdelt_row(root="17")))  # 171, not an arrest
+        self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(root="17")))  # 171, not an arrest
 
     def test_headline_from_url_slug(self):
-        self.assertEqual(ingest.headline("https://x.com/2026/11/27/police-arrest-two-after-stabbing.html"), "Police arrest two after stabbing")
-        self.assertEqual(ingest.headline("https://x.co.uk/news/26768250.home-office-responds-to-plans"), "Home office responds to plans")
-        self.assertIsNone(ingest.headline("https://allafrica.com/stories/202611270131.html"))
-        self.assertEqual(ingest.parse_gdelt_row(gdelt_row())["title"], "Paris, France")  # no slug: falls back to the place
+        self.assertEqual(gdelt.headline("https://x.com/2026/11/27/police-arrest-two-after-stabbing.html"), "Police arrest two after stabbing")
+        self.assertEqual(gdelt.headline("https://x.co.uk/news/26768250.home-office-responds-to-plans"), "Home office responds to plans")
+        self.assertIsNone(gdelt.headline("https://allafrica.com/stories/202611270131.html"))
+        self.assertEqual(gdelt.parse_gdelt_row(gdelt_row())["title"], "Paris, France")  # no slug: falls back to the place
 
     def test_crime_category_keywords(self):
         cases = {"CRIMINAL SEXUAL ASSAULT": "crime.sexual", "BATTERY": "crime.violent", "Motor Vehicle Theft": "crime.vehicle_theft",
                  "Theft From Motor Vehicle": "crime.theft", "DECEPTIVE PRACTICE": "crime.fraud", "CRIMINAL DAMAGE": "crime.vandalism",
                  "Murder and Nonnegligent Manslaughter": "crime.homicide", "Burglary/Breaking and Entering": "crime.burglary",
                  "Warrant": "crime.other", "Lost Property": None, "Non-Criminal": None}
-        self.assertEqual({k: ingest.crime_category(k) for k in cases}, cases)
+        self.assertEqual({k: police.crime_category(k) for k in cases}, cases)
 
     def test_police_converts_local_time_and_skips_ungeocoded(self):
         rows = [{"incident_id": "1", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "39.1", "longitude": "-77.1"},
                 {"incident_id": "2", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "0.0", "longitude": "0.0"},
                 {"incident_id": "3", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Rape", "latitude": "REDACTED", "longitude": "REDACTED"}]
-        (e,) = ingest.parse_police("montgomery-md", rows)
+        (e,) = police.parse_police("montgomery-md", rows)
         self.assertEqual((e["source"], e["category"], e["event_time"]), ("police-montgomery-md", "crime.robbery", "2026-11-26 23:12:00"))
-        (d,) = ingest.parse_police("dallas", [{"servnumid": "9", "date1": "2026-11-26 00:00:00.0000000",
+        (d,) = police.parse_police("dallas", [{"servnumid": "9", "date1": "2026-11-26 00:00:00.0000000",
                                                "nibrs_crime_category": "ROBBERY", "geocoded_column": {"latitude": "32.6", "longitude": "-96.7"}}])
         self.assertEqual((d["lat"], d["event_time"], d["url"]), (32.6, "2026-11-26 06:00:00", "https://www.dallasopendata.com/d/qv6i-rri7"))
 
@@ -67,7 +68,7 @@ class Parsers(unittest.TestCase):
              "geometry": [{"date": "2026-11-01T00:00:00Z", "type": "Polygon",
                            "coordinates": [[[0, 0], [2, 0], [2, 4], [0, 4]]]}]},
         ]}
-        a, b = ingest.parse_eonet(data)
+        a, b = hazards.parse_eonet(data)
         self.assertEqual((a["source"], a["source_id"]), ("gdacs", "WF1034058"))
         self.assertEqual((b["source_id"], b["category"], b["lng"], b["lat"]), ("B", "disaster.other", 1, 2))
 
@@ -80,7 +81,7 @@ class Parsers(unittest.TestCase):
           <item><title>quake</title><gdacs:fromdate>Thu, 26 Nov 2026 15:26:44 GMT</gdacs:fromdate>
             <geo:Point><geo:lat>1</geo:lat><geo:long>2</geo:long></geo:Point><gdacs:eventtype>EQ</gdacs:eventtype></item>
         </channel></rss>"""
-        (e,) = ingest.parse_gdacs_rss(xml)  # EQ dropped: USGS covers it
+        (e,) = hazards.parse_gdacs_rss(xml)  # EQ dropped: USGS covers it
         self.assertEqual((e["source_id"], e["category"], e["lat"], e["lng"], e["event_time"], e["detail"]),
                          ("WF1034058", "disaster.wildfire", -17.5, 128.25, "2026-11-26 15:26:44", "Green alert"))
 
@@ -88,7 +89,7 @@ class Parsers(unittest.TestCase):
         text = ("latitude,longitude,brightness,scan,track,acq_date,acq_time,satellite,confidence,version,bright_t31,frp,daynight\n"
                 "8.78987,-66.97878,313.49,1.19,1.08,2026-11-26,0045,T,85,6.1NRT,296.98,10.58,N\n"
                 "9.22694,-64.05855,304.64,1.01,1,2026-11-26,0045,T,61,6.1NRT,292.3,4.22,N\n")
-        (e,) = ingest.parse_firms(text)
+        (e,) = hazards.parse_firms(text)
         self.assertEqual((e["category"], e["lat"], e["lng"], e["event_time"]),
                          ("disaster.fire_hotspot", 8.78987, -66.97878, "2026-11-26 00:45:00"))
 
@@ -98,7 +99,7 @@ class Parsers(unittest.TestCase):
             <pubDate>Thu, 19 Nov 2026 03:26:11 -0400</pubDate><georss:point>13.2570 123.6850</georss:point></item>
           <item><title>no point</title><pubDate>Thu, 19 Nov 2026 03:26:11 -0400</pubDate></item>
         </channel></rss>"""
-        (e,) = ingest.parse_gvp_rss(xml)
+        (e,) = hazards.parse_gvp_rss(xml)
         self.assertEqual((e["source_id"], e["lat"], e["lng"], e["event_time"]),
                          ("vn_273030:2026-11-19", 13.257, 123.685, "2026-11-19 07:26:11"))
 
@@ -110,44 +111,44 @@ class Parsers(unittest.TestCase):
              "geometry": {"type": "Polygon", "coordinates": [[[-120, 38], [-118, 38], [-118, 40], [-120, 40]]]}},
             {"id": "x", "properties": {**props, "id": "urn:2"}, "geometry": None},
         ]}
-        (e,) = ingest.parse_nws(fc)
+        (e,) = hazards.parse_nws(fc)
         self.assertEqual((e["category"], e["lng"], e["lat"], e["event_time"]),
                          ("disaster.flood", -119, 39, "2026-11-27 16:09:00"))
-        self.assertEqual(ingest.nws_category("Tornado Warning"), "disaster.storm")
+        self.assertEqual(hazards.nws_category("Tornado Warning"), "disaster.storm")
 
 
 class Social(unittest.TestCase):
     def setUp(self):  # stub gazetteer: no GeoNames download in tests
-        ingest._gazetteer = {"paris": (2_100_000, 48.85, 2.35, "Paris"), "paris hills": (20_000, 1.0, 1.0, "Paris Hills"),
+        places._gazetteer = {"paris": (2_100_000, 48.85, 2.35, "Paris"), "paris hills": (20_000, 1.0, 1.0, "Paris Hills"),
                              "new york city": (8_000_000, 40.71, -74.0, "New York City")}
 
     def tearDown(self):
-        ingest._gazetteer = None
+        places._gazetteer = None
 
     def test_locate_prefers_post_coordinates_then_biggest_city(self):
-        self.assertEqual(ingest.locate("Flood in Paris", '<a href="https://maps.google.com/maps?q=10.5,-20.25">'),
+        self.assertEqual(places.locate("Flood in Paris", '<a href="https://maps.google.com/maps?q=10.5,-20.25">'),
                          (10.5, -20.25, "geotagged"))
-        self.assertEqual(ingest.locate("Riot near Paris Hills and New York City"), (40.71, -74.0, "placed by name: New York City"))
-        self.assertIsNone(ingest.locate("protest in paris today"))  # lowercase names are not matched
-        self.assertIsNone(ingest.locate("Big earthquake", "geo:95.0,10.0"))  # out-of-range coords ignored
+        self.assertEqual(places.locate("Riot near Paris Hills and New York City"), (40.71, -74.0, "placed by name: New York City"))
+        self.assertIsNone(places.locate("protest in paris today"))  # lowercase names are not matched
+        self.assertIsNone(places.locate("Big earthquake", "geo:95.0,10.0"))  # out-of-range coords ignored
 
     def test_mastodon_strips_html_and_drops_unplaced(self):
         statuses = [{"uri": "u1", "url": "https://m.s/@a/1", "created_at": "2026-11-27T10:00:00.000Z",
                      "content": "<p>Big <a href='#'>#flood</a> in Paris &amp; suburbs</p>"},
                     {"uri": "u2", "url": None, "created_at": "2026-11-27T10:00:00.000Z", "content": "<p>no place</p>"}]
-        e, none = ingest.parse_mastodon(statuses, "social.disaster")
+        e, none = social.parse_mastodon(statuses, "social.disaster")
         self.assertIsNone(none)
         self.assertEqual((e["title"], e["lat"], e["event_time"], e["category"]),
                          ("Big #flood in Paris & suburbs", 48.85, "2026-11-27 10:00:00", "social.disaster"))
 
     def test_bluesky_and_reddit_rows(self):
-        (b,) = ingest.parse_bluesky([{"uri": "at://did:plc:x/app.bsky.feed.post/3kabc", "author": {"handle": "a.bsky.social"},
+        (b,) = social.parse_bluesky([{"uri": "at://did:plc:x/app.bsky.feed.post/3kabc", "author": {"handle": "a.bsky.social"},
                                       "indexedAt": "2026-11-27T10:00:00.123Z", "record": {"text": "Shooting in Paris"}}], "social.crime")
         self.assertEqual(b["url"], "https://bsky.app/profile/a.bsky.social/post/3kabc")
         listing = {"data": {"children": [
             {"data": {"id": "r1", "title": "Protest in Paris", "permalink": "/r/x/1", "created_utc": 1795780800, "over_18": False}},
             {"data": {"id": "r2", "title": "Protest in Paris", "permalink": "/r/x/2", "created_utc": 1795780800, "over_18": True}}]}}
-        (r,) = ingest.parse_reddit(listing, "social.unrest")
+        (r,) = social.parse_reddit(listing, "social.unrest")
         self.assertEqual((r["source_id"], r["url"]), ("r1", "https://www.reddit.com/r/x/1"))
 
     def test_telegram_keeps_keyword_posts_only(self):
@@ -155,16 +156,16 @@ class Social(unittest.TestCase):
                 ' <b>Paris</b></div><time datetime="2026-11-27T10:00:00+00:00"></time></div>'
                 '<div data-post="chan/2"><div class="tgme_widget_message_text">Hello Paris</div>'
                 '<time datetime="2026-11-27T10:00:00+00:00"></time></div>')
-        (e,) = ingest.parse_telegram(page)
+        (e,) = social.parse_telegram(page)
         self.assertEqual((e["source_id"], e["category"], e["url"], e["title"]),
                          ("chan/1", "social.disaster", "https://t.me/chan/1", "Earthquake felt in Paris"))
 
 
     def test_word_kind_needs_word_start(self):
-        self.assertIsNone(ingest.word_kind("Patriots win in Paris"))  # "riot" inside "patriot"
-        self.assertEqual(ingest.word_kind("Floods hit Paris"), "disaster")
-        self.assertIsNone(ingest.word_kind("Gunman held"))  # news-only word
-        self.assertEqual(ingest.word_kind("Gunman held", ingest.NEWS_WORDS), "crime")
+        self.assertIsNone(keywords.word_kind("Patriots win in Paris"))  # "riot" inside "patriot"
+        self.assertEqual(keywords.word_kind("Floods hit Paris"), "disaster")
+        self.assertIsNone(keywords.word_kind("Gunman held"))  # news-only word
+        self.assertEqual(keywords.word_kind("Gunman held", keywords.NEWS_WORDS), "crime")
 
     def test_news_rss_rdf_and_atom(self):
         rss = b"""<rss><channel>
@@ -174,7 +175,7 @@ class Social(unittest.TestCase):
           <item><title>Gunman arrested</title><description>Police in &lt;b&gt;Paris&lt;/b&gt; said</description>
             <link>https://g.co/4</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
         </channel></rss>"""
-        rows = ingest.dedup(ingest.parse_news(rss, "google-news"))  # same headline from two editions: one row
+        rows = common.dedup(news.parse_news(rss, "google-news"))  # same headline from two editions: one row
         self.assertEqual([(r["category"], r["event_time"], r["lat"]) for r in rows],
                          [("headline.disaster", "2026-11-27 10:00:00", 48.85), ("headline.crime", "2026-11-27 10:00:00", 48.85)])
         rdf = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"
@@ -182,10 +183,27 @@ class Social(unittest.TestCase):
                    <dc:date>2026-11-27T11:00:00Z</dc:date></item></rdf:RDF>"""
         atom = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Earthquake near Paris</title>
                    <link href="https://x.org/b"/><updated>2026-11-27T12:00:00+01:00</updated></entry></feed>"""
-        (d,) = ingest.parse_news(rdf, "rss-dw")
-        (a,) = ingest.parse_news(atom, "rss-x")
+        (d,) = news.parse_news(rdf, "rss-dw")
+        (a,) = news.parse_news(atom, "rss-x")
         self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "headline.unrest", "2026-11-27 11:00:00"))
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
+
+
+class Times(unittest.TestCase):
+    def test_naive_times_are_utc_and_offsets_convert(self):
+        self.assertEqual(common.ts(datetime(2026, 11, 27, 10, 0)), "2026-11-27 10:00:00")  # not shifted by local tz
+        self.assertEqual(common.iso("2026-11-27T15:00:00+05:00"), "2026-11-27 10:00:00")
+        self.assertEqual(common.iso("2026-11-27T10:00:00Z"), "2026-11-27 10:00:00")
+
+    def test_get_retries_connection_errors(self):
+        calls = []
+        def boom(*a, **k):
+            calls.append(1)
+            raise common.urllib.error.URLError("reset")
+        with mock.patch.object(common.urllib.request, "urlopen", boom):
+            with self.assertRaises(common.urllib.error.URLError):
+                common.get("https://example.invalid", tries=3)
+        self.assertEqual(len(calls), 3)
 
 
 class History(unittest.TestCase):
@@ -199,19 +217,19 @@ class History(unittest.TestCase):
         r = [""] * 58
         r[0], r[1], r[26], r[28], r[33], r[49], r[50], r[53], r[54] = "9", "20150301", "141", "14", "12", "4", "Kyiv", "50.4", "30.5"
         r[57] = "https://example.com/news/thousands-march-in-kyiv-today"
-        e = ingest.parse_gdelt_row(r, ingest.GDELT1)
+        e = gdelt.parse_gdelt_row(r, gdelt.GDELT1)
         self.assertEqual((e["category"], e["event_time"], e["lat"], e["title"]),
                          ("civil.protest", "2015-03-01 00:00:00", 50.4, "Thousands march in kyiv today"))
         r[33] = "3"
-        self.assertIsNone(ingest.parse_gdelt_row(r, ingest.GDELT1))
+        self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
 
     def test_police_pages_past_cap(self):
         row = {"incident_id": "1", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "39.1", "longitude": "-77.1"}
         pages = [[{**row, "incident_id": str(i)} for i in range(3)], [row]]
         urls = []
-        with mock.patch.object(ingest, "SOCRATA_LIMIT", 3), \
-             mock.patch.object(ingest, "get", lambda u: urls.append(u) or json.dumps(pages[len(urls) - 1]).encode()):
-            rows = ingest.fetch_police("montgomery-md", datetime(2026, 1, 1), datetime(2026, 2, 1))
+        with mock.patch.object(police, "SOCRATA_LIMIT", 3), \
+             mock.patch.object(police, "get", lambda u: urls.append(u) or json.dumps(pages[len(urls) - 1]).encode()):
+            rows = police.fetch_police("montgomery-md", datetime(2026, 1, 1), datetime(2026, 2, 1))
         self.assertEqual(len(rows), 4)
         self.assertIn("%24offset=3", urls[1])
         self.assertIn("start_date+%3C+%272026-02-01%27", urls[0])
@@ -228,8 +246,16 @@ class Store(unittest.TestCase):
             {**base, "source_id": "1", "category": "civil.protest", "event_time": "2026-11-20 10:00:00", "lat": 10.01, "lng": 20.01},
         ])
 
+    def tearDown(self):
+        self.con.close()
+
     def f(self, **qs):
         return store.parse_filters({k: [v] for k, v in qs.items()})
+
+    def test_meta_counts_within_range(self):
+        m = store.meta(self.con, self.f(start="2026-11-21", end="2026-11-21"))
+        counts = {c["id"]: c["count"] for c in m["categories"]}
+        self.assertEqual((counts["civil.protest"], counts["disaster.flood"]), (0, 1))
 
     def test_upsert_dedups_by_source_id(self):
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM events").fetchone()[0], 3)

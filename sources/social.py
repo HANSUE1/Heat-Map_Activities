@@ -1,0 +1,91 @@
+"""Public social media posts: Mastodon (keyless), Bluesky, Reddit and Telegram (when configured).
+
+Facebook, Instagram and X have no free public post search, so they are not pulled.
+"""
+import base64
+import json
+import re
+from datetime import datetime, timezone
+from urllib.parse import urlencode
+
+from .common import dedup, get, iso, strip_html, ts
+from .keywords import SOCIAL_WORDS, word_kind
+from .places import locate
+
+MASTODON = "https://mastodon.social"
+
+
+def social_row(source, sid, cat, when, text, url, raw=""):
+    loc = text and locate(text, raw)
+    if not loc:
+        return None
+    return {"source": source, "source_id": sid, "category": cat, "event_time": when, "lat": loc[0], "lng": loc[1],
+            "title": text[:200], "detail": loc[2], "url": url}
+
+
+def parse_mastodon(statuses, cat):
+    for s in statuses:
+        yield social_row("mastodon", s["uri"], cat, iso(s["created_at"]), strip_html(s["content"]),
+                         s.get("url") or s["uri"], s["content"])
+
+
+def fetch_mastodon():
+    return dedup(r for w, kind in SOCIAL_WORDS.items()
+                 for r in parse_mastodon(json.loads(get(f"{MASTODON}/api/v1/timelines/tag/{w}?limit=40")), f"social.{kind}"))
+
+
+def parse_bluesky(posts, cat):
+    for p in posts:
+        rec = p["record"]
+        link = ((rec.get("embed") or {}).get("external") or {}).get("uri", "")
+        yield social_row("bluesky", p["uri"], cat, iso(p["indexedAt"]), " ".join(rec.get("text", "").split()),
+                         f"https://bsky.app/profile/{p['author']['handle']}/post/{p['uri'].rsplit('/', 1)[-1]}", link)
+
+
+def fetch_bluesky(handle, app_password):
+    # search needs a login: use an app password (Bluesky Settings > Privacy and security > App passwords)
+    body = json.dumps({"identifier": handle, "password": app_password}).encode()
+    jwt = json.loads(get("https://bsky.social/xrpc/com.atproto.server.createSession", tries=1, data=body,
+                         headers={"Content-Type": "application/json"}))["accessJwt"]
+    auth = {"Authorization": f"Bearer {jwt}"}
+    return dedup(r for w, kind in SOCIAL_WORDS.items() for r in parse_bluesky(json.loads(get(
+        f"https://bsky.social/xrpc/app.bsky.feed.searchPosts?{urlencode({'q': w, 'sort': 'latest', 'limit': 100})}",
+        headers=auth))["posts"], f"social.{kind}"))
+
+
+def parse_reddit(listing, cat):
+    for c in listing["data"]["children"]:
+        d = c["data"]
+        if d.get("over_18"):
+            continue
+        yield social_row("reddit", d["id"], cat, ts(datetime.fromtimestamp(d["created_utc"], timezone.utc)),
+                         " ".join(d["title"].split()), "https://www.reddit.com" + d["permalink"],
+                         f"{d.get('url', '')} {d.get('selftext', '')}")
+
+
+def fetch_reddit(client_id, secret):
+    # app-only OAuth: create a "script" app at https://www.reddit.com/prefs/apps
+    basic = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
+    token = json.loads(get("https://www.reddit.com/api/v1/access_token", tries=1, data=b"grant_type=client_credentials",
+                           headers={"Authorization": f"Basic {basic}"}))["access_token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    return dedup(r for w, kind in SOCIAL_WORDS.items() for r in parse_reddit(json.loads(get(
+        f"https://oauth.reddit.com/search?{urlencode({'q': w, 'sort': 'new', 't': 'week', 'limit': 100})}",
+        headers=auth)), f"social.{kind}"))
+
+
+def parse_telegram(page):
+    """Public channel web preview (t.me/s/<channel>): ~20 newest posts, kept only if they use a search word."""
+    for chunk in page.split('data-post="')[1:]:
+        post = chunk.split('"', 1)[0]
+        m = re.search(r'class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', chunk, re.S)
+        when = re.search(r'<time datetime="([^"]+)"', chunk)
+        text = strip_html(m.group(1)) if m else ""
+        kind = word_kind(text)
+        if kind and when:
+            yield social_row("telegram", post, f"social.{kind}", ts(datetime.fromisoformat(when.group(1))), text,
+                             f"https://t.me/{post}", chunk)
+
+
+def fetch_telegram(channels):
+    return dedup(r for ch in channels if ch.strip() for r in parse_telegram(get(f"https://t.me/s/{ch.strip()}").decode()))

@@ -1,6 +1,6 @@
 """Serve the map page and the JSON API.  python server.py [port]  ->  http://localhost:8000
 
-GET /api/meta                                  categories with counts, first/last event time
+GET /api/meta[?start=&end=]                    categories with counts (in the range, if given), first/last event time
 GET /api/heatmap?start=&end=&categories=&bbox=w,s,e,n&zoom=   [[lat, lng, count], ...]
 GET /api/events  (same params)                 raw points, newest first, max 1000
 """
@@ -24,16 +24,24 @@ class Handler(SimpleHTTPRequestHandler):
         route = {"/api/meta": None, "/api/heatmap": store.heatmap, "/api/events": store.events}
         if u.path not in route:
             return super().do_GET()
+        qs = parse_qs(u.query)
         try:
             con = store.connect()
             try:
                 fn = route[u.path]
-                body = store.meta(con) if fn is None else fn(con, store.parse_filters(parse_qs(u.query)))
+                body = store.meta(con, store.parse_filters(qs) if qs else None) if fn is None else fn(con, store.parse_filters(qs))
             finally:
                 con.close()
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
+        except Exception as e:  # e.g. a locked or corrupt db: answer with JSON instead of dropping the connection
+            self.log_error("%s: %s", type(e).__name__, e)
+            return self._json({"error": f"server error: {type(e).__name__}"}, 500)
         self._json(body)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")  # revalidate app.js/app.css, so an update shows on reload
+        super().end_headers()
 
     def _json(self, obj, status=200):
         data = json.dumps(obj).encode()

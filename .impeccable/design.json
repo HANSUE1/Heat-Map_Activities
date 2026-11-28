@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T11:10:00Z",
+  "title": "Design System: Event Heat Map",
+  "extensions": {
+    "colorMeta": {
+      "graphite-ground": { "role": "neutral", "displayName": "Graphite Ground" },
+      "signal-cyan": { "role": "tertiary", "displayName": "Signal Cyan" },
+      "band-1-cobalt": { "role": "primary", "displayName": "Band 1 Cobalt" },
+      "band-6-red": { "role": "primary", "displayName": "Band 6 Red" },
+      "group-hazards": { "role": "secondary", "displayName": "Hazards Mark" }
+    },
+    "typographyMeta": {
+      "data": { "displayName": "Data", "purpose": "Counts, dates, times and code only." }
+    },
+    "shadows": [
+      { "name": "panel", "value": "0 16px 40px rgba(0,0,0,.5)", "purpose": "The floating control panel." },
+      { "name": "float", "value": "0 12px 30px rgba(0,0,0,.45)", "purpose": "Scale strip, popups, zoom control." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(.16, 1, .3, 1)", "purpose": "Tab underline, chevrons, the one-shot Live pulse." },
+      { "name": "arrived", "value": "1.2s ease-out, once", "purpose": "Live chip ring when a refresh brought new reports." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "640px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Segmented range",
+      "kind": "nav",
+      "refersTo": "segment",
+      "description": "Quick time range picker.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"false\">24 h</button><button aria-pressed=\"true\">7 days</button><button aria-pressed=\"false\">30 days</button><button aria-pressed=\"false\">All</button></div>",
+      "css": ".ds-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:2px;background:#07090d;border:1px solid #222a36;border-radius:8px;font:13px system-ui}.ds-seg button{border:0;border-radius:6px;padding:6px 0;background:none;color:#9aa6b8}.ds-seg button[aria-pressed=true]{background:#171c25;color:#e8ecf2;box-shadow:inset 0 0 0 1px #323c4b}"
+    },
+    {
+      "name": "New tag",
+      "kind": "chip",
+      "refersTo": "tag-new",
+      "description": "Marks a report that arrived since the previous live refresh.",
+      "html": "<span class=\"ds-tag\">New</span>",
+      "css": ".ds-tag{display:inline-flex;font:600 10px ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;padding:1px 5px;border-radius:4px;background:#d9f542;color:#0a0d12}"
+    },
+    {
+      "name": "Density scale",
+      "kind": "custom",
+      "description": "The six intensity bands the heat layer is drawn in.",
+      "html": "<div class=\"ds-scale\"><div><i style=\"background:#2b5cff\"></i><i style=\"background:#00b8ff\"></i><i style=\"background:#2ee6a6\"></i><i style=\"background:#d9f542\"></i><i style=\"background:#ffab2e\"></i><i style=\"background:#ff3b5c\"></i></div><p><span>Fewer</span><span>More</span></p></div>",
+      "css": ".ds-scale{width:320px;padding:10px 12px;background:#0e1219;border:1px solid #222a36;border-radius:10px;font:11px system-ui;color:#9aa6b8}.ds-scale div{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;height:8px}.ds-scale i{border-radius:2px}.ds-scale p{display:flex;justify-content:space-between;margin:5px 0 0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Intensity bands",
+    "overview": "A working map for long monitoring sessions. Density is drawn in six hard-edged bands, like a seismic intensity map, on a graphite ground with hairline rules. Colour does three jobs only: bands for density, group marks for categories, signal cyan for focus.",
+    "keyCharacteristics": ["Six-band density ramp", "One mark per category group", "Tabular monospace data", "Near-opaque panel, no glass"],
+    "rules": [
+      { "name": "The Band Rule", "body": "Density is never a smooth gradient: six bands, hard edges, same order everywhere.", "section": "colors" },
+      { "name": "The One Mark Rule", "body": "A category group has one dot, identical on the map, in Layers and in Reports.", "section": "colors" }
+    ],
+    "dos": ["Build density views from the six band tokens.", "Label inferred data where it is shown.", "Set changing numbers in tabular monospace."],
+    "donts": ["Don't animate continuously.", "Don't use band colours for categories.", "Don't put glass blur behind text."]
+  }
+}

@@ -1,0 +1,287 @@
+'use strict';
+const POINTS_ZOOM = 6;      // at or above this zoom, also draw individual events
+const REPORTS_SHOWN = 100;  // /api/events returns up to 1000, newest first
+const LIVE_MS = 60e3;       // re-pull the view this often; run `python ingest.py --every 5` to keep the data fresh
+const GROUPS = { disaster: 'Natural hazards', crime: 'Crime (police data + news)', news: 'Unrest and conflict (news)',
+                 headline: 'News headlines', social: 'Social media posts' };
+
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const icon = (name, cls = '') => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls);
+  const u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  u.setAttribute('href', `#i-${name}`); s.append(u);
+  return s;
+};
+const css = getComputedStyle(document.documentElement);
+const token = name => css.getPropertyValue(name).trim();
+const group = id => { const p = id.split('.')[0]; return p in GROUPS ? p : 'news'; };  // civil.* and conflict.* are news
+const color = id => token(`--g-${group(id)}`);
+const phone = matchMedia('(max-width: 640px)');
+const labels = {};
+let dataFirst = null;
+
+// ---- map: dark base, heat, then place labels above the heat, then dots
+const map = L.map('map', { worldCopyJump: true, zoomControl: false, preferCanvas: true }).setView([20, 0], 2);
+L.control.zoom({ position: 'topright' }).addTo(map);
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{style}/MapServer/tile/{z}/{y}/{x}';
+const attribution = 'Tiles &copy; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+L.tileLayer(ESRI, { style: 'World_Dark_Gray_Base', maxZoom: 16, attribution, className: 'base-tiles' }).addTo(map);
+map.createPane('labels').style.zIndex = 450;  // above the heat canvas (overlay pane, 400), below markers (600)
+L.tileLayer(ESRI, { style: 'World_Dark_Gray_Reference', maxZoom: 16, pane: 'labels' }).addTo(map);
+
+// The heat is drawn in six hard-edged bands, the same six as the scale strip.
+const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));
+const gradient = {};
+BANDS.forEach((c, i) => { gradient[i / BANDS.length + 0.001] = c; gradient[(i + 1) / BANDS.length] = c; });
+$('scale').querySelector('.scale-bands').append(...BANDS.map(c => { const i = el('i'); i.style.background = c; return i; }));
+// maxZoom 0 turns off leaflet.heat's zoom scaling: the server already aggregates per zoom.
+// max 1.2: a typical cell scores ~0.2 of the busiest one; overlaps add up so dense clusters reach the top band.
+const heat = L.heatLayer([], { radius: 16, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient }).addTo(map);
+const points = L.layerGroup().addTo(map);
+
+// ---- panel: sidebar on desktop, bottom sheet (collapsed at start) on phones
+function setCollapsed(c) {
+  $('panel').classList.toggle('collapsed', c);
+  $('toggle').setAttribute('aria-expanded', String(!c));
+}
+$('toggle').addEventListener('click', () => setCollapsed(!$('panel').classList.contains('collapsed')));
+setCollapsed(phone.matches);
+
+// ---- tabs (arrow keys move between them, per the ARIA tabs pattern)
+const tabs = [$('tab-layers'), $('tab-reports')];
+function selectTab(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !on;
+  }
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => selectTab(t));
+  t.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    selectTab(next); next.focus();
+  });
+});
+
+// ---- time range
+const day = d => d.toISOString().slice(0, 10);
+function syncDates(days) {
+  $('end').min = $('start').value;
+  $('start').max = $('end').value;
+  document.querySelectorAll('[data-days]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.days === String(days))));
+  refresh();
+}
+function setRange(days) {
+  const end = new Date();
+  $('end').value = day(end);
+  $('start').value = days !== 'all' ? day(new Date(end - (days - 1) * 864e5)) : dataFirst ? dataFirst.slice(0, 10) : day(end);
+  syncDates(days);
+}
+
+// ---- popups and the reports list. Built with textContent: titles come from outside feeds.
+const inferred = e => (e.detail || '').startsWith('placed by name');
+function sourceLink(e) {
+  if (!/^https?:\/\//.test(e.url || '')) return null;
+  return el('a', { className: 'pop-link', href: e.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open source', icon('external'));
+}
+function popup(e) {
+  const meta = el('p', { className: 'pop-meta' }, el('span', { className: 'num', textContent: `${e.event_time} UTC` }),
+                  ` · ${labels[e.category]} · ${e.source}`);
+  const div = el('div', {}, el('p', { className: 'pop-title', textContent: e.title || labels[e.category] }), meta);
+  if (e.detail) div.append(el('p', { className: 'pop-detail', textContent: e.detail }));
+  const link = sourceLink(e);
+  if (link) div.append(link);
+  return div;
+}
+
+const rel = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' });
+function since(t) {
+  const h = (Date.parse(t.replace(' ', 'T') + 'Z') - Date.now()) / 36e5;
+  if (Math.abs(h) < 1) return rel.format(Math.round(h * 60), 'minute');
+  if (Math.abs(h) < 24) return rel.format(Math.round(h), 'hour');
+  return Math.abs(h) < 24 * 60 ? rel.format(Math.round(h / 24), 'day') : t.slice(0, 10);
+}
+
+const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
+let shownKeys = new Set(), shownNewest = '';
+function renderReports(all, live) {
+  const seen = new Set();  // GDELT often codes one article as several events: list it once
+  const evs = all.filter(e => { const k = keyOf(e); return !seen.has(k) && seen.add(k); });
+  // NEW = arrived since the previous live refresh; a filter or map change starts a fresh baseline
+  const isNew = e => live && !shownKeys.has(keyOf(e)) && e.event_time > shownNewest;
+  const list = $('reports');
+  let arrived = false;
+  list.replaceChildren();
+  const n = Math.min(evs.length, REPORTS_SHOWN);
+  $('reports-badge').textContent = evs.length ? (evs.length >= 1000 ? '1k+' : evs.length.toLocaleString()) : '';
+  $('reports-count').textContent = evs.length ? `Newest ${n} of ${evs.length >= 1000 ? '1,000+' : evs.length.toLocaleString()} in view.` : '';
+  if (!evs.length) list.append(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
+  for (const e of evs.slice(0, n)) {
+    const dot = el('span', { className: 'dot' });
+    dot.style.background = color(e.category);
+    const meta = el('small', {}, el('span', { className: 'num', textContent: since(e.event_time) }), labels[e.category], e.source);
+    if (isNew(e)) { meta.prepend(el('span', { className: 'tag new', textContent: 'New' })); arrived = true; }
+    if (inferred(e)) meta.append(el('span', { className: 'tag', textContent: 'Place by name', title: e.detail }));
+    const b = el('button', { type: 'button', className: 'report' }, dot, el('span', {}, el('b', { textContent: e.title || labels[e.category] }), meta));
+    b.addEventListener('click', () => {
+      if (phone.matches) setCollapsed(true);
+      map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10));
+      L.popup().setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map);
+    });
+    list.append(el('li', {}, b));
+  }
+  if (arrived) {  // restart the one-shot pulse on the Live chip
+    $('live').classList.remove('arrived'); void $('live').offsetWidth; $('live').classList.add('arrived');
+  }
+  shownKeys = new Set(evs.map(keyOf));
+  shownNewest = evs.length ? evs[0].event_time : shownNewest;
+}
+
+// ---- loading
+let seq = 0, timer;
+function refresh() { clearTimeout(timer); timer = setTimeout(load, 250); }  // debounce pans and clicks
+const setStatus = (text, error = false) => { $('status').textContent = text; $('status').classList.toggle('error', error); };
+const getJSON = url => fetch(url).then(r => r.ok ? r.json() : r.json().then(b => Promise.reject(b.error || r.statusText),
+                                                                         () => Promise.reject(r.statusText)));
+
+// Layer counts follow the selected dates. Re-fetched when the range changes, and on every live tick.
+let countsFor = '';
+function updateCounts(force) {
+  const q = new URLSearchParams({ start: $('start').value, end: $('end').value });
+  if (!force && String(q) === countsFor) return;
+  countsFor = String(q);
+  getJSON('/api/meta?' + q).then(m => {
+    if (String(q) !== countsFor) return;  // the range changed again meanwhile
+    for (const c of m.categories) {
+      const label = document.querySelector(`#cats input[value="${c.id}"]`)?.closest('.cat');
+      if (!label) continue;
+      label.querySelector('.n').textContent = c.count.toLocaleString();
+      label.classList.toggle('empty', !c.count);
+    }
+    if (m.last) showUpdated(m);
+  }).catch(() => {});
+}
+
+async function load(live = false) {
+  const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value);
+  $('layers-count').textContent = `${cats.length}/${Object.keys(labels).length}`;
+  const id = ++seq;
+  showRangeNote();
+  updateCounts(live);
+  if (!cats.length) {
+    heat.setLatLngs([]); points.clearLayers();
+    setStatus('No layers selected'); $('hint').textContent = '';
+    renderReports([], false);
+    return;
+  }
+  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, categories: cats.join(','),
+                                  bbox: map.getBounds().toBBoxString(), zoom: map.getZoom() });
+  const showPoints = map.getZoom() >= POINTS_ZOOM;
+  $('panel').classList.add('loading');
+  try {
+    const [cells, evs] = await Promise.all([getJSON('/api/heatmap?' + q), getJSON('/api/events?' + q)]);
+    if (id !== seq) return;  // a newer request superseded this one
+    const max = Math.log1p(cells.reduce((m, c) => Math.max(m, c[2]), 1));
+    heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
+    renderReports(evs, live);
+    points.clearLayers();
+    for (const e of showPoints ? evs : []) {
+      L.circleMarker([e.lat, e.lng], { radius: 5, weight: 1.5, color: token('--ground'), fillOpacity: .95, fillColor: color(e.category) })
+        .bindPopup(() => popup(e)).addTo(points);
+    }
+    const total = cells.reduce((s, c) => s + c[2], 0);
+    setStatus(`${total.toLocaleString()} events in view`);
+    $('hint').textContent = showPoints ? `${evs.length.toLocaleString()} newest drawn as dots. Select one for details.`
+                                       : `Zoom to level ${POINTS_ZOOM} or closer to see single events.`;
+  } catch (err) {
+    if (id === seq) setStatus(`Could not load data: ${err}. Is server.py running?`, true);
+  } finally {
+    if (id === seq) $('panel').classList.remove('loading');
+  }
+}
+
+function showRangeNote() {  // the range is fine; the store just has no history that far back
+  const note = $('range-note');
+  note.hidden = !(dataFirst && $('start').value && $('start').value < dataFirst.slice(0, 10));
+  if (!note.hidden) {
+    note.replaceChildren(`Nothing stored before ${dataFirst.slice(0, 10)}. To fill it in, run `,
+                         el('code', { textContent: `python ingest.py --since ${$('start').value}` }));
+  }
+}
+
+// ---- layers
+function category(c) {
+  // satellite hotspots outnumber everything else ~50:1, so they start off to keep the other layers readable
+  const checked = c.count > 0 && c.id !== 'disaster.fire_hotspot';
+  const dot = el('span', { className: 'dot' });
+  dot.style.background = color(c.id);
+  return el('label', { className: 'cat' + (c.count ? '' : ' empty') },
+            el('input', { type: 'checkbox', value: c.id, checked }), dot,
+            el('span', { textContent: c.label }), el('span', { className: 'n num', textContent: c.count.toLocaleString() }));
+}
+
+function buildLayers(m) {
+  for (const [g, title] of Object.entries(GROUPS)) {
+    // crime has 15 categories: start it folded
+    const box = el('details', { className: 'group', open: g !== 'crime' });
+    const dot = el('span', { className: 'dot' });
+    dot.style.background = token(`--g-${g}`);
+    const head = el('summary', { className: 'group-head' }, icon('chevron'), dot, el('span', { className: 'group-title', textContent: title }));
+    for (const [text, on] of [['All', true], ['None', false]]) {
+      const b = el('button', { type: 'button', className: 'link', textContent: text });
+      b.setAttribute('aria-label', `${text} ${title}`);
+      b.addEventListener('click', ev => {
+        ev.preventDefault();  // inside <summary>: don't fold the group
+        box.querySelectorAll('input').forEach(i => { i.checked = on; });
+        refresh();
+      });
+      head.append(b);
+    }
+    box.append(head);
+    for (const c of m.categories) if (group(c.id) === g) box.append(category(c));
+    $('cats').append(box);
+  }
+}
+
+function showUpdated(m) {
+  dataFirst = m.first;
+  $('updated').replaceChildren('Stored data ', el('span', { className: 'num', textContent: `${m.first.slice(0, 10)} → ${m.last.slice(0, 16)} UTC` }));
+}
+
+getJSON('/api/meta').then(m => {
+  for (const c of m.categories) labels[c.id] = c.label;
+  buildLayers(m);
+  if (!m.last) { setStatus('No data yet. Run: python ingest.py'); return; }
+  showUpdated(m);
+  setRange(7);
+}).catch(err => setStatus(`Could not load data: ${err}. Is server.py running?`, true));
+
+$('cats').addEventListener('change', refresh);
+$('start').addEventListener('change', () => syncDates(0));
+$('end').addEventListener('change', () => syncDates(0));
+document.querySelectorAll('[data-days]').forEach(b => b.addEventListener('click', () =>
+  setRange(b.dataset.days === 'all' ? 'all' : +b.dataset.days)));
+map.on('moveend', refresh);
+
+// ---- live: re-pull the view and the layer counts on a timer
+let popupOpen = false;
+const setLive = () => { $('live').dataset.state = popupOpen || document.hidden ? 'paused' : 'live';
+                        $('live').textContent = popupOpen ? 'Paused' : 'Live'; };
+map.on('popupopen', () => { popupOpen = true; setLive(); }).on('popupclose', () => { popupOpen = false; setLive(); });
+document.addEventListener('visibilitychange', setLive);
+setInterval(() => {
+  if (document.hidden || popupOpen || !$('start').value) return;  // redrawing dots would close the popup being read
+  const quick = document.querySelector('[data-days][aria-pressed="true"]');
+  if (quick && quick.dataset.days !== 'all') {  // a quick range keeps following the clock past midnight
+    const end = new Date();
+    $('end').value = day(end);
+    $('start').value = day(new Date(end - (quick.dataset.days - 1) * 864e5));
+  }
+  clearTimeout(timer);
+  load(true);
+}, LIVE_MS);
