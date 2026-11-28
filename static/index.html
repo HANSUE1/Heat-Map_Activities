@@ -46,15 +46,21 @@
         <label>From <input type="date" id="start"></label>
         <label>To <input type="date" id="end"></label>
       </div>
-      <p id="range-note" class="note" hidden></p>
+      <div id="history" class="history" hidden>
+        <div class="meter" aria-hidden="true"><i id="history-bar"></i></div>
+        <p id="history-text" class="note" role="status"></p>
+      </div>
     </section>
 
-    <div class="tabs" role="tablist" aria-label="Panel">
+    <div class="tabs" role="tablist" aria-label="Panel" style="--tabs: 3">
       <button type="button" role="tab" id="tab-layers" aria-controls="pane-layers" aria-selected="true">
         Layers <span class="badge" id="layers-count"></span>
       </button>
       <button type="button" role="tab" id="tab-reports" aria-controls="pane-reports" aria-selected="false" tabindex="-1">
         Reports <span class="badge" id="reports-badge"></span>
+      </button>
+      <button type="button" role="tab" id="tab-sources" aria-controls="pane-sources" aria-selected="false" tabindex="-1">
+        Sources <span class="badge" id="sources-badge"></span>
       </button>
     </div>
     <div role="tabpanel" id="pane-layers" aria-labelledby="tab-layers">
@@ -63,6 +69,10 @@
     <div role="tabpanel" id="pane-reports" aria-labelledby="tab-reports" hidden>
       <p class="note" id="reports-count"></p>
       <ul id="reports"></ul>
+    </div>
+    <div role="tabpanel" id="pane-sources" aria-labelledby="tab-sources" hidden>
+      <p class="note" id="sources-note"></p>
+      <ul id="sources"></ul>
     </div>
   </div>
   <footer class="foot" id="updated"></footer>

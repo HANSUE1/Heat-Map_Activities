@@ -4,8 +4,9 @@ Hazards: USGS, NASA EONET and FIRMS, GDACS, Smithsonian GVP, NWS. Crime: five US
 News: GDELT events, Google News and outlet RSS headlines. Social: Mastodon, plus Bluesky, Reddit and
 Telegram when their env vars are set.
 
-Idempotent: re-running replaces events it has seen. Keep it running with --every 5 for a live map,
-or schedule it every 15-60 min, e.g.  python ingest.py --days 2 --gdelt-hours 1
+You usually don't need this: server.py collects live data and history on its own. Use it for a one-off pull,
+for heavy history (--since 2013-04-01 --history gdelt,police), or on a machine that only collects.
+Idempotent: re-running replaces events it has seen.
 """
 import argparse
 import json
@@ -22,18 +23,116 @@ from sources.news import fetch_google_news, fetch_news_feeds
 from sources.police import POLICE, fetch_police
 from sources.social import fetch_bluesky, fetch_mastodon, fetch_reddit, fetch_telegram
 
+HISTORY = {  # source -> pull of one past window [start, end)
+    "usgs": lambda s, e, mag: fetch_usgs(s, e, mag),
+    "eonet": lambda s, e, mag: fetch_eonet(s, e),
+    # shortcut: US edition only for history (3 requests a month); add editions if Google allows the extra load
+    "google-news": lambda s, e, mag: fetch_google_news(f"after:{s:%Y-%m-%d} before:{e:%Y-%m-%d}", ("US",)),
+    "police": lambda s, e, mag: [r for n in POLICE for r in fetch_police(n, s, e)],
+    "gdelt": lambda s, e, mag: fetch_gdelt_days(s, e),
+}
 
-def pull(con, label, job):
-    """Run one fetch and store it. Returns True if it failed; one broken feed must not stop the others."""
+
+def live_jobs(days, gdelt_hours, min_mag, police_days=None):
+    """(jobs, skipped): name -> fetch for every live source, and name -> why it is off. Slowest last."""
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(days=days)
+    police_start = end - timedelta(days=police_days or days)
+    jobs = {
+        "usgs": lambda: fetch_usgs(start, end, min_mag),
+        "eonet": lambda: fetch_eonet(start, end),
+        "nws": lambda: list(parse_nws(json.loads(get(NWS_URL)))),
+        "gvp": lambda: list(parse_gvp_rss(get(GVP_FEED))),
+        "firms": lambda: fetch_firms(days),
+        "gdacs": fetch_gdacs,
+        "news-feeds": fetch_news_feeds,
+        "google-news": lambda: fetch_google_news(f"when:{min(days, 7)}d"),
+        "mastodon": fetch_mastodon,
+        **{f"police-{n}": (lambda n=n: fetch_police(n, police_start)) for n in POLICE},
+        "gdelt": lambda: fetch_gdelt(gdelt_hours),
+    }
+    env = os.environ.get
+    optional = {  # job -> (env vars it needs, job)
+        "bluesky": (("BSKY_HANDLE", "BSKY_APP_PASSWORD"), lambda: fetch_bluesky(env("BSKY_HANDLE"), env("BSKY_APP_PASSWORD"))),
+        "reddit": (("REDDIT_CLIENT_ID", "REDDIT_SECRET"), lambda: fetch_reddit(env("REDDIT_CLIENT_ID"), env("REDDIT_SECRET"))),
+        "telegram": (("TELEGRAM_CHANNELS",), lambda: fetch_telegram(env("TELEGRAM_CHANNELS").split(","))),
+    }
+    skipped = {}
+    for name, (needs, job) in optional.items():
+        if all(env(v) for v in needs):
+            jobs[name] = job
+        else:
+            skipped[name] = f"off: set {' and '.join(needs)}"
+    return jobs, skipped
+
+
+def pull(con, label, job, report=None):
+    """Run one fetch and store it. Returns (rows, error); one broken feed must not stop the others.
+    report(label, state, rows, error) is told before and after, for the server's Sources tab."""
+    if report:
+        report(label, "running")
     try:
-        print(f"{label}: {store.upsert(con, job())} events")
-        return False
+        n = store.upsert(con, job())
+        print(f"{label}: {n} events", flush=True)
+        if report:
+            report(label, "ok", n)
+        return n, None
     except Exception as e:
-        print(f"{label}: FAILED {type(e).__name__}: {e}", file=sys.stderr)
-        return True
+        err = f"{type(e).__name__}: {e}"
+        print(f"{label}: FAILED {err}", file=sys.stderr, flush=True)
+        if report:
+            report(label, "failed", None, err)
+        return None, err
+
+
+def months(since, until):
+    """Calendar-month windows from until back to since, newest first: a stopped backfill still has the recent years."""
+    start = datetime(until.year, until.month, 1, tzinfo=timezone.utc)
+    end = until
+    while end > since:
+        yield max(start, since), end
+        end, start = start, (start - timedelta(days=1)).replace(day=1)
+
+
+def history_jobs(con, since, names):
+    """(name, start, end) for every month from now back to since that is not stored yet, newest first."""
+    done = store.covered(con)
+    return [(n, s, e) for s, e in months(since, datetime.now(timezone.utc)) for n in names if (n, f"{s:%Y-%m}") not in done]
+
+
+def fetch_month(con, name, s, e, min_mag, report=None):
+    """Pull one month of one history source; a complete month is recorded so it is never fetched again."""
+    n, err = pull(con, f"{name} {s:%Y-%m}", lambda: HISTORY[name](s, e, min_mag), report)
+    if err is None and e < datetime.now(timezone.utc) - timedelta(days=2):  # the current month keeps growing
+        store.mark_covered(con, name, f"{s:%Y-%m}")
+    return err
+
+
+def backfill(since, names, min_mag):
+    """Store history month by month, skipping months already stored. Returns True if any month failed."""
+    bad = [n for n in names if n not in HISTORY]
+    if bad:
+        sys.exit(f"--history: unknown {bad}, pick from {list(HISTORY)}")
+    con = store.connect()
+    failed = [fetch_month(con, n, s, e, min_mag) for n, s, e in history_jobs(con, since, names)]
+    con.close()
+    return any(failed)
+
+
+def run(days, gdelt_hours, min_mag):
+    """One pull of every feed into the store. Returns True if any feed failed."""
+    jobs, skipped = live_jobs(days, gdelt_hours, min_mag)
+    for name, why in skipped.items():
+        print(f"{name}: {why}")
+    con = store.connect()
+    failed = [pull(con, name, job)[1] for name, job in jobs.items()]
+    con.close()
+    return any(failed)
 
 
 def main():
+    sys.stdout.reconfigure(errors="replace")  # feed text in error messages must not crash a Windows console
+    sys.stderr.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--days", type=int, default=30, help="window for USGS / EONET (default 30); FIRMS caps at 7 days, GDACS RSS is always ~7 days + ongoing")
     ap.add_argument("--gdelt-hours", type=int, default=168,
@@ -54,72 +153,6 @@ def main():
         print(f"--- {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC")
         run(1, 1, a.min_mag)
     sys.exit(1 if failed else 0)
-
-
-HISTORY = {  # source -> pull of one past window [start, end)
-    "usgs": lambda s, e, mag: fetch_usgs(s, e, mag),
-    "eonet": lambda s, e, mag: fetch_eonet(s, e),
-    # shortcut: US edition only for history (3 requests a month); add editions if Google allows the extra load
-    "google-news": lambda s, e, mag: fetch_google_news(f"after:{s:%Y-%m-%d} before:{e:%Y-%m-%d}", ("US",)),
-    "police": lambda s, e, mag: [r for n in POLICE for r in fetch_police(n, s, e)],
-    "gdelt": lambda s, e, mag: fetch_gdelt_days(s, e),
-}
-
-
-def months(since, until):
-    """Calendar-month windows from until back to since, newest first: a stopped backfill still has the recent years."""
-    start = datetime(until.year, until.month, 1, tzinfo=timezone.utc)
-    end = until
-    while end > since:
-        yield max(start, since), end
-        end, start = start, (start - timedelta(days=1)).replace(day=1)
-
-
-def backfill(since, names, min_mag):
-    """Store history month by month, so memory stays small and progress shows. Returns True if any month failed."""
-    bad = [n for n in names if n not in HISTORY]
-    if bad:
-        sys.exit(f"--history: unknown {bad}, pick from {list(HISTORY)}")
-    con, failed = store.connect(), False
-    for s, e in months(since, datetime.now(timezone.utc)):
-        for name in names:  # a failed month is logged; re-run with --since to fill it, repeats are harmless
-            failed = pull(con, f"{name} {s:%Y-%m}", lambda: HISTORY[name](s, e, min_mag)) or failed
-    con.close()
-    return failed
-
-
-def run(days, gdelt_hours, min_mag):
-    """One pull of every feed into the store. Returns True if any feed failed."""
-    end = datetime.now(timezone.utc)
-    start = end - timedelta(days=days)
-    jobs = {
-        "usgs": lambda: fetch_usgs(start, end, min_mag),
-        "eonet": lambda: fetch_eonet(start, end),
-        "firms": lambda: fetch_firms(days),
-        "gdacs": fetch_gdacs,
-        "gvp": lambda: list(parse_gvp_rss(get(GVP_FEED))),
-        "nws": lambda: list(parse_nws(json.loads(get(NWS_URL)))),
-        "gdelt": lambda: fetch_gdelt(gdelt_hours),
-        **{f"police-{n}": (lambda n=n: fetch_police(n, start)) for n in POLICE},
-        "mastodon": fetch_mastodon,
-        "google-news": lambda: fetch_google_news(f"when:{min(days, 7)}d"),
-        "news-feeds": fetch_news_feeds,
-    }
-    env = os.environ.get
-    optional = {  # job -> (env vars it needs, job)
-        "bluesky": (("BSKY_HANDLE", "BSKY_APP_PASSWORD"), lambda: fetch_bluesky(env("BSKY_HANDLE"), env("BSKY_APP_PASSWORD"))),
-        "reddit": (("REDDIT_CLIENT_ID", "REDDIT_SECRET"), lambda: fetch_reddit(env("REDDIT_CLIENT_ID"), env("REDDIT_SECRET"))),
-        "telegram": (("TELEGRAM_CHANNELS",), lambda: fetch_telegram(env("TELEGRAM_CHANNELS").split(","))),
-    }
-    for name, (needs, job) in optional.items():
-        if all(env(v) for v in needs):
-            jobs[name] = job
-        else:
-            print(f"{name}: skipped, set {' and '.join(needs)}")
-    con = store.connect()
-    failed = [pull(con, name, job) for name, job in jobs.items()]
-    con.close()
-    return any(failed)
 
 
 if __name__ == "__main__":

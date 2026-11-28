@@ -50,7 +50,7 @@ $('toggle').addEventListener('click', () => setCollapsed(!$('panel').classList.c
 setCollapsed(phone.matches);
 
 // ---- tabs (arrow keys move between them, per the ARIA tabs pattern)
-const tabs = [$('tab-layers'), $('tab-reports')];
+const tabs = [$('tab-layers'), $('tab-reports'), $('tab-sources')];
 function selectTab(tab) {
   for (const t of tabs) {
     const on = t === tab;
@@ -171,7 +171,7 @@ async function load(live = false) {
   const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value);
   $('layers-count').textContent = `${cats.length}/${Object.keys(labels).length}`;
   const id = ++seq;
-  showRangeNote();
+  showHistory();
   updateCounts(live);
   if (!cats.length) {
     heat.setLatLngs([]); points.clearLayers();
@@ -205,13 +205,97 @@ async function load(live = false) {
   }
 }
 
-function showRangeNote() {  // the range is fine; the store just has no history that far back
-  const note = $('range-note');
-  note.hidden = !(dataFirst && $('start').value && $('start').value < dataFirst.slice(0, 10));
-  if (!note.hidden) {
-    note.replaceChildren(`Nothing stored before ${dataFirst.slice(0, 10)}. To fill it in, run `,
-                         el('code', { textContent: `python ingest.py --since ${$('start').value}` }));
+
+// ---- sources and history: what the server is collecting, from /api/status
+const SOURCES = {
+  usgs: ['USGS earthquakes', 'Earthquakes M2.5+ worldwide'],
+  eonet: ['NASA EONET', 'Wildfires, storms, floods, volcanoes, drought'],
+  firms: ['NASA FIRMS', 'Satellite fire hotspots, last 24 h'],
+  gdacs: ['GDACS', 'UN/EU disaster alerts: cyclones, floods, volcanoes'],
+  gvp: ['Smithsonian GVP', 'Weekly volcanic activity reports'],
+  nws: ['US Weather Service', 'Severe and extreme warnings with an area'],
+  gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from world news'],
+  'google-news': ['Google News', 'Disaster, unrest and crime headlines that name a city'],
+  'news-feeds': ['Outlet RSS', 'BBC, Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN, ABC, CBC'],
+  mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
+  bluesky: ['Bluesky', 'Post search (needs an app password)'],
+  reddit: ['Reddit', 'Post search (needs a free app id)'],
+  telegram: ['Telegram', 'Public channels you list'],
+  collector: ['Collector', 'Background collection'],
+};
+const sourceInfo = name => name.startsWith('police-')
+  ? [`${name.slice(7).replace('-md', ' (MD)').replace(/^\w/, c => c.toUpperCase())} police`, 'Official incident reports']
+  : SOURCES[name] || [name, ''];
+const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines' };
+let status = null, historyDone = -1, lastHistoryRefresh = 0;
+
+function renderSources(st) {
+  const list = $('sources');
+  list.replaceChildren();
+  if (!st.collecting) {
+    $('sources-note').replaceChildren('The server is not collecting (started with --no-collect). Run ',
+                                      el('code', { textContent: 'python ingest.py' }), ' to pull data.');
+    return;
   }
+  const live = st.live.running ? 'Pulling now.' : st.live.next_at ? `Next pull at ${st.live.next_at.slice(11, 16)} UTC.` : '';
+  $('sources-note').textContent = `Every source is pulled every ${st.every_min} min while the server runs (police hourly). ${live}`;
+  const names = [...new Set([...Object.keys(SOURCES).filter(n => n !== 'collector'), ...Object.keys(st.sources)])]
+    .filter(n => n !== 'collector' || st.sources.collector.state === 'failed');
+  const on = names.filter(n => (st.sources[n] || {}).state !== 'off');
+  $('sources-badge').textContent = `${on.filter(n => (st.sources[n] || {}).state === 'ok').length}/${on.length}`;
+  for (const name of names) {
+    const s = st.sources[name] || { state: 'waiting' };
+    const [label, what] = sourceInfo(name);
+    const n = s.state === 'running' ? 'pulling…' : s.rows != null ? `${s.rows.toLocaleString()} events` : s.state === 'waiting' ? 'waiting' : '';
+    const sub = s.state === 'failed' ? el('small', { className: 'err', textContent: s.error })
+      : el('small', { textContent: s.state === 'off' ? `${what}. ${s.error}` : `${what}${s.at ? ` · ${s.at.slice(11, 16)} UTC` : ''}` });
+    const row = el('li', { className: 'src' }, el('span', { className: 'dot' }), el('b', { textContent: label }),
+                   el('span', { className: 'n num', textContent: n }), sub);
+    row.dataset.state = s.state;
+    list.append(row);
+  }
+}
+
+function showHistory() {
+  const box = $('history'), start = $('start').value;
+  const old = Boolean(start) && start < day(new Date(Date.now() - 30 * 864e5));
+  box.hidden = !old;
+  if (!old) return;
+  const h = status && status.history;
+  const what = status && status.history_sources ? status.history_sources.map(n => HISTORY_LABELS[n] || n).join(', ')
+                                                : 'earthquakes, NASA events, headlines';
+  if (!status || !status.collecting) {
+    $('history-bar').style.width = '0';
+    $('history-text').replaceChildren('History is fetched by the server. Start it without --no-collect, or run ',
+                                      el('code', { textContent: `python ingest.py --since ${start}` }));
+  } else if (h.total && h.done < h.total) {
+    $('history-bar').style.width = `${(100 * h.done / h.total).toFixed(1)}%`;
+    $('history-text').replaceChildren(`Fetching ${what} back to ${h.since}: ${h.done} of ${h.total} months`,
+                                      h.current ? ` · now ${h.current}` : '', '. The map fills in as months arrive.');
+  } else {
+    $('history-bar').style.width = '100%';
+    $('history-text').replaceChildren(
+      `History of ${what} is stored for this range${h.failed ? ` (${h.failed} months failed; they retry on the next request)` : ''}. `,
+      'News events and police history are large downloads; to add them run ',
+      el('code', { textContent: `python ingest.py --since ${start} --history gdelt,police` }));
+  }
+}
+
+async function pollStatus() {
+  try {
+    status = await getJSON('/api/status');
+    renderSources(status);
+    showHistory();
+    const h = status.history || {};
+    // as history months land, redraw the map (at most every 8 s) so it fills in while you watch
+    if (historyDone !== -1 && h.done !== historyDone && Date.now() - lastHistoryRefresh > 8000 && !popupOpen) {
+      lastHistoryRefresh = Date.now();
+      load();
+    }
+    historyDone = h.done;
+  } catch { /* keep the last status on screen */ }
+  const busy = status && status.collecting && (status.live.running || (status.history.total && status.history.done < status.history.total));
+  setTimeout(pollStatus, busy ? 3000 : 15000);
 }
 
 // ---- layers
@@ -256,10 +340,11 @@ function showUpdated(m) {
 getJSON('/api/meta').then(m => {
   for (const c of m.categories) labels[c.id] = c.label;
   buildLayers(m);
-  if (!m.last) { setStatus('No data yet. Run: python ingest.py'); return; }
+  if (!m.last) { setStatus('No data yet: the server is collecting it now (see Sources).'); setRange(7); return; }
   showUpdated(m);
   setRange(7);
-}).catch(err => setStatus(`Could not load data: ${err}. Is server.py running?`, true));
+}).catch(err => setStatus(`Could not load data: ${err}. Is server.py running?`, true))
+  .finally(pollStatus);
 
 $('cats').addEventListener('change', refresh);
 $('start').addEventListener('change', () => syncDates(0));

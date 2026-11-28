@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_cat_time ON events (category, event_time);
 CREATE INDEX IF NOT EXISTS events_time ON events (event_time);  -- MIN/MAX and newest-first without a full scan
+-- history months already fetched per source ('2005-01'), so a backfill never downloads a month twice
+CREATE TABLE IF NOT EXISTS coverage (source TEXT NOT NULL, month TEXT NOT NULL, PRIMARY KEY (source, month));
 """
 
 
@@ -79,6 +81,20 @@ def upsert(con, rows):
     )
     con.commit()
     return len(rows)
+
+
+def covered(con):
+    return set(con.execute("SELECT source, month FROM coverage"))
+
+
+def mark_covered(con, source, month):
+    con.execute("INSERT OR IGNORE INTO coverage VALUES (?, ?)", (source, month))
+    con.commit()
+
+
+def newest(con, source):
+    """Latest stored event_time of one source, or None."""
+    return con.execute("SELECT MAX(event_time) FROM events WHERE source = ?", (source,)).fetchone()[0]
 
 
 def parse_filters(qs):

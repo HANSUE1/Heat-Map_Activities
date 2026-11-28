@@ -48,7 +48,8 @@ GDELT2 = {"geo": 51, "place": 52, "lat": 56, "lng": 57, "time": 59, "url": 60, "
 
 
 # shortcut: history keeps events covered by 10+ articles only, else one day adds ~30k rows; lower it if you want more
-GDELT1 = {"geo": 49, "place": 50, "lat": 53, "lng": 54, "time": 1, "url": 57, "fmt": "%Y%m%d", "min_articles": 10}
+# time = DATEADDED (the day it was reported), not SQLDATE (the day the article talks about, often years earlier)
+GDELT1 = {"geo": 49, "place": 50, "lat": 53, "lng": 54, "time": 56, "url": 57, "fmt": "%Y%m%d", "min_articles": 10}
 
 
 def parse_gdelt_row(r, c=GDELT2):
@@ -91,8 +92,10 @@ def fetch_gdelt_days(start, end):
     days = [start + timedelta(days=i) for i in range((end - start).days)]
     names = [f"{d:%Y%m%d}.export.CSV.zip" for d in days if d >= GDELT1_START]
     with ThreadPoolExecutor(4) as pool:
-        return [row for rows in pool.map(lambda n: _gdelt_file(n, "https://data.gdeltproject.org/events/", GDELT1), names)
+        rows = [row for rows in pool.map(lambda n: _gdelt_file(n, "https://data.gdeltproject.org/events/", GDELT1), names)
                 for row in rows]
+    # one article is often coded as several events: keep one per article and category (~4.5k a day instead of ~6k)
+    return list({(r["url"], r["category"]): r for r in rows}.values())
 
 
 def fetch_gdelt(hours):

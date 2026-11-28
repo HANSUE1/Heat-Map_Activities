@@ -1,8 +1,10 @@
-"""Serve the map page and the JSON API.  python server.py [port]  ->  http://localhost:8000
+"""Serve the map and the JSON API, and collect data in the background.
+python server.py [port] [--no-collect]  ->  http://localhost:8000
 
 GET /api/meta[?start=&end=]                    categories with counts (in the range, if given), first/last event time
 GET /api/heatmap?start=&end=&categories=&bbox=w,s,e,n&zoom=   [[lat, lng, count], ...]
 GET /api/events  (same params)                 raw points, newest first, max 1000
+GET /api/status                                every feed's last pull, and history progress
 """
 import json
 import os
@@ -11,6 +13,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import store
+from collector import Collector
+
+COLLECTOR = None  # set in __main__; None when started with --no-collect
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
@@ -21,6 +26,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path == "/api/status":
+            return self._json(COLLECTOR.status() if COLLECTOR else {"collecting": False})
         route = {"/api/meta": None, "/api/heatmap": store.heatmap, "/api/events": store.events}
         if u.path not in route:
             return super().do_GET()
@@ -29,7 +36,10 @@ class Handler(SimpleHTTPRequestHandler):
             con = store.connect()
             try:
                 fn = route[u.path]
-                body = store.meta(con, store.parse_filters(qs) if qs else None) if fn is None else fn(con, store.parse_filters(qs))
+                f = store.parse_filters(qs) if qs or fn else None
+                body = store.meta(con, f) if fn is None else fn(con, f)
+                if COLLECTOR and fn is store.heatmap:
+                    COLLECTOR.request_history(f["start"])  # dates older than the live window: fetch them
             finally:
                 con.close()
         except ValueError as e:
@@ -53,6 +63,12 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    print(f"http://localhost:{port}")
+    sys.stdout.reconfigure(errors="replace")  # feed text in log lines must not crash a Windows console
+    sys.stderr.reconfigure(errors="replace")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    port = int(args[0]) if args else 8000
+    if "--no-collect" not in sys.argv:
+        COLLECTOR = Collector()
+        COLLECTOR.start()
+    print(f"http://localhost:{port}" + ("" if COLLECTOR else "  (not collecting: --no-collect)"), flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

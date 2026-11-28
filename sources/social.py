@@ -5,6 +5,7 @@ Facebook, Instagram and X have no free public post search, so they are not pulle
 import base64
 import json
 import re
+import sys
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
@@ -12,7 +13,9 @@ from .common import dedup, get, iso, strip_html, ts
 from .keywords import SOCIAL_WORDS, word_kind
 from .places import locate
 
-MASTODON = "https://mastodon.social"
+# Several instances: one may be down or blocked (mastodon.social resets connections from some networks).
+# Federated posts keep one uri everywhere, so dedup() merges the copies.
+MASTODON = ("https://mastodon.social", "https://mastodon.online", "https://mas.to")
 
 
 def social_row(source, sid, cat, when, text, url, raw=""):
@@ -30,8 +33,18 @@ def parse_mastodon(statuses, cat):
 
 
 def fetch_mastodon():
-    return dedup(r for w, kind in SOCIAL_WORDS.items()
-                 for r in parse_mastodon(json.loads(get(f"{MASTODON}/api/v1/timelines/tag/{w}?limit=40")), f"social.{kind}"))
+    rows, errors = [], []
+    for base in MASTODON:
+        try:
+            for w, kind in SOCIAL_WORDS.items():
+                rows += parse_mastodon(json.loads(get(f"{base}/api/v1/timelines/tag/{w}?limit=40", tries=1)), f"social.{kind}")
+        except Exception as e:  # skip this instance, keep the others
+            errors.append(f"{base}: {type(e).__name__}: {e}")
+    if errors and len(errors) == len(MASTODON):
+        raise RuntimeError("; ".join(errors))
+    for err in errors:
+        print(f"mastodon: skipped {err}", file=sys.stderr)
+    return dedup(rows)
 
 
 def parse_bluesky(posts, cat):

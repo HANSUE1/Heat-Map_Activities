@@ -3,6 +3,7 @@ import csv
 import io
 import os
 import re
+import threading
 import zipfile
 
 from .common import get
@@ -23,23 +24,31 @@ COORDS = re.compile(r"(?:[?&](?:q|ll|query)=|/@|#map=\d+/|geo:)(-?\d{1,2}\.\d+)(
 
 
 _gazetteer = None
+_gazetteer_lock = threading.Lock()  # the server's live and history threads may both ask for it first
 
 
 def gazetteer():
     """lowercase city name -> (population, lat, lng, name); the largest city wins a shared name."""
     global _gazetteer
-    if _gazetteer is None:
-        if not os.path.exists(GEONAMES_FILE):  # ~3 MB zip, downloaded once
-            with zipfile.ZipFile(io.BytesIO(get(GEONAMES_URL))) as z, open(GEONAMES_FILE, "wb") as f:
-                f.write(z.read("cities15000.txt"))
-        _gazetteer = {}
-        with open(GEONAMES_FILE, encoding="utf-8") as f:
-            for r in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
-                city = (int(r[14] or 0), float(r[4]), float(r[5]), r[1])
-                for name in {r[1].lower(), r[2].lower()}:
-                    if len(name) >= 4 and name not in PLACE_STOP and city > _gazetteer.get(name, (-1,)):
-                        _gazetteer[name] = city
+    with _gazetteer_lock:
+        if _gazetteer is None:
+            _gazetteer = _load_gazetteer()
     return _gazetteer
+
+
+def _load_gazetteer():
+    if not os.path.exists(GEONAMES_FILE):  # ~3 MB zip, downloaded once; written whole, then renamed into place
+        with zipfile.ZipFile(io.BytesIO(get(GEONAMES_URL))) as z, open(GEONAMES_FILE + ".part", "wb") as f:
+            f.write(z.read("cities15000.txt"))
+        os.replace(GEONAMES_FILE + ".part", GEONAMES_FILE)
+    gaz = {}
+    with open(GEONAMES_FILE, encoding="utf-8") as f:
+        for r in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+            city = (int(r[14] or 0), float(r[4]), float(r[5]), r[1])
+            for name in {r[1].lower(), r[2].lower()}:
+                if len(name) >= 4 and name not in PLACE_STOP and city > gaz.get(name, (-1,)):
+                    gaz[name] = city
+    return gaz
 
 
 def locate(text, raw=""):

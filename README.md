@@ -5,25 +5,26 @@ You can filter it by date range and by category. It needs only Python 3.10+ and 
 If `certifi` is installed, ingest uses it for TLS.
 
 ```
-python ingest.py     # pull the last 30 days of disasters and crime, and 7 days of GDELT news, into events.db (5-15 min)
 python server.py     # open http://localhost:8000
 ```
 
-For a live map, leave `python ingest.py --every 5` running next to the server. It does the full pull once, then pulls the last day again every 5 minutes.
-The page re-loads the current view every 60 seconds, and it pauses while a popup is open or the tab is hidden.
-Or re-run `ingest.py` every 15–60 min (Task Scheduler / cron). It is idempotent, so short windows are fine:
-`python ingest.py --days 2 --gdelt-hours 1`. See `python ingest.py -h` for the other options.
+That is all. The server collects the data itself:
+
+- **Live:** on start it catches up from the newest stored event (an empty database gets the last 30 days of hazards and crime and 7 days of news), then pulls every source every 5 minutes (police portals hourly). The page reloads the view every 60 seconds and pauses while a popup is open.
+- **History:** pick a range older than 30 days and the server fetches those months (USGS earthquakes, NASA EONET events, Google News headlines), newest month first. A progress bar under the dates shows how far it is, and the map fills in as months arrive. Each month is fetched once.
+- **Sources tab:** every feed, what it records, how many events its last pull stored, and its error if it failed.
+
+`python server.py --no-collect` serves the map without collecting. `ingest.py` still works on its own for one-off pulls, scheduled pulls or heavy history.
 
 ### History
 
-The map shows only what is in `events.db`. A normal pull stores the last 30 days (7 days for GDELT news), so a range from 2000 is empty until you backfill it:
+Going back to 2000 takes about 30 minutes (970 month requests). The heavy archives are not fetched automatically; add them with:
 
 ```
-python ingest.py --since 2000-01-01                                       # earthquakes, EONET events, Google News headlines
-python ingest.py --since 2000-01-01 --history usgs,eonet,google-news,police,gdelt   # everything with an archive
+python ingest.py --since 2013-04-01 --history gdelt,police   # news events (GDELT) and US city police reports
 ```
 
-It works one calendar month at a time, newest first, so a stopped run still has the recent years. Re-running is harmless.
+Both work one calendar month at a time, newest first, so a stopped run still has the recent years. Months already stored are skipped.
 
 | Source | History from | Cost |
 |---|---|---|
@@ -31,7 +32,7 @@ It works one calendar month at a time, newest first, so a stopped run still has 
 | `eonet` | ~2000, sparse before 2015 | 1 request a month |
 | `google-news` | whatever Google indexed; thin before ~2005 | 3 requests a month, US edition only |
 | `police` | Chicago 2001, Seattle 2008, Dallas 2014, Montgomery MD 2016, SF 2018 | Millions of rows, ~4 GB of downloads |
-| `gdelt` | April 2013 (daily files with article links) | ~10 MB download a day, ~50 GB for the full archive. Only events covered by 10+ articles are kept. |
+| `gdelt` | April 2013 (daily files with article links) | ~10 MB download a day, ~50 GB for the full archive. Only events covered by 10+ articles are kept, one per article and category (~4.5k a day). |
 
 No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit. A long range over a large backfill makes each map pan slower, because SQLite scans every stored row in range.
 
@@ -50,7 +51,7 @@ No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit
 
 | Google News search | disaster, protest/conflict and crime headlines | Headlines from thousands of outlets, through the news.google.com RSS search. One query per kind in 10 English editions (`GNEWS_EDITIONS` in `sources/news.py`), about 100 newest items each. Kept when a word in `NEWS_WORDS` (`sources/keywords.py`) appears and a city is named. No key needed. |
 | Outlet RSS feeds | same | BBC, Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN News, ABC Australia, CBC. Add any RSS or Atom feed to `NEWS_FEEDS` in `sources/news.py`. A dead feed is logged and skipped. |
-| Mastodon (mastodon.social) | disaster, protest/conflict and crime posts | Public hashtag timelines (#earthquake, #protest, #shooting... see `SOCIAL_WORDS`), newest 40 per tag. No account needed. |
+| Mastodon (mastodon.social, mastodon.online, mas.to) | disaster, protest/conflict and crime posts | Public hashtag timelines (#earthquake, #protest, #shooting... see `SOCIAL_WORDS`), newest 40 per tag. No account needed. |
 | Bluesky | same | Post search. Runs only when `BSKY_HANDLE` and `BSKY_APP_PASSWORD` (an app password, not your login password) are set. |
 | Reddit | same | Post search, last week, NSFW skipped. Runs only when `REDDIT_CLIENT_ID` and `REDDIT_SECRET` (a "script" app from reddit.com/prefs/apps) are set. |
 | Telegram | same | Web preview of public channels, about 20 newest posts each, kept if they use a search word. Runs only when `TELEGRAM_CHANNELS` is set, e.g. `channel1,channel2`. |
@@ -65,7 +66,7 @@ Meteoalarm (EU weather warnings) has no coordinates, only region codes.
 ## How it works
 
 ```
-ingest.py          CLI: one pull of every source, --every (live), --since (history)
+ingest.py          the job list, pull(), history months; also a CLI for one-off and heavy pulls
 sources/           one module per family of feeds; parse_* functions are pure and tested, fetch_* do the network
   common.py        HTTP with retries, UTC time helpers, text helpers
   hazards.py       USGS, EONET, GDACS, FIRMS, GVP, NWS
@@ -75,8 +76,9 @@ sources/           one module per family of feeds; parse_* functions are pure an
   social.py        Mastodon, Bluesky, Reddit, Telegram
   keywords.py      search words shared by news and social
   places.py        coordinates in a post, else a GeoNames city name
-store.py           SQLite schema (WAL mode), category list, filter validation, queries
-server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events
+store.py           SQLite schema (WAL mode), category list, history coverage, filter validation, queries
+server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status
+collector.py       background threads in server.py: live pulls and history on request
 static/            index.html, app.css, app.js (Leaflet + leaflet.heat, no build step)
 ```
 

@@ -207,6 +207,26 @@ class Times(unittest.TestCase):
 
 
 class History(unittest.TestCase):
+    def test_catch_up_covers_the_gap_since_newest_event(self):
+        import collector
+        con = store.connect(":memory:")
+        now = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+        self.assertEqual(collector.catch_up(con, now), (30, 168))  # empty store: full live window
+        base = {"category": "civil.protest", "lat": 1, "lng": 1, "title": None, "detail": None, "url": None}
+        store.upsert(con, [{**base, "source": "usgs", "source_id": "a", "event_time": "2026-11-26 12:00:00"},
+                           {**base, "source": "gdelt", "source_id": "b", "event_time": "2026-11-28 09:30:00"}])
+        self.assertEqual(collector.catch_up(con, now), (3, 4))
+        con.close()
+
+    def test_history_jobs_skip_stored_months(self):
+        con = store.connect(":memory:")
+        store.mark_covered(con, "usgs", "2026-10")
+        jobs = ingest.history_jobs(con, datetime(2026, 10, 1, tzinfo=timezone.utc), ["usgs", "eonet"])
+        con.close()
+        months = {(n, f"{s:%Y-%m}") for n, s, e in jobs}
+        self.assertIn(("eonet", "2026-10"), months)
+        self.assertNotIn(("usgs", "2026-10"), months)
+
     def test_months_newest_first_clipped_to_since(self):
         utc = timezone.utc
         w = list(ingest.months(datetime(2025, 12, 15, tzinfo=utc), datetime(2026, 2, 10, 12, tzinfo=utc)))
@@ -216,6 +236,7 @@ class History(unittest.TestCase):
     def test_gdelt_v1_row_needs_articles(self):
         r = [""] * 58
         r[0], r[1], r[26], r[28], r[33], r[49], r[50], r[53], r[54] = "9", "20150301", "141", "14", "12", "4", "Kyiv", "50.4", "30.5"
+        r[1], r[56] = "20100101", "20150301"  # mentions a 2010 event, reported 2015-03-01: the report date wins
         r[57] = "https://example.com/news/thousands-march-in-kyiv-today"
         e = gdelt.parse_gdelt_row(r, gdelt.GDELT1)
         self.assertEqual((e["category"], e["event_time"], e["lat"], e["title"]),
