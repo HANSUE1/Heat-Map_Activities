@@ -1,7 +1,7 @@
 'use strict';
 // Countries for the landing search, the country picker and the map's ?country= view.
-// Borders: Natural Earth 1:110m admin-0 countries (public domain), trimmed to iso, name and 2-decimal coordinates.
-// shortcut: 1:110m leaves out the smallest countries (Singapore, Malta, Bahrain...); switch to the 1:50m file if they matter.
+// Borders: Natural Earth 1:50m admin-0 countries (public domain): 237 countries and territories, down to Singapore, Malta
+// and Vatican, trimmed to iso, name and 2-decimal coordinates (rings that rounding collapses are dropped).
 const Places = (() => {
   let features = null;
   const load = () => features || (features = fetch('/countries.geojson').then(r => r.json()).then(fc => {
@@ -36,7 +36,7 @@ const Places = (() => {
   const inBox = (b, x, y) => x >= b.w && x <= b.e && y >= b.s && y <= b.n;
   const contains = (f, x, y) => inBox(f.box, x, y) && polys(f).some(p => inRing(x, y, p[0]) && !p.slice(1).some(h => inRing(x, y, h)));
 
-  // Heat cells [lat, lng, n] -> Map(iso -> n). The 1:110m coasts are coarse, so a coastal city can fall just outside
+  // Heat cells [lat, lng, n] -> Map(iso -> n). Rounded coasts are coarse, so a coastal city can fall just outside
   // its border: a point inside no border goes to the smallest country whose box holds it.
   async function countBy(cells) {
     const fs = await load(), out = new Map();
@@ -95,5 +95,5 @@ const Places = (() => {
     };
   }
 
-  return { load, bounds, countBy, attachSearch, go };
+  return { load, bounds, contains, countBy, attachSearch, go };
 })();

@@ -21,7 +21,37 @@ document.querySelector('.scale-bands').append(...BANDS.map(c => { const i = el('
 let counts = new Map(), peak = 1, hover = null, diving = false;
 const level = n => Math.min(5, Math.floor(6 * Math.log1p(n) / Math.log1p(peak)));
 const band = n => n ? BANDS[level(n)] : null;
+// The globe draws a lighter copy of the borders: the 1:50m coasts have about 100k points, too many to extrude and
+// triangulate smoothly. Islets under 0.05 square degrees go (unless one is the whole country), points closer than
+// 0.5 degrees to the last kept one are dropped, and a ring too small to thin (Singapore, Malta) stays whole.
+// About 25k points remain. The report map and the counting keep the full borders.
+const thin = ring => {
+  const out = [ring[0]];
+  for (const pt of ring.slice(1, -1)) { const q = out[out.length - 1]; if (Math.abs(pt[0] - q[0]) + Math.abs(pt[1] - q[1]) > .5) out.push(pt); }
+  out.push(ring[ring.length - 1]);
+  return out.length >= 4 ? out : ring;
+};
+const extent = ring => { const xs = ring.map(pt => pt[0]), ys = ring.map(pt => pt[1]); return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); };
+const lite = f => {
+  if (f.geometry.type === 'Polygon') return { ...f, geometry: { type: 'Polygon', coordinates: f.geometry.coordinates.map(thin) } };
+  const big = Math.max(...f.geometry.coordinates.map(pl => extent(pl[0])));
+  const keep = f.geometry.coordinates.filter(pl => extent(pl[0]) >= Math.min(.05, big));
+  return { ...f, geometry: { type: 'MultiPolygon', coordinates: keep.map(pl => pl.map(thin)) } };
+};
+let onGlobe = new Map();  // iso -> the globe's copy, so the list and search light the same shape the pointer does
+const shape = f => onGlobe.get(f.properties.iso) || f;
 const centre = f => { const [[s, w], [n, e]] = Places.bounds(f); return { lat: (s + n) / 2, lng: (w + e) / 2, span: Math.max(n - s, (e - w) * Math.cos((s + n) * Math.PI / 360)) }; };
+
+// ---- arriving: the page fades in out of deep space, the stars first, then the globe, then the instruments
+if (window.gsap && !reduced) {
+  gsap.timeline({ defaults: { ease: 'expo.out' } })
+    .from('.stage', { opacity: 0, duration: 1.4, ease: 'power2.out' })
+    .from('.globe', { scale: .7, opacity: 0, duration: 2.2, clearProps: 'transform,opacity' }, .2)
+    .from('.masthead', { y: -20, opacity: 0, duration: 1, clearProps: 'all' }, .5)
+    .from('.hud-left', { x: -50, opacity: 0, duration: 1.1, clearProps: 'all' }, .8)
+    .from('.hud-right', { x: 50, opacity: 0, duration: 1.1, clearProps: 'all' }, .9)
+    .from('.hint', { y: 12, opacity: 0, duration: .8, clearProps: 'all' }, 1.4);
+}
 
 // ---- the globe. Without WebGL the list and search still open reports; the stage says why it is empty.
 let world = null;
@@ -67,27 +97,44 @@ try {
 const repaint = () => world && world.polygonCapColor(world.polygonCapColor()).polygonStrokeColor(world.polygonStrokeColor())
                                    .polygonSideColor(world.polygonSideColor()).polygonAltitude(world.polygonAltitude());
 
-// ---- the dive: swing round to face the country while pulling back, then plunge in through a burst of light
+// ---- the dive (a GSAP timeline): the panels fly off, the globe swings round to face the country while pulling back,
+// then plunges in; a shock ring bursts from the centre, light rays streak past, the country's name locks on, and a
+// flash of light hands over to its report, which surfaces out of the glare on the next page.
+let diveTl = null;
 function dive(f) {
   if (diving || !f) return;
   diving = true;
   const { iso, name } = f.properties;
   $('announce').textContent = `Opening the report for ${name}`;
-  if (!world || reduced) return Places.go(iso);
+  if (!world || reduced || !window.gsap) return Places.go(iso);
   const { lat, lng, span } = centre(f);
-  hover = f; repaint();
+  hover = shape(f); repaint();
   world.controls().autoRotate = false;
   world.controls().enabled = false;
-  document.body.classList.add('diving');
-  world.pointOfView({ lat, lng, altitude: 2.5 }, 700);
-  setTimeout(() => world.pointOfView({ lat, lng, altitude: Math.max(0.1, Math.min(0.9, span / 80)) }, 1100), 700);
-  setTimeout(() => { $('warp-name').textContent = name; document.body.classList.add('warping'); }, 1250);
-  setTimeout(() => Places.go(iso), 2000);
+  $('warp-name').textContent = name;
+  diveTl = gsap.timeline({ defaults: { ease: 'power2.in' }, onComplete: () => Places.go(iso) })
+    .addLabel('swing', 0)
+    .call(() => world.pointOfView({ lat, lng, altitude: 2.6 }, 750), null, 'swing')
+    .to('.hud-left', { x: -80, opacity: 0, duration: .5 }, 'swing')
+    .to('.hud-right', { x: 80, opacity: 0, duration: .5 }, 'swing')
+    .to('.hint, .masthead', { opacity: 0, y: -10, duration: .4 }, 'swing')
+    .addLabel('plunge', .75)
+    .call(() => world.pointOfView({ lat, lng, altitude: Math.max(0.08, Math.min(0.9, span / 80)) }, 1150), null, 'plunge')
+    .set('.warp', { autoAlpha: 1 }, 'plunge')
+    .fromTo('.shock', { scale: 0, opacity: 1 }, { scale: 9, opacity: 0, duration: 1, ease: 'expo.out' }, 'plunge')
+    .to('.globe', { scale: 1.45, filter: 'brightness(1.9) saturate(1.4)', duration: 1.1, ease: 'power3.in' }, 'plunge+=0.25')
+    .fromTo('.rays', { opacity: 0, scale: .25, rotate: -6 }, { opacity: 1, scale: 1.3, rotate: 10, duration: 1.05, ease: 'power3.in' }, 'plunge+=0.35')
+    .fromTo('.vignette', { opacity: 0 }, { opacity: 1, duration: .8 }, 'plunge+=0.55')
+    .fromTo('.warp-name', { opacity: 0, letterSpacing: '1em', filter: 'blur(10px)' },
+                          { opacity: 1, letterSpacing: '.3em', filter: 'blur(0px)', duration: .7, ease: 'expo.out' }, 'plunge+=0.6')
+    .fromTo('.warp-sub', { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .4, ease: 'power2.out' }, '<0.25')
+    .to('.flash', { opacity: 1, duration: .28 }, '+=0.12');
 }
 addEventListener('pageshow', e => {  // back from the report: the page comes from the cache mid-dive, so reset it
   if (!e.persisted) return;
   diving = false;
-  document.body.classList.remove('diving', 'warping');
+  if (diveTl) { diveTl.kill(); diveTl = null; }
+  if (window.gsap) gsap.set('.hud-left, .hud-right, .hint, .masthead, .globe, .warp, .shock, .rays, .vignette, .warp-name, .warp-sub, .flash', { clearProps: 'all' });
   if (world) { world.controls().enabled = true; world.pointOfView({ altitude: 2.3 }, 800); }
 });
 
@@ -99,7 +146,7 @@ function aim(f) {
   aimTimer = setTimeout(() => {
     const { lat, lng } = centre(f);
     world.controls().autoRotate = false;
-    hover = f; repaint();
+    hover = shape(f); repaint();
     world.pointOfView({ lat, lng, altitude: Math.min(world.pointOfView().altitude, 2.3) }, 900);
   }, 180);
 }
@@ -113,7 +160,10 @@ Promise.all([Places.load(), getJSON(`/api/meta?${new URLSearchParams(range)}`)])
   peak = Math.max(1, ...counts.values());
   const total = [...counts.values()].reduce((s, n) => s + n, 0);
   $('status').textContent = `${counts.size} countries reporting · fire hotspots left out`;
-  $('total').textContent = total.toLocaleString();
+  if (window.gsap && !reduced) {  // the total rolls up like an LED counter
+    const o = { n: 0 };
+    gsap.to(o, { n: total, duration: 1.6, ease: 'power3.out', onUpdate: () => { $('total').textContent = Math.round(o.n).toLocaleString(); } });
+  } else $('total').textContent = total.toLocaleString();
 
   // topic rows: an LED in the topic's colour, its share as a lit bar
   const byTopic = m.topics.map(t => ({ ...t, n: cats.filter(c => c.topic === t.id).reduce((s, c) => s + c.count, 0) }));
@@ -129,7 +179,9 @@ Promise.all([Places.load(), getJSON(`/api/meta?${new URLSearchParams(range)}`)])
   }));
 
   if (world) {
-    world.hexPolygonsData(features).polygonsData(features);
+    const drawn = features.map(lite);
+    onGlobe = new Map(drawn.map(f => [f.properties.iso, f]));
+    world.hexPolygonsData(drawn).polygonsData(drawn);
     const top = [...cells].sort((a, b) => b[2] - a[2]).slice(0, 900), hi = Math.log1p(top[0] ? top[0][2] : 1);
     world.pointsData(top.map(([lat, lng, n]) => {
       const k = Math.log1p(n) / hi;
@@ -152,6 +204,9 @@ Promise.all([Places.load(), getJSON(`/api/meta?${new URLSearchParams(range)}`)])
     b.addEventListener('focus', () => aim(f));
     return el('li', {}, b);
   }));
+  const focus = features.find(f => f.properties.iso === (new URLSearchParams(location.search).get('focus') || '').toUpperCase());
+  if (focus) setTimeout(() => dive(focus), reduced ? 0 : 1600);  // let the globe arrive, then dive
+  if (window.gsap && !reduced) gsap.from('#busiest li, #topics li', { opacity: 0, x: 14, duration: .5, ease: 'power2.out', stagger: .035, clearProps: 'all' });
 }).catch(err => {
   $('status').textContent = `Could not load the counts: ${err.message}. Is server.py running?`;
   $('status').classList.add('error');

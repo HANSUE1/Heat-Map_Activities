@@ -97,12 +97,26 @@ getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
 });
 
 // ---- the primary action: find a country, open its heat map
-const pick = Places.attachSearch($('q'), $('q-list'));
+// leaving for the globe: the page dims and drifts back, and the globe fades in on the next page
+const calm = () => !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function leave(href) {
+  if (calm()) { location.href = href; return; }
+  gsap.to('body', { opacity: 0, scale: .97, filter: 'blur(6px)', duration: .55, ease: 'power2.in', onComplete: () => { location.href = href; } });
+}
+document.querySelectorAll('a[href="/countries.html"]').forEach(a => a.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;  // a new tab or window: let the browser have it
+  e.preventDefault();
+  leave(a.href);
+}));
+addEventListener('pageshow', e => { if (e.persisted && window.gsap) gsap.set('body', { clearProps: 'all' }); });
+
+// a country found here is opened on the globe, which dives into it
+const pick = Places.attachSearch($('q'), $('q-list'), f => leave(`/countries.html?focus=${encodeURIComponent(f.properties.iso)}`));
 const msg = el('p', { className: 'find-msg', role: 'status' });
 $('hero-find').after(msg);
 $('hero-find').addEventListener('submit', async e => {
   e.preventDefault();
-  if (!$('q').value.trim()) { location.href = '/map.html'; return; }
+  if (!$('q').value.trim()) { leave('/countries.html'); return; }
   if (!await pick()) msg.textContent = `No country called "${$('q').value.trim()}". Try its English name, or browse countries.`;
 });
 $('q').addEventListener('input', () => { msg.textContent = ''; });

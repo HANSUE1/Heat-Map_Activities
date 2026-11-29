@@ -100,6 +100,19 @@
           <p id="history-text" class="note" role="status"></p>
         </div>
       </div>
+      <!-- the chosen country's status: report activity inside its border, last 7 days (app.js countryStatus) -->
+      <section class="status" id="country-status" hidden aria-labelledby="status-level">
+        <div class="status-head"><span class="led status-led" id="status-led" aria-hidden="true"></span>
+          <h2 class="status-level" id="status-level">Reading…</h2><span class="status-tag">Report activity</span></div>
+        <p class="status-why" id="status-why"></p>
+        <dl class="status-stats">
+          <div><dt>Last 7 days</dt><dd class="num" id="st-week">—</dd></div>
+          <div><dt>Today</dt><dd class="num" id="st-today">—</dd></div>
+          <div><dt>Daily average</dt><dd class="num" id="st-avg">—</dd></div>
+        </dl>
+        <ol class="days" id="st-days" aria-label="Reports per day, last 7 days"></ol>
+        <ul class="status-topics" id="st-topics" aria-label="Reports by topic, last 7 days"></ul>
+      </section>
       <section class="feed" aria-labelledby="feed-title">
         <p class="note" id="reports-count"></p>
         <ul id="reports"></ul>
@@ -130,6 +143,8 @@
         integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"
         integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin=""></script>
+<script src="https://unpkg.com/gsap@3.15.1/dist/gsap.min.js"
+        integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin=""></script>
 <script src="places.js"></script>
 <script src="app.js"></script>
 </body>

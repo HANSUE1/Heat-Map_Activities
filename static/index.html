@@ -48,9 +48,9 @@
           <label class="sr" for="q">Search a country</label>
           <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
           <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
-                 autocomplete="off" spellcheck="false" placeholder="Or jump to a country…">
+                 autocomplete="off" spellcheck="false" placeholder="Or find a country…">
           <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
-          <button type="submit" class="btn">Open</button>
+          <button type="submit" class="btn">Find</button>
         </form>
       </div>
       <p class="live-line reveal" role="status"><span class="led" style="--c: var(--green)" aria-hidden="true"></span><b class="num" id="total">…</b> reports in the last 7 days, and counting</p>
@@ -118,6 +118,8 @@
     Basemap © Esri, HERE, Garmin, OpenStreetMap contributors. Country borders: Natural Earth. Type: Oxanium.</p>
 </footer>
 
+<script src="https://unpkg.com/gsap@3.15.1/dist/gsap.min.js"
+        integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin=""></script>
 <script src="places.js"></script>
 <script src="intro.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

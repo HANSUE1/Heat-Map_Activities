@@ -56,12 +56,16 @@
   </aside>
 
   <p class="hint" id="hint">Drag to turn · scroll to zoom · select a country to open its report</p>
-  <div class="warp" aria-hidden="true"><span class="warp-name" id="warp-name"></span></div>
+  <!-- the dive: a shock ring, light rays, the country's name, a flash (countries.js drives it with GSAP) -->
+  <div class="warp" aria-hidden="true"><i class="shock"></i><i class="rays"></i><i class="vignette"></i>
+    <span class="warp-name" id="warp-name"></span><span class="warp-sub">Opening the report</span><i class="flash"></i></div>
 </main>
 <p class="sr" id="announce" role="status"></p>
 
 <script src="https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js"
         integrity="sha384-1uolMBZ25k3zJcNwCLEv49+L+m2dZudqAzsoSAJfQTzDCSBxJzrMuZ2dkp/5JKiT" crossorigin=""></script>
+<script src="https://unpkg.com/gsap@3.15.1/dist/gsap.min.js"
+        integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin=""></script>
 <script src="places.js"></script>
 <script src="countries.js"></script>
 </body>

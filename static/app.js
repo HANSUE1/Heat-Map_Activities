@@ -658,6 +658,7 @@ if (wantCountry) Places.load().then(fs => {
   $('place-name').textContent = f.properties.name;
   document.title = `${f.properties.name} · Event Heat Map`;
   $('place-change').textContent = 'Back to the globe';
+  countryStatus(f);
   $('place-bar').append(' · ', el('a', { href: '/map.html', textContent: 'Whole world' }));
 });
 
@@ -688,3 +689,69 @@ $('find').addEventListener('submit', async e => {
   if ($('q').value.trim() && !await pickCountry()) $('q').setCustomValidity('No country by that name'), $('q').reportValidity();
 });
 $('q').addEventListener('input', () => $('q').setCustomValidity(''));
+
+// ---- the chosen country's status: how much is being reported inside its border, the last 7 days, day by day and by topic.
+// Heat cells over the country's box at a fine zoom, kept only if they fall inside the border. Fire hotspots left out, as on
+// the globe. The level compares today with the week's daily average: it measures reporting, not danger, and says so.
+const still = () => typeof gsap === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+async function countryStatus(f) {
+  const box = $('country-status');
+  box.hidden = false;
+  try {
+    const m = await getJSON(`/api/meta?${new URLSearchParams({ tz: tzParam() })}`);
+    const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot');
+    const bbox = [f.box.w, f.box.s, f.box.e, f.box.n].join(','), now = new Date();
+    const days = [...Array(7)].map((_, i) => day(new Date(now - (6 - i) * 864e5)));
+    const inside = cells => cells.reduce((s, [lat, lng, n]) => s + (Places.contains(f, lng, lat) ? n : 0), 0);
+    const ask = (start, end, ids) => ids.length
+      ? getJSON(`/api/heatmap?${new URLSearchParams({ start, end, tz: tzParam(), categories: ids.join(','), bbox, zoom: '9' })}`).then(inside)
+      : 0;
+    const [perDay, perTopic] = await Promise.all([
+      Promise.all(days.map(d => ask(d, d, cats.map(c => c.id)))),
+      Promise.all(m.topics.map(t => ask(days[0], days[6], cats.filter(c => c.topic === t.id).map(c => c.id)))),
+    ]);
+    const week = perDay.reduce((s, n) => s + n, 0), today = perDay[6], avg = week / 7, ratio = today / Math.max(avg, 1);
+    const [level, led, why] = !week ? ['Quiet', 'off', 'No reports placed inside this border in the last 7 days.']
+      : ratio >= 2.5 && today >= 10 ? ['Surging', 'danger', `Today has ${ratio.toFixed(1)}× the week's daily average.`]
+      : ratio >= 1.4 ? ['Rising', 'amber', "Today is running above the week's daily average."]
+      : ratio <= .5 && avg >= 4 ? ['Easing', 'cyan', "Today is well below the week's daily average."]
+      : ['Steady', 'green', "Today is in line with the week's daily average."];
+    $('status-level').textContent = level;
+    $('status-led').classList.toggle('off', led === 'off');
+    if (led !== 'off') $('status-led').style.setProperty('--c', `var(--${led})`);
+    box.dataset.level = level.toLowerCase();
+    $('status-why').textContent = `${why} Counts are reports placed inside the border; today is your calendar day so far.`;
+    const fmt = n => Math.round(n).toLocaleString();
+    const tick = (node, n) => {  // LED counters roll up to their value
+      if (still()) { node.textContent = fmt(n); return; }
+      const o = { n: 0 };
+      gsap.to(o, { n, duration: 1.2, ease: 'power2.out', onUpdate: () => { node.textContent = fmt(o.n); } });
+    };
+    tick($('st-week'), week); tick($('st-today'), today); tick($('st-avg'), avg);
+    const top = Math.max(1, ...perDay), wd = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+    $('st-days').replaceChildren(...perDay.map((n, i) => {
+      const bar = el('i');
+      bar.style.height = `${Math.max(4, 100 * n / top)}%`;
+      const li = el('li', { title: `${days[i]}: ${n.toLocaleString()} reports` }, el('span', { className: 'col' }, bar),
+                    el('span', { textContent: i === 6 ? 'Today' : wd.format(new Date(`${days[i]}T12:00`)) }));
+      if (i === 6) li.className = 'today';
+      return li;
+    }));
+    const most = Math.max(1, ...perTopic);
+    $('st-topics').replaceChildren(...m.topics.map((t, i) => {
+      const dot = el('span', { className: perTopic[i] ? 'led' : 'led off' }), bar = el('i');
+      dot.style.setProperty('--c', token(`--t-${t.id}`));
+      bar.style.setProperty('--c', token(`--t-${t.id}`));
+      bar.style.width = `${(100 * perTopic[i] / most).toFixed(1)}%`;
+      return el('li', {}, dot, el('span', { textContent: t.label }), el('b', { className: 'num', textContent: perTopic[i].toLocaleString() }),
+                el('span', { className: 'track' }, bar));
+    }));
+    if (!still()) {
+      gsap.from('#st-days i', { scaleY: 0, transformOrigin: 'bottom', duration: .7, ease: 'expo.out', stagger: .05 });
+      gsap.from('#st-topics .track i', { scaleX: 0, transformOrigin: 'left', duration: .8, ease: 'expo.out', stagger: .06, delay: .15 });
+    }
+  } catch (err) {
+    $('status-level').textContent = 'Status unavailable';
+    $('status-why').textContent = `Could not count this country's reports: ${err.message || err}.`;
+  }
+}
