@@ -8,7 +8,7 @@ If `certifi` is installed, ingest uses it for TLS.
 python server.py     # open http://localhost:8000
 ```
 
-`http://localhost:8000` is the landing page: search a country, read the newest reports on the wire, or choose a sourcing level to see only its reports on a world map. `/countries.html` is a clickable map of countries coloured by their reports in the last 7 days, and `/map.html` is the map itself (`/map.html?country=PH` opens it framed on one country, with its border outlined).
+`http://localhost:8000` is the landing page: search a country, watch the newest reports run along the ticker, or choose a sourcing level to see only its reports on a world map. `/countries.html` is a clickable map of countries coloured by their reports in the last 7 days, and `/map.html` is the map itself (`/map.html?country=PH` opens it framed on one country, with its border outlined).
 
 That is all. The server collects the data itself:
 
@@ -128,12 +128,12 @@ static/            no build step, Leaflet + leaflet.heat from a CDN
   base.css         design tokens, type and evidence marks shared by all three
   places.js        country search, borders and framing shared by all three
   countries.geojson  Natural Earth 1:110m borders (public domain), trimmed to iso, name and shape
-  fonts/           Schibsted Grotesk, variable, Latin subset (SIL Open Font License, fonts/OFL.txt)
+  fonts/           Bricolage Grotesque, variable, Latin subset (SIL Open Font License, fonts/OFL.txt)
 ```
 
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom, so the browser never receives raw points at a global view. The page draws them in six hard-edged density bands.
 - The heat colours are relative to the busiest place in view, so numbered bubbles show the real event count per area for the selected range. Select one to zoom in.
-- The map page is a wire desk: a masthead (search, time range, Live, Sources), a filter bar (desks = topics, sourcing = evidence), the wire on the left (newest 100 reports in view, each as DATELINE — TYPE, the headline, time in UTC and its sourcing; view, Edit and Reset under the summary) and the light map on the right. On phones the wire is a bottom sheet: swipe its header or use the chevron to go between peek, half and full height.
+- The map page fills the window with the map and floats three sheets on it: filters top left (topics and sourcing as pill toggles), the reports on the right (newest 100 in view, each with place and type, the headline, time in UTC and its sourcing; view, Edit and Reset under the summary) and the legend bottom left. The masthead holds search, time range, Live and Sources. On phones the reports sheet is a bottom sheet: swipe its header or use the chevron to go between peek, half and full height.
 - Count bubbles label only the 10 busiest areas in view; smaller rings show their count on hover. From zoom 6 the map draws events as dots instead of bubbles. In live mode, reports that arrived since the last refresh are marked New.
 - Chip and grid counts follow the selected date range.
 - The design system is recorded in `DESIGN.md`.
