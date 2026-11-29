@@ -192,6 +192,7 @@ class Social(unittest.TestCase):
         (a,) = news.parse_news(atom, "rss-x")
         self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "headline.unrest", "2026-11-27 11:00:00"))
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
+        self.assertEqual(next(news.parse_news(rdf, "rss-dw", "DW"))["actors"], "DW")  # outlet name from NEWS_FEEDS
 
 
 class NewSources(unittest.TestCase):

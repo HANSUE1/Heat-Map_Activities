@@ -281,7 +281,7 @@ const SOURCES = {
   nws: ['US Weather Service', 'Severe and extreme warnings with an area'],
   gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from world news'],
   'google-news': ['Google News', 'Disaster, unrest and crime headlines that name a city'],
-  'news-feeds': ['Outlet RSS', 'BBC, Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN, ABC, CBC'],
+  'news-feeds': ['Outlet RSS', '44 outlets worldwide (BBC, Al Jazeera, SCMP, Rappler, Africanews…) plus ReliefWeb disasters'],
   mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
   bluesky: ['Bluesky', 'Post search (needs an app password)'],
   reddit: ['Reddit', 'Post search (needs a free app id)'],
