@@ -21,6 +21,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---- map ---- */
 .leaflet-container { background: var(--ground); font: inherit; }
 .leaflet-labels-pane { pointer-events: none; }
+/* zoom: in glides and settles softly, out eases at both ends. ZOOM_MS in app.js must match these durations. */
+.leaflet-zoom-anim .leaflet-zoom-animated { transition: transform .45s var(--ease); }
+#map.zooming-out .leaflet-zoom-anim .leaflet-zoom-animated { transition: transform .38s cubic-bezier(.65, 0, .35, 1); }
 .base-tiles { filter: brightness(.55) saturate(.8) contrast(1.05); }  /* dim the satellite photos so the heat bands stay readable on top */
 .leaflet-bar { border: 1px solid var(--line) !important; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 .leaflet-bar a, .leaflet-bar a:hover { width: 34px; height: 34px; line-height: 32px; background: var(--panel); color: var(--text); border-color: var(--line); }

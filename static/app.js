@@ -22,6 +22,27 @@ const phone = matchMedia('(max-width: 640px)');
 const labels = {};
 let dataFirst = null;
 
+// ---- zoom animation: in glides and settles softly, out eases at both ends. Durations match app.css.
+const ZOOM_MS = { in: 450, out: 380 };
+// Leaflet 1.9.4's _animateZoom, unchanged except that it ends after our longer CSS transition, not a fixed 250 ms.
+L.Map.include({
+  _animateZoom(center, zoom, startAnim, noUpdate) {
+    if (!this._mapPane) return;
+    if (startAnim) {
+      this._animatingZoom = true;
+      this._animateToCenter = center;
+      this._animateToZoom = zoom;
+      this._container.classList.toggle('zooming-out', zoom < this._zoom);
+      L.DomUtil.addClass(this._mapPane, 'leaflet-zoom-anim');
+    }
+    this.fire('zoomanim', { center, zoom, noUpdate });
+    if (!this._tempFireZoomEvent) this._tempFireZoomEvent = this._zoom !== this._animateToZoom;
+    const ms = ZOOM_MS[this._container.classList.contains('zooming-out') ? 'out' : 'in'];
+    this._move(this._animateToCenter, this._animateToZoom, undefined, true);
+    setTimeout(() => this._onZoomTransitionEnd(), ms + 50);  // fallback for browsers that skip 'transitionend'
+  },
+});
+
 // ---- map: satellite base, heat, then place labels above the heat, then dots
 // One world only: no side-by-side copies, and panning stops at the edges.
 const WORLD = L.latLngBounds([-85, -180], [85, 180]);
