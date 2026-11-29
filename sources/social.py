@@ -1,16 +1,19 @@
-"""Public social media posts: Mastodon (keyless), Bluesky, Reddit and Telegram (when configured).
+"""Public social media posts: Mastodon (keyless), Bluesky, Reddit, Telegram, Facebook and Instagram (when configured).
 
-Facebook, Instagram and X have no free public post search, so they are not pulled.
+Facebook and Instagram have no public post search: they are read from pages and accounts you list, as RSS feeds made
+by a bridge, or for Instagram business and creator accounts through the Graph API. X needs a paid API plan, so it is not pulled.
 """
 import base64
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from .common import dedup, get, iso, strip_html, ts
 from .keywords import SOCIAL_WORDS, word_kind
+from .news import parse_feed
 from .places import locate
 
 # Several instances: one may be down or blocked (mastodon.social resets connections from some networks).
@@ -104,3 +107,50 @@ def parse_telegram(page):
 
 def fetch_telegram(channels):
     return dedup(r for ch in channels if ch.strip() for r in parse_telegram(get(f"https://t.me/s/{ch.strip()}").decode()))
+
+
+def parse_page_feed(xml, source):
+    """RSS or Atom of a Facebook page or Instagram account, made by a bridge (RSS.app, FetchRSS, RSS-Bridge, RSSHub).
+    Kept only if the post uses a search word, like Telegram."""
+    page = (ET.fromstring(xml).findtext(".//{*}title") or "").strip() or None  # the feed's own title: the page's name
+    for title, link, when, summary in parse_feed(xml):
+        text = summary if len(summary) > len(title) else " ".join(title.split())  # bridges cut the title, the summary has the post
+        kind = word_kind(text)
+        if kind:
+            yield social_row(source, link or text[:200], f"social.{kind}", when, text, link, link, page)
+
+
+def fetch_page_feeds(source, urls):
+    urls = [u.strip() for u in urls if u.strip()]
+    rows, errors = [], []
+    for url in urls:
+        try:
+            rows += parse_page_feed(get(url, tries=1), source)
+        except Exception as e:  # one dead bridge feed must not drop the others
+            errors.append(f"{url}: {type(e).__name__}: {e}")
+    if errors and len(errors) == len(urls):
+        raise RuntimeError("; ".join(errors))
+    for err in errors:
+        print(f"{source}: skipped {err}", file=sys.stderr)
+    return dedup(rows)
+
+
+def parse_instagram(reply):
+    """Graph API business_discovery reply: newest posts of one public business or creator account."""
+    bd = reply["business_discovery"]
+    for m in (bd.get("media") or {}).get("data", []):
+        text = " ".join((m.get("caption") or "").split())
+        kind = word_kind(text)
+        if kind:
+            yield social_row("instagram", m["permalink"], f"social.{kind}",
+                             ts(datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z")), text, m["permalink"],
+                             author="@" + bd["username"])
+
+
+def fetch_instagram(ig_user_id, token, accounts):
+    # Business Discovery: your own Instagram professional account (linked to a Facebook page) reads other public
+    # business and creator accounts. Personal accounts cannot be read. Token: a Facebook app's user token with instagram_basic.
+    def account(name):
+        fields = f"business_discovery.username({name}){{username,media.limit(50){{caption,timestamp,permalink}}}}"
+        return json.loads(get(f"https://graph.facebook.com/{ig_user_id}?{urlencode({'fields': fields, 'access_token': token})}"))
+    return dedup(r for a in accounts if a.strip() for r in parse_instagram(account(a.strip().lstrip("@"))))

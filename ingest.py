@@ -1,8 +1,8 @@
 """Pull events from every source into the local store (events.db). The sources live in sources/.
 
 Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, NWS, IFRC Alert Hub. Crime: five US city
-police portals. Conflict: ACLED (with a free account). News: GDELT events, Google News and outlet RSS headlines. Social: Mastodon, plus Bluesky, Reddit and
-Telegram when their env vars are set.
+police portals. Conflict: ACLED (with a free account). News: GDELT events, Google News and outlet RSS headlines. Social: Mastodon, plus Bluesky, Reddit,
+Telegram, Facebook and Instagram when their env vars are set.
 
 You usually don't need this: server.py collects live data and history on its own. Use it for a one-off pull,
 for heavy history (--since 2013-04-01 --history gdelt,police), or on a machine that only collects.
@@ -23,7 +23,7 @@ from sources.hazards import (GVP_FEED, NWS_URL, fetch_alerthub, fetch_emsc, fetc
                              parse_gvp_rss, parse_nws)
 from sources.news import fetch_google_news, fetch_news_feeds
 from sources.police import POLICE, fetch_police
-from sources.social import fetch_bluesky, fetch_mastodon, fetch_reddit, fetch_telegram
+from sources.social import fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram
 
 HISTORY = {  # source -> pull of one past window [start, end)
     "usgs": lambda s, e, mag: fetch_usgs(s, e, mag),
@@ -61,6 +61,10 @@ def live_jobs(days, gdelt_hours, min_mag, police_days=None):
         "bluesky": (("BSKY_HANDLE", "BSKY_APP_PASSWORD"), lambda: fetch_bluesky(env("BSKY_HANDLE"), env("BSKY_APP_PASSWORD"))),
         "reddit": (("REDDIT_CLIENT_ID", "REDDIT_SECRET"), lambda: fetch_reddit(env("REDDIT_CLIENT_ID"), env("REDDIT_SECRET"))),
         "telegram": (("TELEGRAM_CHANNELS",), lambda: fetch_telegram(env("TELEGRAM_CHANNELS").split(","))),
+        "facebook": (("FACEBOOK_FEEDS",), lambda: fetch_page_feeds("facebook", env("FACEBOOK_FEEDS").split(","))),
+        "instagram": (("INSTAGRAM_FEEDS",), lambda: fetch_page_feeds("instagram", env("INSTAGRAM_FEEDS").split(","))),
+        "instagram-api": (("IG_USER_ID", "IG_TOKEN", "INSTAGRAM_ACCOUNTS"),
+                          lambda: fetch_instagram(env("IG_USER_ID"), env("IG_TOKEN"), env("INSTAGRAM_ACCOUNTS").split(","))),
         # ACLED publishes weekly: always ask for the last 30 days
         "acled": (("ACLED_EMAIL", "ACLED_PASSWORD"),
                   lambda: fetch_acled(env("ACLED_EMAIL"), env("ACLED_PASSWORD"), end - timedelta(days=max(days, 30)), end)),

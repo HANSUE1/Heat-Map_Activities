@@ -305,11 +305,14 @@ const SOURCES = {
   nws: ['US Weather Service', 'Severe and extreme warnings with an area'],
   gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from world news'],
   'google-news': ['Google News', 'Top stories, world and national news, and crisis searches, in 10 editions'],
-  'news-feeds': ['Outlet RSS', '44 outlets worldwide (BBC, Al Jazeera, SCMP, Rappler, Africanews…) plus ReliefWeb disasters'],
+  'news-feeds': ['Outlet RSS', '85 outlets worldwide (BBC, Al Jazeera, SCMP, Rappler, Arab News, Punch…) plus ReliefWeb disasters'],
   mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
   bluesky: ['Bluesky', 'Post search (needs an app password)'],
   reddit: ['Reddit', 'Post search (needs a free app id)'],
   telegram: ['Telegram', 'Public channels you list'],
+  facebook: ['Facebook', 'Pages you list, as RSS feeds from a bridge'],
+  instagram: ['Instagram', 'Accounts you list, as RSS feeds from a bridge'],
+  'instagram-api': ['Instagram (Graph API)', 'Business and creator accounts you list'],
   collector: ['Collector', 'Background collection'],
 };
 const sourceInfo = name => name.startsWith('police-')

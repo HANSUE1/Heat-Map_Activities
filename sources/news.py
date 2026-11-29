@@ -2,7 +2,8 @@
 import sys
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+import re
+from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 
@@ -57,23 +58,69 @@ NEWS_FEEDS = {
     "inquirer": ("Inquirer", "https://newsinfo.inquirer.net/feed"),
     "gma": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/feed.xml"),
     "philstar": ("Philstar", "https://www.philstar.com/rss/headlines"),
+    "inquirer-regions": ("Inquirer Regions", "https://newsinfo.inquirer.net/category/inquirer-headlines/regions/feed"),
+    "manilatimes": ("Manila Times", "https://www.manilatimes.net/news/feed/"),
+    "mindanews": ("MindaNews", "https://www.mindanews.com/feed/"),
+    "interaksyon": ("Interaksyon", "https://interaksyon.philstar.com/feed/"),
+    "bomboradyo": ("Bombo Radyo", "https://www.bomboradyo.com/feed/"),
+    "koreaherald": ("Korea Herald", "https://www.koreaherald.com/rss/newsAll"),
+    "koreatimes": ("Korea Times", "https://www.koreatimes.co.kr/www/rss/nation.xml"),
+    "taipeitimes": ("Taipei Times", "https://www.taipeitimes.com/xml/index.rss"),
+    "vnexpress": ("VnExpress", "https://e.vnexpress.net/rss/news.rss"),
+    "malaymail": ("Malay Mail", "https://www.malaymail.com/feed/rss/malaysia"),
+    "antara": ("Antara", "https://en.antaranews.com/rss/news.xml"),
+    "hindustantimes": ("Hindustan Times", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml"),
+    "indianexpress": ("Indian Express", "https://indianexpress.com/section/india/feed/"),
+    "tribune-pk": ("Express Tribune", "https://tribune.com.pk/feed/latest"),
+    "abc-au-justin": ("ABC Australia", "https://www.abc.net.au/news/feed/45910/rss.xml"),
+    "smh": ("Sydney Morning Herald", "https://www.smh.com.au/rss/feed.xml"),
+    "nzherald": ("NZ Herald", "https://www.nzherald.co.nz/arc/outboundfeeds/rss/curated/78/?outputType=xml&_website=nzh"),
+    "rnz": ("RNZ", "https://www.rnz.co.nz/rss/national.xml"),
     # Europe's east and the Middle East
     "kyivindependent": ("Kyiv Independent", "https://kyivindependent.com/news-archive/rss/"),
     "timesofisrael": ("Times of Israel", "https://www.timesofisrael.com/feed/"),
+    "haaretz": ("Haaretz", "https://www.haaretz.com/srv/haaretz-latest-headlines"),
+    "arabnews": ("Arab News", "https://www.arabnews.com/rss.xml"),
+    "thenational": ("The National", "https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml"),
+    "middleeasteye": ("Middle East Eye", "https://www.middleeasteye.net/rss"),
+    "iranintl": ("Iran International", "https://www.iranintl.com/en/feed"),
+    "dailysabah": ("Daily Sabah", "https://www.dailysabah.com/rss/turkiye"),
+    "hurriyet": ("Hurriyet Daily News", "https://www.hurriyetdailynews.com/rss/turkey"),
+    "pravda-ua": ("Ukrainska Pravda", "https://www.pravda.com.ua/eng/rss/"),
+    "ukrinform": ("Ukrinform", "https://www.ukrinform.net/rss/block-lastnews"),
+    # Europe
+    "ansa": ("ANSA", "https://www.ansa.it/english/news/english_nr_rss.xml"),
+    "rfi": ("RFI", "https://www.rfi.fr/en/rss"),
+    "politico-eu": ("Politico Europe", "https://www.politico.eu/feed/"),
+    "thelocal": ("The Local", "https://www.thelocal.com/feeds/rss.php"),
     # Africa
     "africanews": ("Africanews", "https://www.africanews.com/feed/rss"),
     "allafrica": ("AllAfrica", "https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf"),
     "premiumtimes": ("Premium Times", "https://www.premiumtimesng.com/feed"),
+    "punch": ("Punch", "https://punchng.com/feed/"),
+    "vanguard": ("Vanguard", "https://www.vanguardngr.com/feed/"),
+    "nation-ke": ("Daily Nation", "https://nation.africa/kenya/rss.xml"),
+    "standard-ke": ("The Standard", "https://www.standardmedia.co.ke/rss/headlines.php"),
+    "theeastafrican": ("The EastAfrican", "https://www.theeastafrican.co.ke/rss.xml"),
     # Latin America
     "mercopress": ("MercoPress", "https://en.mercopress.com/rss/"),
     "batimes": ("Buenos Aires Times", "https://www.batimes.com.ar/feed"),
+    "baherald": ("Buenos Aires Herald", "https://www.buenosairesherald.com/feed"),
+    "mexiconews": ("Mexico News Daily", "https://mexiconewsdaily.com/feed/"),
+    "colombiareports": ("Colombia Reports", "https://colombiareports.com/feed/"),
+    "riotimes": ("Rio Times", "https://www.riotimesonline.com/feed/"),
+    "gleaner": ("Jamaica Gleaner", "https://jamaica-gleaner.com/feed/rss.xml"),
     # humanitarian reports: ReliefWeb's disaster pages (its general updates name only a country, so none can be placed)
     "reliefweb-disasters": ("ReliefWeb", "https://reliefweb.int/disasters/rss.xml"),
 }
 
+# Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
+LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8}
 
-def parse_feed(xml):
-    """RSS 2.0, RSS 1.0 (RDF) or Atom -> (title, link, utc time, summary). Namespaces are ignored."""
+
+def parse_feed(xml, local_as_utc=0):
+    """RSS 2.0, RSS 1.0 (RDF) or Atom -> (title, link, utc time, summary). Namespaces are ignored.
+    local_as_utc: hours to take off times the feed labels UTC but writes in its own time zone."""
     def text(el, *names):
         for c in el:
             if c.tag.rsplit("}", 1)[-1] in names:
@@ -84,14 +131,15 @@ def parse_feed(xml):
             continue
         when = text(el, "pubDate", "date", "published", "updated")
         try:
-            t = parsedate_to_datetime(when) if when[:1].isalpha() else datetime.fromisoformat(when.replace("Z", "+00:00"))
+            t = (parsedate_to_datetime(re.sub(r"([+-]\d\d):(\d\d)$", r"\1\2", when))  # it reads RFC 822 "+09:00" as no zone
+                 if when[:1].isalpha() else datetime.fromisoformat(when.replace("Z", "+00:00")))
         except (TypeError, ValueError):
             continue
-        yield text(el, "title"), text(el, "link", "guid"), ts(t), strip_html(text(el, "description", "summary"))
+        yield text(el, "title"), text(el, "link", "guid"), ts(t - timedelta(hours=local_as_utc)), strip_html(text(el, "description", "summary"))
 
 
-def parse_news(xml, source, outlet_name=None):
-    for title, link, when, summary in parse_feed(xml):
+def parse_news(xml, source, outlet_name=None, local_as_utc=0):
+    for title, link, when, summary in parse_feed(xml, local_as_utc):
         title = " ".join(title.split())
         outlet = None
         if source == "google-news":
@@ -139,9 +187,9 @@ def fetch_news_feeds():
     def feed(item):
         name, (outlet, url) = item
         try:  # one dead feed must not drop the others
-            return list(parse_news(get(url, tries=1), f"rss-{name}", outlet))
+            return list(parse_news(get(url, tries=1), f"rss-{name}", outlet, LOCAL_AS_UTC.get(name, 0)))
         except Exception as e:
             print(f"news-feeds: {name} failed, {type(e).__name__}: {e}", file=sys.stderr)
             return []
-    with ThreadPoolExecutor(8) as pool:  # 44 feeds one by one would hold the 5-minute pull for ages if a few stall
+    with ThreadPoolExecutor(8) as pool:  # 85 feeds one by one would hold the 5-minute pull for ages if a few stall
         return dedup(r for rows in pool.map(feed, NEWS_FEEDS.items()) for r in rows)

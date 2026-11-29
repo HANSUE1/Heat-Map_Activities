@@ -1,6 +1,6 @@
 # Event Heat Map
 
-A heat map of world events: earthquakes, wildfires, satellite fire hotspots, storms, floods, volcanoes, official severe-weather warnings, protests, conflict and crime (from the news worldwide, from police data in five US cities, and from public social media posts).
+A heat map of world events: earthquakes, wildfires, satellite fire hotspots, storms, floods, volcanoes, official severe-weather warnings, protests, conflict and crime (from the news worldwide, from police data in five US cities, and from public social media posts, including Facebook pages and Instagram accounts you list).
 You can filter it by date range and by category. It needs only Python 3.10+ and no packages.
 If `certifi` is installed, ingest uses it for TLS.
 
@@ -34,7 +34,7 @@ Both work one calendar month at a time, newest first, so a stopped run still has
 | `police` | Chicago 2001, Seattle 2008, Dallas 2014, Montgomery MD 2016, SF 2018 | Millions of rows, ~4 GB of downloads |
 | `gdelt` | April 2013 (daily files with article links) | ~10 MB download a day, ~50 GB for the full archive. Only events covered by 10+ articles are kept, one per article and category (~4.5k a day). |
 
-No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit. A long range over a large backfill makes each map pan slower, because SQLite scans every stored row in range.
+No history: FIRMS (needs a MAP_KEY), GDACS, NWS, GVP, Mastodon, Telegram, Reddit, Facebook, Instagram. A long range over a large backfill makes each map pan slower, because SQLite scans every stored row in range.
 
 ## Dates and what each report holds
 
@@ -71,18 +71,21 @@ Updating from an older version moves the old rows to a table `events_v1` in `eve
 | City police portals (Socrata) | homicide, assault, sexual assault, kidnapping, robbery, burglary, theft, vehicle theft, fraud, vandalism/arson, drugs, weapons, other | Official incident reports from Chicago, San Francisco, Seattle, Dallas and Montgomery County MD. Mapped by keyword from each city's offense names (`CRIME_WORDS` in `sources/police.py`). Non-crime reports such as lost property and collisions are dropped. Chicago runs about 7 days behind. |
 
 | Google News | disaster, protest/conflict, crime and other headlines | Headlines from thousands of outlets, through news.google.com RSS: one search per kind plus the top stories, world and national sections, in 10 English editions (`GNEWS_EDITIONS` in `sources/news.py`). Every headline that names a city is kept: one with a word in `NEWS_WORDS` (`sources/keywords.py`) gets that kind, the rest go to "Other news". History uses the searches only. No key needed. |
-| Outlet RSS feeds | same | 44 feeds, read in parallel. World: BBC, Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN News, ABC Australia, CBC, Sky News, Euronews, Irish Times, El País, Meduza, Global Voices. US: CBS, ABC, NBC, Fox, Washington Post, LA Times. Asia-Pacific: Times of India, The Hindu, NDTV, Dawn, SCMP, Japan Times, Yonhap, CNA, Straits Times, Bangkok Post, Rappler, Inquirer, GMA, Philstar. Kyiv Independent, Times of Israel, Africanews, AllAfrica, Premium Times, MercoPress, Buenos Aires Times, and ReliefWeb's disaster pages. Add any RSS or Atom feed to `NEWS_FEEDS` in `sources/news.py`. A dead feed is logged and skipped. |
+| Outlet RSS feeds | same | 85 feeds, read in parallel. World: BBC, Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN News, ABC Australia, CBC, Sky News, Euronews, Irish Times, El País, Meduza, Global Voices. US: CBS, ABC, NBC, Fox, Washington Post, LA Times. Philippines: Rappler, Inquirer (national and regions), GMA, Philstar, Manila Times, MindaNews, Interaksyon, Bombo Radyo. Rest of Asia-Pacific: Times of India, The Hindu, NDTV, Hindustan Times, Indian Express, Dawn, Express Tribune, SCMP, Japan Times, Yonhap, Korea Herald, Korea Times, Taipei Times, VnExpress, Malay Mail, Antara, CNA, Straits Times, Bangkok Post, ABC Australia Just In, Sydney Morning Herald, NZ Herald, RNZ. Middle East and Ukraine: Times of Israel, Haaretz, Arab News, The National, Middle East Eye, Iran International, Daily Sabah, Hurriyet Daily News, Kyiv Independent, Ukrainska Pravda, Ukrinform. Europe: ANSA, RFI, Politico Europe, The Local. Africa: Africanews, AllAfrica, Premium Times, Punch, Vanguard, Daily Nation, The Standard, The EastAfrican. Americas: MercoPress, Buenos Aires Times and Herald, Mexico News Daily, Colombia Reports, Rio Times, Jamaica Gleaner. And ReliefWeb's disaster pages. Add any RSS or Atom feed to `NEWS_FEEDS` in `sources/news.py`. A dead feed is logged and skipped. Inquirer writes Manila time labelled UTC, so its times are corrected (`LOCAL_AS_UTC`). |
 | Mastodon (mastodon.social, mastodon.online, mas.to) | disaster, protest/conflict and crime posts | Public hashtag timelines (#earthquake, #protest, #shooting... see `SOCIAL_WORDS`), newest 40 per tag. No account needed. |
 | Bluesky | same | Post search. Runs only when `BSKY_HANDLE` and `BSKY_APP_PASSWORD` (an app password, not your login password) are set. |
 | Reddit | same | Post search, last week, NSFW skipped. Runs only when `REDDIT_CLIENT_ID` and `REDDIT_SECRET` (a "script" app from reddit.com/prefs/apps) are set. |
 | Telegram | same | Web preview of public channels, about 20 newest posts each, kept if they use a search word. Runs only when `TELEGRAM_CHANNELS` is set, e.g. `channel1,channel2`. |
+| Facebook pages, Instagram accounts (feeds) | same | Meta has no public post search, so only pages you list are read, as RSS or Atom feeds made by a bridge: RSS.app or FetchRSS (paid tiers), or a self-hosted RSS-Bridge or RSSHub with a logged-in cookie. Free public bridge instances were broken when tested. Set `FACEBOOK_FEEDS` and/or `INSTAGRAM_FEEDS` to comma-separated feed URLs. Posts are kept if they use a search word; the page name comes from the feed title. |
+| Instagram (Graph API) | same | Official and free: Business Discovery reads public **business and creator** accounts (not personal ones), newest 50 posts each. You need your own Instagram professional account linked to a Facebook page, and a Facebook app user token with `instagram_basic` and `pages_read_engagement`. Set `IG_USER_ID` (your Instagram account's id), `IG_TOKEN` and `INSTAGRAM_ACCOUNTS` (e.g. `pagasa.dost,mmda`). |
 
 Headlines and social posts are placed by coordinates in the post (a map link or Telegram location share, shown as "geotagged"), otherwise by the biggest city named in the text, from the GeoNames list of cities over 15,000 people (`cities15000.txt`, downloaded once, about 3 MB).
 Posts that name no city are dropped. The popup says which method placed each post. Name matching misses lowercase and non-Latin-script names, and it can pick a wrong town with the same name.
 
 Not used:
 
-- Facebook and Instagram (Meta has no public post search; its Content Library is for approved researchers) and X (search needs a paid API plan).
+- Facebook and Instagram search (Meta has no public post search; its Content Library is for approved researchers; reading any Facebook page by API needs Meta's Page Public Content Access review). Listed pages and accounts are read instead, see above. X (search needs a paid API plan).
+- Feeds that failed when tested: AP, ABS-CBN, Manila Bulletin, PNA, SunStar, News24, USA Today, Telegraph, Guardian Nigeria, HKFP (refuse or paywall automated requests); The Independent, VOA, Ghanaweb, Kathmandu Post, Daily Star BD (malformed XML); CNN, NHK (stale).
 - UCDP GED (needs an `x-ucdp-access-token`) and ReliefWeb (needs an approved `appname`, and its reports carry a country, not a place).
 - LiveUAMap (no public API, refuses automated requests), CityAlert.live, CrimeoMeter (paid API), CityPulse (not real-time), World Monitor (no feed).
 - RSOE EDIS and the Global Flood Monitor (no public data feed), Google Flood Hub (API needs approval).
@@ -101,7 +104,7 @@ sources/           one module per family of feeds; parse_* functions are pure an
   police.py        city police portals
   gdelt.py         GDELT 2.0 live and 1.0 history
   news.py          Google News and outlet RSS headlines
-  social.py        Mastodon, Bluesky, Reddit, Telegram
+  social.py        Mastodon, Bluesky, Reddit, Telegram, Facebook and Instagram
   keywords.py      search words shared by news and social
   places.py        coordinates in a post, else a GeoNames city name
 store.py           SQLite schema (WAL mode), category list, history coverage, filter validation, queries

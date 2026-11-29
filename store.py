@@ -35,7 +35,7 @@ CATEGORIES = {
     "crime.arrest": "Arrest / detention (news)",
     "conflict.armed": "Armed clashes (news)",
     "conflict.mass_violence": "Mass violence (news)",
-    # social.* = public posts (Mastodon, Bluesky, Reddit, Telegram) found by keyword and placed by place name
+    # social.* = public posts (Mastodon, Bluesky, Reddit, Telegram, Facebook, Instagram) found by keyword and placed by place name
     "social.disaster": "Disaster posts",
     "social.unrest": "Protest / conflict posts",
     "social.crime": "Crime / violence posts",

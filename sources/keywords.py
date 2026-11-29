@@ -1,7 +1,7 @@
 """Search words shared by the social and headline sources, and the matcher that maps text to a kind."""
 import re
 
-# Facebook, Instagram and X have no free public post search, so they are not pulled.
+# Facebook and Instagram have no public post search: only pages and accounts you list are read. X needs a paid plan.
 # Search word -> kind; the category is "social.<kind>" or "headline.<kind>". A post is placed by its own
 # coordinates (a map link or location share), else by a city name in its text (GeoNames). Unplaced posts are dropped.
 SOCIAL_WORDS = {

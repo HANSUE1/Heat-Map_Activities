@@ -165,6 +165,25 @@ class Social(unittest.TestCase):
         self.assertEqual((e["source_id"], e["category"], e["url"], e["title"]),
                          ("chan/1", "social.disaster", "https://t.me/chan/1", "Earthquake felt in Paris"))
 
+    def test_facebook_and_instagram_pages(self):
+        feed = b"""<rss><channel><title>City Disaster Office</title>
+          <item><title>Flood warning...</title><description>Flood warning for &lt;b&gt;Paris&lt;/b&gt; tonight, stay alert</description>
+            <link>https://www.facebook.com/p/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 +01:00</pubDate></item>
+          <item><title>Happy holidays from Paris</title><link>https://www.facebook.com/p/2</link>
+            <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>"""
+        (f,) = social.parse_page_feed(feed, "facebook")  # no search word in the second post: dropped
+        self.assertEqual((f["source_id"], f["category"], f["event_time"], f["actors"], f["title"]),
+                         ("https://www.facebook.com/p/1", "social.disaster", "2026-11-27 09:00:00", "City Disaster Office",
+                          "Flood warning for Paris tonight, stay alert"))
+        reply = {"id": "1", "business_discovery": {"username": "cityoffice", "id": "2", "media": {"data": [
+            {"id": "a", "caption": "Protest in\nParis today", "timestamp": "2026-11-27T10:00:00+0000",
+             "permalink": "https://www.instagram.com/p/a/"},
+            {"id": "b", "caption": None, "timestamp": "2026-11-27T10:00:00+0000", "permalink": "https://www.instagram.com/p/b/"}]}}}
+        (i,) = social.parse_instagram(reply)
+        self.assertEqual((i["source"], i["source_id"], i["category"], i["event_time"], i["actors"], i["title"]),
+                         ("instagram", "https://www.instagram.com/p/a/", "social.unrest", "2026-11-27 10:00:00",
+                          "@cityoffice", "Protest in Paris today"))
+
 
     def test_word_kind_needs_word_start(self):
         self.assertIsNone(keywords.word_kind("Patriots win in Paris"))  # "riot" inside "patriot"
@@ -199,6 +218,10 @@ class Social(unittest.TestCase):
           <description>Clinic named among best &lt;font&gt;The Manila Times&lt;/font&gt;</description>
           <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"""
         self.assertEqual(list(news.parse_news(outlet_city, "google-news")), [])  # the outlet's name is not where it happened
+        zoned = b"<rss><item><title>Flood in Paris</title><pubDate>Sun, 29 Nov 2026 20:35:45 +09:00</pubDate></item></rss>"
+        self.assertEqual(next(news.parse_news(zoned, "rss-x"))["event_time"], "2026-11-29 11:35:45")  # "+09:00" offset applied
+        manila = b"<rss><item><title>Flood in Paris</title><pubDate>Sun, 29 Nov 2026 20:10:00 +0000</pubDate></item></rss>"
+        self.assertEqual(next(news.parse_news(manila, "rss-inquirer", None, 8))["event_time"], "2026-11-29 12:10:00")
 
 
 class NewSources(unittest.TestCase):
