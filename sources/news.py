@@ -18,9 +18,15 @@ GNEWS_EDITIONS = ("US", "GB", "IN", "AU", "CA", "PH", "NG", "ZA", "KE", "SG")
 
 # Outlet feeds read directly: key (stored as source "rss-<key>") -> (outlet name, URL).
 # Each stands alone: a dead URL is logged, the rest still load. Add any RSS/Atom feed here.
+# "outlet/section" keys are one outlet's sections, stored as source "rss-<outlet>": a story in two sections is one row.
 NEWS_FEEDS = {
     # world desks
     "bbc": ("BBC", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+    **{f"bbc/{s}": ("BBC", f"https://feeds.bbci.co.uk/news/{s}/rss.xml") for s in (
+        "world/asia", "world/africa", "world/middle_east", "world/europe", "world/latin_america", "world/us_and_canada",
+        "world/australia", "uk", "england", "scotland", "wales", "northern_ireland", "science_and_environment",
+        "business", "politics", "health", "technology")},
+    "bbc/top": ("BBC", "https://feeds.bbci.co.uk/news/rss.xml"),
     "aljazeera": ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
     "guardian": ("The Guardian", "https://www.theguardian.com/world/rss"),
     "nyt": ("New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
@@ -187,9 +193,9 @@ def fetch_news_feeds():
     def feed(item):
         name, (outlet, url) = item
         try:  # one dead feed must not drop the others
-            return list(parse_news(get(url, tries=1), f"rss-{name}", outlet, LOCAL_AS_UTC.get(name, 0)))
+            return list(parse_news(get(url, tries=1), f"rss-{name.split('/')[0]}", outlet, LOCAL_AS_UTC.get(name, 0)))
         except Exception as e:
             print(f"news-feeds: {name} failed, {type(e).__name__}: {e}", file=sys.stderr)
             return []
-    with ThreadPoolExecutor(8) as pool:  # 85 feeds one by one would hold the 5-minute pull for ages if a few stall
+    with ThreadPoolExecutor(8) as pool:  # 103 feeds one by one would hold the 5-minute pull for ages if a few stall
         return dedup(r for rows in pool.map(feed, NEWS_FEEDS.items()) for r in rows)
