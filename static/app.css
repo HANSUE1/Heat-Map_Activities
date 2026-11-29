@@ -21,7 +21,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---- map ---- */
 .leaflet-container { background: var(--ground); font: inherit; }
 .leaflet-labels-pane { pointer-events: none; }
-.base-tiles { filter: brightness(.62) contrast(1.15) sepia(.3) hue-rotate(180deg) saturate(1.5); }  /* Esri's warm grey -> the cool graphite ground */
+.base-tiles { filter: brightness(.55) saturate(.8) contrast(1.05); }  /* dim the satellite photos so the heat bands stay readable on top */
 .leaflet-bar { border: 1px solid var(--line) !important; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 .leaflet-bar a, .leaflet-bar a:hover { width: 34px; height: 34px; line-height: 32px; background: var(--panel); color: var(--text); border-color: var(--line); }
 .leaflet-bar a:hover { background: var(--raised); }

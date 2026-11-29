@@ -22,14 +22,22 @@ const phone = matchMedia('(max-width: 640px)');
 const labels = {};
 let dataFirst = null;
 
-// ---- map: dark base, heat, then place labels above the heat, then dots
-const map = L.map('map', { worldCopyJump: true, zoomControl: false, preferCanvas: true }).setView([20, 0], 2);
+// ---- map: satellite base, heat, then place labels above the heat, then dots
+// One world only: no side-by-side copies, and panning stops at the edges.
+const WORLD = L.latLngBounds([-85, -180], [85, 180]);
+const map = L.map('map', { zoomControl: false, preferCanvas: true, maxBounds: WORLD, maxBoundsViscosity: 1 });
+// never zoom out past the level where the one world still fills the window (a world tile is 256px at zoom 0)
+const fitWorld = () => map.setMinZoom(Math.ceil(Math.log2(Math.max(map.getSize().x, map.getSize().y) / 256)));
+fitWorld();
+map.on('resize', fitWorld);
+map.setView([20, 0], Math.max(2, map.getMinZoom()));
 L.control.zoom({ position: 'topright' }).addTo(map);
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{style}/MapServer/tile/{z}/{y}/{x}';
-const attribution = 'Tiles &copy; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-L.tileLayer(ESRI, { style: 'World_Dark_Gray_Base', maxZoom: 16, attribution, className: 'base-tiles' }).addTo(map);
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
+const attribution = 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+const tiles = { maxZoom: 16, noWrap: true, bounds: WORLD };
+L.tileLayer(ESRI, { ...tiles, style: 'World_Imagery', attribution, className: 'base-tiles' }).addTo(map);
 map.createPane('labels').style.zIndex = 450;  // above the heat canvas (overlay pane, 400), below markers (600)
-L.tileLayer(ESRI, { style: 'World_Dark_Gray_Reference', maxZoom: 16, pane: 'labels' }).addTo(map);
+L.tileLayer(ESRI, { ...tiles, style: 'Reference/World_Boundaries_and_Places', pane: 'labels' }).addTo(map);
 
 // The heat is drawn in six hard-edged bands, the same six as the scale strip.
 const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));

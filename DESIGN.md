@@ -124,6 +124,7 @@ System UI sans for all text: the Operate surface reads best in the platform's ow
 
 ## Layout
 
+- Map: Esri satellite imagery, dimmed so the bands read on top, with place labels above the heat. One world only: no repeated copies, panning stops at the edges, and the minimum zoom keeps the world filling the window.
 - Desktop: full-bleed map. Floating 360px panel top-left (header, time range, Layers/Reports tabs, footer). Scale strip 320px bottom-right. Zoom control top-right.
 - Phone (≤640px): the panel becomes a bottom sheet (max 72vh, collapsed at start), and the scale strip moves to the top, leaving room for the zoom control.
 - Panel rhythm: 14px insets, 8px inside groups, 14px between sections.
