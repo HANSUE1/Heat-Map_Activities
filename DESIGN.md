@@ -138,6 +138,12 @@ System UI sans for all text: the Operate surface reads best in the platform's ow
 - Map numbers: only the 10 busiest areas in view (not under the panel) carry a count bubble; the rest are 12px rings with the count on hover. Bubbles never compete with place labels.
 - Panel rhythm: 14px insets, 8px inside groups, 14px between sections.
 
+### Pages
+- `/` landing (Persuade): the live world heat map is the fixed ground of the page, dimmed, with a dark scrim under the copy. First viewport: headline, one sentence, the country search as the primary action, a live count, and the four evidence marks as the scroll cue. Scrolling through four steps (one screen each, a card in panel material) shows official reports alone, then adds headlines, coded news and posts; the active step's mark scales up. Ends on "Start with a place" with Pick a country / Open the live map.
+- `/countries.html` (Operate): the map page's panel and scale over a map of country shapes filled in the six bands by reports in the last 7 days (log scale, fire hotspots out). Panel: search, then the 15 busiest as rows (rank, band swatch, name, count); hovering a row outlines its country in signal cyan. Selecting any country opens the map framed on it.
+- `/map.html?country=XX`: the country's border drawn as a dashed signal-cyan outline, framed clear of the panel, and a place line at the top of the filters (name · Change · Whole world).
+- Buttons (`.btn`): 44px, 8px radius; primary is signal cyan with ground text, the rest raised with a hairline.
+
 ## Elevation & Depth
 
 Two levels, both soft and offset: the panel (`0 16px 40px rgba(0,0,0,.5)`) and floating controls and popups (`0 12px 30px rgba(0,0,0,.45)`). No glass blur: the panel is near-opaque so the map never shows through the text.

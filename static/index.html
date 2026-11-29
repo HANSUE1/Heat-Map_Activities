@@ -5,107 +5,101 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0d12">
-<title>Event Heat Map</title>
+<title>Event Heat Map: every event, every source, and how sure we are</title>
+<meta name="description" content="Earthquakes, storms, fires, conflict, crime and the news about them on one live world map. Every report says where it came from and how it was found.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.35'/%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.65'/%3E%3Ccircle cx='10' cy='10' r='2.4' fill='%23ff3b5c'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="landing.css">
 </head>
-<body>
+<body class="landing">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
-  <symbol id="i-external" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-mark" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".65"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
-<div id="map" role="application" aria-label="Event heat map"></div>
+<div id="stage" aria-hidden="true"></div>
 
-<aside id="panel" aria-label="Map controls">
-  <header class="bar">
-    <svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>
-    <div class="title">
-      <h1>Event Heat Map</h1>
-      <div id="status" role="status">Loading…</div>
+<header class="top">
+  <a class="brand" href="/"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>Event Heat Map</a>
+  <a class="btn" href="/map.html">Open the live map <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+</header>
+
+<main>
+  <section class="hero" data-step="all" aria-labelledby="hero-title">
+    <h1 id="hero-title">Every event, every source, and how sure we&nbsp;are.</h1>
+    <p class="lede">Earthquakes, storms, fires, conflict, crime and the news about them, on one live map of the world.
+      Every report says where it came from and how it was found.</p>
+    <form class="find hero-find" role="search" id="hero-find" action="/map.html">
+      <label class="sr" for="q">Search a country</label>
+      <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
+             autocomplete="off" spellcheck="false" placeholder="Search a country: Philippines, Ukraine, Brazil…">
+      <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
+      <button type="submit" class="btn primary">Show it on the map</button>
+    </form>
+    <p class="alt">or <a href="/map.html">open the whole world</a> · <a href="/countries.html">pick from a map of countries</a></p>
+    <p class="live-line" role="status"><span class="num" id="total">…</span> reports in the last 7 days, and counting.</p>
+    <p class="cue" aria-hidden="true">How we know
+      <span class="ev" data-ev="official"></span><span class="ev" data-ev="headline"></span><span class="ev" data-ev="coded"></span><span class="ev" data-ev="social"></span></p>
+  </section>
+
+  <section class="step" data-step="official" aria-labelledby="s-official">
+    <div class="card">
+      <h2 id="s-official"><span class="ev" data-ev="official"></span>Official and measured</h2>
+      <p><b class="num" data-count="official">…</b> reports this week from seismographs, satellites, weather and disaster agencies, and city police.</p>
+      <p class="who">USGS · EMSC · NASA EONET and FIRMS · GDACS · Smithsonian GVP · US Weather Service · IFRC Alert Hub · police in Chicago, San Francisco, Seattle, Dallas and Montgomery County · ACLED, when you add an account</p>
+      <p class="how">On the map: solid dots. The most reliable layer, and the one the map now shows alone.</p>
     </div>
-    <button type="button" id="sources-btn" class="health" popovertarget="sources-pop" aria-label="Sources">
-      <span class="dot" aria-hidden="true"></span><span id="sources-badge" class="num">…</span>
-    </button>
-    <span id="live" class="live" data-state="live">Live</span>
-    <button type="button" id="toggle" class="icon-btn" aria-controls="body" aria-expanded="true" aria-label="Show or hide controls">
-      <svg aria-hidden="true"><use href="#i-chevron"/></svg>
-    </button>
-  </header>
-  <div id="progress" aria-hidden="true"></div>
+  </section>
 
-  <div id="body">
-    <section class="filters" aria-label="Filters">
-      <label class="view">View
-        <select id="view">
-          <option value="all">All reports</option>
-          <option value="disasters">Disasters, last 24 h</option>
-          <option value="verified">Official sources only</option>
-          <option value="security">Conflict and unrest</option>
-          <option value="" hidden>Custom</option>
-        </select>
-      </label>
-      <div class="seg" role="group" aria-label="Time range">
-        <button type="button" data-days="1" aria-pressed="false">24 h</button>
-        <button type="button" data-days="7" aria-pressed="false">7 days</button>
-        <button type="button" data-days="30" aria-pressed="false">30 days</button>
-        <button type="button" data-days="all" aria-pressed="false">All</button>
-        <button type="button" data-days="custom" aria-pressed="false" aria-controls="dates">Custom</button>
-      </div>
-      <div class="dates" id="dates" hidden>
-        <label>From <input type="date" id="start"></label>
-        <label>To <input type="date" id="end"></label>
-      </div>
-      <div id="history" class="history" hidden>
-        <div class="meter" aria-hidden="true"><i id="history-bar"></i></div>
-        <p id="history-text" class="note" role="status"></p>
-      </div>
-      <div class="axis">
-        <span class="axis-label" id="what-label">What happened</span>
-        <div class="gchips" id="tchips" role="group" aria-labelledby="what-label"></div>
-      </div>
-      <div class="axis">
-        <span class="axis-label" id="how-label">How we know</span>
-        <div class="gchips" id="echips" role="group" aria-labelledby="how-label"></div>
-      </div>
-      <div id="cats" hidden></div>
-      <p class="summary"><span id="summary"></span>
-        <button type="button" id="edit-layers" class="link" aria-controls="cats" aria-expanded="false">Edit</button>
-        <button type="button" id="reset" class="link" hidden>Reset</button>
-      </p>
-    </section>
+  <section class="step" data-step="headline" aria-labelledby="s-headline">
+    <div class="card">
+      <h2 id="s-headline"><span class="ev" data-ev="headline"></span>News headlines</h2>
+      <p><b class="num" data-count="headline">…</b> headlines this week that name a place, from 103 outlet feeds and Google News in 10 editions.</p>
+      <p class="who">BBC · Al Jazeera · Rappler · Inquirer · Dawn · SCMP · Punch · Arab News · Kyiv Independent, and every headline links to its article</p>
+      <p class="how">On the map: rings. Placed by the city the headline names, so the spot can be approximate.</p>
+    </div>
+  </section>
 
-    <section class="feed" aria-labelledby="feed-title">
-      <h2 id="feed-title" class="feed-head">Reports in view <span class="badge num" id="reports-badge"></span></h2>
-      <p class="note" id="reports-count"></p>
-      <ul id="reports"></ul>
-    </section>
-  </div>
-  <footer class="foot" id="updated"></footer>
-</aside>
+  <section class="step" data-step="coded" aria-labelledby="s-coded">
+    <div class="card">
+      <h2 id="s-coded"><span class="ev" data-ev="coded"></span>Machine-coded news</h2>
+      <p><b class="num" data-count="coded">…</b> events this week that GDELT read out of world news, in 65 languages.</p>
+      <p class="who">Protests, riots, clashes, assaults and arrests, each linked to the article it was coded from.</p>
+      <p class="how">On the map: dashed rings. A program did the reading: expect noise, and switch it off in one click.</p>
+    </div>
+  </section>
 
-<div id="sources-pop" class="pop-panel" popover aria-label="Sources">
-  <header class="pop-panel-head"><h2>Sources</h2>
-    <button type="button" class="icon-btn" popovertarget="sources-pop" popovertargetaction="hide" aria-label="Close sources"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-  </header>
-  <p class="note" id="sources-note"></p>
-  <ul id="sources"></ul>
-</div>
+  <section class="step" data-step="social" aria-labelledby="s-social">
+    <div class="card">
+      <h2 id="s-social"><span class="ev" data-ev="social"></span>Social posts</h2>
+      <p><b class="num" data-count="social">…</b> public posts this week about a quake, a flood, a protest or a shooting.</p>
+      <p class="who">Mastodon, and Bluesky, Reddit, Telegram, Facebook pages and Instagram accounts when you set them up.</p>
+      <p class="how">On the map: small rings. The earliest signal and the least certain: a lead, not a fact.</p>
+    </div>
+  </section>
 
-<div id="scale" class="scale" aria-label="Density scale">
-  <div class="scale-bands" aria-hidden="true"></div>
-  <div class="scale-axis"><span>Fewer</span><span>Relative density, log scale</span><span>More</span></div>
-  <p id="hint"></p>
-</div>
+  <section class="close" data-step="all" aria-labelledby="close-title">
+    <h2 id="close-title">Start with a place.</h2>
+    <p>Choose a country to open its heat map, or take in the whole world. Filter by what happened and by how we know.</p>
+    <div class="actions">
+      <a class="btn primary" href="/countries.html">Pick a country <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="btn" href="/map.html">Open the live map</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Runs on your own computer and collects every source itself; nothing needs a paid key.
+    Imagery © Esri, Maxar, Earthstar Geographics. Country borders: Natural Earth.</p>
+</footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"
         integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin=""></script>
-<script src="app.js"></script>
+<script src="places.js"></script>
+<script src="landing.js"></script>
 </body>
 </html>

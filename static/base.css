@@ -1,0 +1,49 @@
+/* Shared by every page: design tokens, base type, focus and selection, and the evidence marks. */
+:root {
+  --ground: #0a0d12; --panel: rgba(14, 18, 25, .97); --raised: #171c25; --sunken: #07090d;
+  --line: #222a36; --line-strong: #323c4b; --text: #e8ecf2; --muted: #9aa6b8; --accent: #4cc9ff;
+  /* the six density bands; app.js builds the heat gradient and the scale from these */
+  --b1: #2b5cff; --b2: #00b8ff; --b3: #2ee6a6; --b4: #d9f542; --b5: #ffab2e; --b6: #ff3b5c;
+  /* topics: one colour per topic, the same on the map, on the chips, in the grid and in the feed */
+  --t-disaster: #f0a35e; --t-conflict: #c792ea; --t-unrest: #7fdbca; --t-crime: #f07178; --t-news: #82aaff;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: "Cascadia Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ground); }
+body { font: 14px/1.45 var(--sans); color: var(--text); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { background: rgba(76, 201, 255, .32); color: #fff; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* evidence marks: solid = official, ring = headline, dashed ring = machine-coded news, small ring = social post.
+   The same four shapes are drawn on the map (dotStyle in app.js). --c is the topic colour, or the text colour on chips. */
+.ev { --c: var(--muted); display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ev[data-ev="official"] { background: var(--c); }
+.ev[data-ev="headline"] { border: 2px solid var(--c); }
+.ev[data-ev="coded"] { border: 2px dashed var(--c); }
+.ev[data-ev="social"] { width: 7px; height: 7px; margin: 1px; border: 1.5px solid var(--c); }
+
+/* buttons for the landing and the country picker: primary fills with the signal colour, the rest are hairline */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+       border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); color: var(--text);
+       font: 600 14px var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.btn.primary:hover { background: #7ad8ff; border-color: #7ad8ff; }
+
+/* country search: a combobox with its list under the field */
+.find { position: relative; display: flex; gap: 8px; }
+.find input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; font: 15px var(--sans); color: var(--text);
+              background: var(--sunken); border: 1px solid var(--line-strong); border-radius: 8px; }
+.find input::placeholder { color: var(--muted); }
+.find input:hover { border-color: var(--muted); }
+.find [role=listbox] { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px;
+                       list-style: none; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 8px;
+                       box-shadow: 0 12px 32px rgba(0, 0, 0, .5); }
+.find [role=option] { padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.find [role=option]:hover, .find [role=option][aria-selected="true"] { background: var(--line); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

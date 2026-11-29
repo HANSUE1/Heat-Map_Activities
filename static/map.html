@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0d12">
+<title>Event Heat Map</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.35'/%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.65'/%3E%3Ccircle cx='10' cy='10' r='2.4' fill='%23ff3b5c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-external" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".65"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/></symbol>
+</svg>
+
+<div id="map" role="application" aria-label="Event heat map"></div>
+
+<aside id="panel" aria-label="Map controls">
+  <header class="bar">
+    <a class="home" href="/" aria-label="Event Heat Map home"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg></a>
+    <div class="title">
+      <h1>Event Heat Map</h1>
+      <div id="status" role="status">Loading…</div>
+    </div>
+    <button type="button" id="sources-btn" class="health" popovertarget="sources-pop" aria-label="Sources">
+      <span class="dot" aria-hidden="true"></span><span id="sources-badge" class="num">…</span>
+    </button>
+    <span id="live" class="live" data-state="live">Live</span>
+    <button type="button" id="toggle" class="icon-btn" aria-controls="body" aria-expanded="true" aria-label="Show or hide controls">
+      <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+    </button>
+  </header>
+  <div id="progress" aria-hidden="true"></div>
+
+  <div id="body">
+    <section class="filters" aria-label="Filters">
+      <p class="place-bar" id="place-bar"><span id="place-name">Whole world</span>
+        <a href="/countries.html" id="place-change">Choose a country</a></p>
+      <label class="view">View
+        <select id="view">
+          <option value="all">All reports</option>
+          <option value="disasters">Disasters, last 24 h</option>
+          <option value="verified">Official sources only</option>
+          <option value="security">Conflict and unrest</option>
+          <option value="" hidden>Custom</option>
+        </select>
+      </label>
+      <div class="seg" role="group" aria-label="Time range">
+        <button type="button" data-days="1" aria-pressed="false">24 h</button>
+        <button type="button" data-days="7" aria-pressed="false">7 days</button>
+        <button type="button" data-days="30" aria-pressed="false">30 days</button>
+        <button type="button" data-days="all" aria-pressed="false">All</button>
+        <button type="button" data-days="custom" aria-pressed="false" aria-controls="dates">Custom</button>
+      </div>
+      <div class="dates" id="dates" hidden>
+        <label>From <input type="date" id="start"></label>
+        <label>To <input type="date" id="end"></label>
+      </div>
+      <div id="history" class="history" hidden>
+        <div class="meter" aria-hidden="true"><i id="history-bar"></i></div>
+        <p id="history-text" class="note" role="status"></p>
+      </div>
+      <div class="axis">
+        <span class="axis-label" id="what-label">What happened</span>
+        <div class="gchips" id="tchips" role="group" aria-labelledby="what-label"></div>
+      </div>
+      <div class="axis">
+        <span class="axis-label" id="how-label">How we know</span>
+        <div class="gchips" id="echips" role="group" aria-labelledby="how-label"></div>
+      </div>
+      <div id="cats" hidden></div>
+      <p class="summary"><span id="summary"></span>
+        <button type="button" id="edit-layers" class="link" aria-controls="cats" aria-expanded="false">Edit</button>
+        <button type="button" id="reset" class="link" hidden>Reset</button>
+      </p>
+    </section>
+
+    <section class="feed" aria-labelledby="feed-title">
+      <h2 id="feed-title" class="feed-head">Reports in view <span class="badge num" id="reports-badge"></span></h2>
+      <p class="note" id="reports-count"></p>
+      <ul id="reports"></ul>
+    </section>
+  </div>
+  <footer class="foot" id="updated"></footer>
+</aside>
+
+<div id="sources-pop" class="pop-panel" popover aria-label="Sources">
+  <header class="pop-panel-head"><h2>Sources</h2>
+    <button type="button" class="icon-btn" popovertarget="sources-pop" popovertargetaction="hide" aria-label="Close sources"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+  <p class="note" id="sources-note"></p>
+  <ul id="sources"></ul>
+</div>
+
+<div id="scale" class="scale" aria-label="Density scale">
+  <div class="scale-bands" aria-hidden="true"></div>
+  <div class="scale-axis"><span>Fewer</span><span>Relative density, log scale</span><span>More</span></div>
+  <p id="hint"></p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"
+        integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin=""></script>
+<script src="places.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

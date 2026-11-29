@@ -638,6 +638,21 @@ $('reset').addEventListener('click', () => applyView('all'));
 $('view').addEventListener('change', () => { if ($('view').value) applyView($('view').value); });
 map.on('moveend', refresh);
 
+// ---- ?country=PH (from the landing or the country picker): outline that country and frame it clear of the panel
+const wantCountry = new URLSearchParams(location.search).get('country');
+if (wantCountry) Places.load().then(fs => {
+  const f = fs.find(c => c.properties.iso === wantCountry.toUpperCase());
+  if (!f) return;
+  L.geoJSON(f, { interactive: false, style: { color: token('--accent'), weight: 1.5, dashArray: '5 4', fill: false } }).addTo(map);
+  const panel = $('panel').getBoundingClientRect();
+  map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 120], paddingBottomRight: [16, panel.height + 16] }
+                                                 : { paddingTopLeft: [panel.right + 24, 24], paddingBottomRight: [24, 24] });
+  $('place-name').textContent = f.properties.name;
+  document.title = `${f.properties.name} · Event Heat Map`;
+  $('place-change').textContent = 'Change';
+  $('place-bar').append(' · ', el('a', { href: '/map.html', textContent: 'Whole world' }));
+});
+
 // ---- live: re-pull the view and the layer counts on a timer
 let popupOpen = false;
 const setLive = () => { $('live').dataset.state = popupOpen || document.hidden ? 'paused' : 'live';

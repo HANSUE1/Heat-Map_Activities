@@ -8,6 +8,8 @@ If `certifi` is installed, ingest uses it for TLS.
 python server.py     # open http://localhost:8000
 ```
 
+`http://localhost:8000` is the landing page: search a country, or scroll to see how each kind of source is drawn. `/countries.html` is a clickable map of countries coloured by their reports in the last 7 days, and `/map.html` is the map itself (`/map.html?country=PH` opens it framed on one country, with its border outlined).
+
 That is all. The server collects the data itself:
 
 - **Live:** on start it catches up from the newest stored event (an empty database gets the last 30 days of hazards and crime and 7 days of news), then pulls every source every 5 minutes (police portals hourly). The page reloads the view every 60 seconds and pauses while a popup is open.
@@ -119,7 +121,13 @@ sources/           one module per family of feeds; parse_* functions are pure an
 store.py           SQLite schema (WAL mode), topics, categories and evidence levels, history coverage, filters, queries
 server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status
 collector.py       background threads in server.py: live pulls and history on request
-static/            index.html, app.css, app.js (Leaflet + leaflet.heat, no build step)
+static/            no build step, Leaflet + leaflet.heat from a CDN
+  index.html       landing page (landing.css, landing.js)
+  countries.html   country picker (countries.css, countries.js)
+  map.html         the map (app.css, app.js)
+  base.css         design tokens, type and evidence marks shared by all three
+  places.js        country search, borders and framing shared by all three
+  countries.geojson  Natural Earth 1:110m borders (public domain), trimmed to iso, name and shape
 ```
 
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom, so the browser never receives raw points at a global view. The page draws them in six hard-edged density bands.

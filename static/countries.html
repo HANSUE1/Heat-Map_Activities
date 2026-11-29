@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0d12">
+<title>Choose a country · Event Heat Map</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.35'/%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.65'/%3E%3Ccircle cx='10' cy='10' r='2.4' fill='%23ff3b5c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="countries.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mark" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".65"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/></symbol>
+</svg>
+
+<div id="map" role="application" aria-label="World map of countries. Select one to open its heat map; or use the search and list in the panel."></div>
+
+<aside id="panel" aria-label="Choose a country">
+  <header class="bar">
+    <a class="home" href="/" aria-label="Event Heat Map home"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg></a>
+    <div class="title">
+      <h1>Choose a country</h1>
+      <div id="status" role="status">Loading the last 7 days…</div>
+    </div>
+    <a class="btn small" href="/map.html">Whole world</a>
+  </header>
+  <div id="progress" aria-hidden="true"></div>
+
+  <div id="body">
+    <section class="filters" aria-label="Search">
+      <form class="find" role="search" id="find">
+        <label class="sr" for="q">Search a country</label>
+        <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
+               autocomplete="off" spellcheck="false" placeholder="Search a country…">
+        <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
+        <button type="submit" class="btn primary">Open</button>
+      </form>
+      <p class="find-msg" id="find-msg" role="status"></p>
+      <p class="note">Or select a country on the map. Its colour is how many reports it had in the last 7 days, from fewer to more.</p>
+    </section>
+
+    <section class="feed" aria-labelledby="busiest-title">
+      <h2 id="busiest-title" class="feed-head">Busiest in the last 7 days</h2>
+      <ol id="busiest" class="busiest"></ol>
+    </section>
+  </div>
+  <footer class="foot">Counts are reports placed inside each border, fire hotspots left out. Borders: Natural Earth.</footer>
+</aside>
+
+<div id="scale" class="scale" aria-label="Colour scale">
+  <div class="scale-bands" aria-hidden="true"></div>
+  <div class="scale-axis"><span>Fewer</span><span>Reports per country, log scale</span><span>More</span></div>
+  <p id="hint">Select a country to open its heat map. Pointing at one shows its count.</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+<script src="places.js"></script>
+<script src="countries.js"></script>
+</body>
+</html>
