@@ -1,7 +1,7 @@
 # Event Heat Map
 
 A heat map of world events: earthquakes, wildfires, satellite fire hotspots, storms, floods, volcanoes, official severe-weather warnings, protests, conflict and crime (from the news worldwide, from police data in five US cities, and from public social media posts, including Facebook pages and Instagram accounts you list).
-You can filter it by date range and by category. It needs only Python 3.10+ and no packages.
+You can filter it by date range, by what happened (topic) and by how we know (evidence). It needs only Python 3.10+ and no packages.
 If `certifi` is installed, ingest uses it for TLS.
 
 ```
@@ -52,11 +52,20 @@ US police times use daylight saving, and Dallas's separate date and time fields 
 
 Each report also carries, when the source has it: place and country, severity (magnitude, alert level, intensity), deaths, who was involved (actors, the issuing agency, the outlet or account), the source's own description, and how it was located: the source's exact point, the centre of an area, or a city named in the text (approximate).
 
-Updating from an older version moves the old rows to a table `events_v1` in `events.db` and collects everything again in the new format. Once the map looks right you can delete that table: `sqlite3 events.db "DROP TABLE events_v1; VACUUM"`.
+## Topics and evidence
+
+Every report is filed twice:
+
+- **What happened**, its topic and type: Natural hazards (earthquake, wildfire, fire hotspot, storm, flood, volcano, drought, other), Conflict & security (armed clashes, mass violence, bombing / explosion), Civil unrest (protest, riot), Crime & policing (13 police offence types plus arrest / detention) and General news (headlines that name a place but no crisis word).
+- **How we know**, its evidence level, set from the source: Official & measured (agencies, sensors, police records, ACLED), News headline (Google News and outlet feeds), Machine-coded news (GDELT) and Social post. On the map: solid dot official, ring headline, dashed ring coded news, small ring post.
+
+Headlines and posts are filed under the topic of the word that found them (`NEWS_WORDS` in `sources/keywords.py`: a "flood" headline is a flood, a "shooting" post is an assault), so one topic chip shows every report about it, and the evidence chips decide how much of it to trust. The panel's **View** menu has four starting points: All reports, Disasters in the last 24 h, Official sources only, and Conflict and unrest. **Edit** opens a grid of every type against the four evidence levels, with counts.
+
+Updating from schema v2 refiles the stored rows in place (a few seconds on start, nothing is downloaded again). Updating from an older version moves the old rows to a table `events_v1` in `events.db` and collects everything again in the new format. Once the map looks right you can delete that table: `sqlite3 events.db "DROP TABLE events_v1; VACUUM"`.
 
 ## Sources
 
-| Source | Categories | Notes |
+| Source | Types | Notes |
 |---|---|---|
 | USGS | earthquake | M2.5+ by default (`--min-mag`) |
 | EMSC (seismicportal.eu) | earthquake | Quakes USGS does not list, mostly Europe and the Mediterranean. EMSC's copies of USGS solutions, and its own solution of a quake USGS also has (within 2 min and ~1 degree), are dropped. |
@@ -66,13 +75,13 @@ Updating from an older version moves the old rows to a table `events_v1` in `eve
 | Smithsonian GVP | volcano | Weekly Volcanic Activity Report RSS, one row per volcano per week. |
 | NWS (api.weather.gov) | flood, storm, wildfire, other | US only. Active Severe/Extreme alerts that carry a polygon (tornado, severe thunderstorm, flash flood). Zone-only alerts are skipped. |
 | IFRC Alert Hub (alerthub.ifrc.org) | storm, flood, wildfire, other | Official CAP warnings from national weather and hazard agencies worldwide, Severe and Extreme only. Placed by the warning's polygon or circle, or by its province when only one is named; country-wide alerts are skipped. US alerts come from NWS instead. |
-| ACLED (acleddata.com) | armed clashes, mass violence, protest | Optional: a free myACLED account with API access, set `ACLED_EMAIL` and `ACLED_PASSWORD`. Battles and explosions are armed clashes, violence against civilians is mass violence, protests and riots are protest. Updated weekly, dated by day. Region-level locations are dropped. Non-commercial use only; the map credits ACLED as its terms ask, and their terms limit publishing raw events, so check them before you share the map publicly. |
-| GDELT 2.0 events | protest (CAMEO 14), arrest (173), assault (18, split into kidnapping, sexual assault, homicide, bombing and other violence), armed clashes (19), mass violence (20) | Machine-coded from world news: the English stream plus the translingual stream (65 languages). Expect noise. Country-centroid locations are dropped. |
+| ACLED (acleddata.com) | armed clashes, mass violence, protest, riot | Optional: a free myACLED account with API access, set `ACLED_EMAIL` and `ACLED_PASSWORD`. Battles and explosions are armed clashes, violence against civilians is mass violence, protests and riots are protest. Updated weekly, dated by day. Region-level locations are dropped. Non-commercial use only; the map credits ACLED as its terms ask, and their terms limit publishing raw events, so check them before you share the map publicly. |
+| GDELT 2.0 events | protest (CAMEO 14), riot (145), arrest (173), assault (18, split into kidnapping, sexual assault, homicide, bombing and other violence), armed clashes (19), mass violence (20) | Machine-coded from world news: the English stream plus the translingual stream (65 languages). Expect noise. Country-centroid locations are dropped. |
 | City police portals (Socrata) | homicide, assault, sexual assault, kidnapping, robbery, burglary, theft, vehicle theft, fraud, vandalism/arson, drugs, weapons, other | Official incident reports from Chicago, San Francisco, Seattle, Dallas and Montgomery County MD. Mapped by keyword from each city's offense names (`CRIME_WORDS` in `sources/police.py`). Non-crime reports such as lost property and collisions are dropped. Chicago runs about 7 days behind. |
 
-| Google News | disaster, protest/conflict, crime and other headlines | Headlines from thousands of outlets, through news.google.com RSS: one search per kind plus the top stories, world and national sections, in 10 English editions (`GNEWS_EDITIONS` in `sources/news.py`). Every headline that names a city is kept: one with a word in `NEWS_WORDS` (`sources/keywords.py`) gets that kind, the rest go to "Other news". History uses the searches only. No key needed. |
+| Google News | any type, by the word in the headline; other news | Headlines from thousands of outlets, through news.google.com RSS: one search per kind plus the top stories, world and national sections, in 10 English editions (`GNEWS_EDITIONS` in `sources/news.py`). Every headline that names a city is kept: one with a word in `NEWS_WORDS` (`sources/keywords.py`) gets that kind, the rest go to "Other news". History uses the searches only. No key needed. |
 | Outlet RSS feeds | same | 103 feeds, read in parallel. World: BBC (top stories, World, every world region, UK, England, Scotland, Wales, Northern Ireland, science, business, politics, health, technology: 19 sections stored as one source, so a story in two sections is one report), Al Jazeera, Guardian, NYT, NPR, DW, France 24, UN News, ABC Australia, CBC, Sky News, Euronews, Irish Times, El País, Meduza, Global Voices. US: CBS, ABC, NBC, Fox, Washington Post, LA Times. Philippines: Rappler, Inquirer (national and regions), GMA, Philstar, Manila Times, MindaNews, Interaksyon, Bombo Radyo. Rest of Asia-Pacific: Times of India, The Hindu, NDTV, Hindustan Times, Indian Express, Dawn, Express Tribune, SCMP, Japan Times, Yonhap, Korea Herald, Korea Times, Taipei Times, VnExpress, Malay Mail, Antara, CNA, Straits Times, Bangkok Post, ABC Australia Just In, Sydney Morning Herald, NZ Herald, RNZ. Middle East and Ukraine: Times of Israel, Haaretz, Arab News, The National, Middle East Eye, Iran International, Daily Sabah, Hurriyet Daily News, Kyiv Independent, Ukrainska Pravda, Ukrinform. Europe: ANSA, RFI, Politico Europe, The Local. Africa: Africanews, AllAfrica, Premium Times, Punch, Vanguard, Daily Nation, The Standard, The EastAfrican. Americas: MercoPress, Buenos Aires Times and Herald, Mexico News Daily, Colombia Reports, Rio Times, Jamaica Gleaner. And ReliefWeb's disaster pages. Add any RSS or Atom feed to `NEWS_FEEDS` in `sources/news.py`. A dead feed is logged and skipped. Inquirer writes Manila time labelled UTC, so its times are corrected (`LOCAL_AS_UTC`). |
-| Mastodon (mastodon.social, mastodon.online, mas.to) | disaster, protest/conflict and crime posts | Public hashtag timelines (#earthquake, #protest, #shooting... see `SOCIAL_WORDS`), newest 40 per tag. No account needed. |
+| Mastodon (mastodon.social, mastodon.online, mas.to) | any type, by the word in the post | Public hashtag timelines (#earthquake, #protest, #shooting... see `SOCIAL_WORDS`), newest 40 per tag. No account needed. |
 | Bluesky | same | Post search. Runs only when `BSKY_HANDLE` and `BSKY_APP_PASSWORD` (an app password, not your login password) are set. |
 | Reddit | same | Post search, last week, NSFW skipped. Runs only when `REDDIT_CLIENT_ID` and `REDDIT_SECRET` (a "script" app from reddit.com/prefs/apps) are set. |
 | Telegram | same | Web preview of public channels, about 20 newest posts each, kept if they use a search word. Runs only when `TELEGRAM_CHANNELS` is set, e.g. `channel1,channel2`. |
@@ -107,7 +116,7 @@ sources/           one module per family of feeds; parse_* functions are pure an
   social.py        Mastodon, Bluesky, Reddit, Telegram, Facebook and Instagram
   keywords.py      search words shared by news and social
   places.py        coordinates in a post, else a GeoNames city name
-store.py           SQLite schema (WAL mode), category list, history coverage, filter validation, queries
+store.py           SQLite schema (WAL mode), topics, categories and evidence levels, history coverage, filters, queries
 server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status
 collector.py       background threads in server.py: live pulls and history on request
 static/            index.html, app.css, app.js (Leaflet + leaflet.heat, no build step)
@@ -115,9 +124,9 @@ static/            index.html, app.css, app.js (Leaflet + leaflet.heat, no build
 
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom, so the browser never receives raw points at a global view. The page draws them in six hard-edged density bands.
 - The heat colours are relative to the busiest place in view, so numbered bubbles show the real event count per area for the selected range. Select one to zoom in.
-- The panel shows the filters (time range, five layer groups, a summary line with Edit layers and Reset) above a feed of the newest 100 reports in the current view, at any zoom. On phones it is a bottom sheet: swipe its header or use the chevron to go between peek, half and full height.
+- The panel shows the filters (View, time range, five topic chips, four evidence chips, a summary line with Edit and Reset) above a feed of the newest 100 reports in the current view, at any zoom. On phones it is a bottom sheet: swipe its header or use the chevron to go between peek, half and full height.
 - Count bubbles label only the 10 busiest areas in view; smaller rings show their count on hover. From zoom 6 the map draws events as dots instead of bubbles. In live mode, reports that arrived since the last refresh are marked New.
-- Layer counts follow the selected date range.
+- Chip and grid counts follow the selected date range.
 - The design system is recorded in `DESIGN.md`.
 - After you change `store.py` or pull new code, restart `server.py`: it loads the category list once at start.
 

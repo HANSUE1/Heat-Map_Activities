@@ -2,8 +2,10 @@
 const POINTS_ZOOM = 6;      // at or above this zoom, also draw individual events
 const REPORTS_SHOWN = 100;  // /api/events returns up to 1000, newest first
 const LIVE_MS = 60e3;       // re-pull the view this often; run `python ingest.py --every 5` to keep the data fresh
-const GROUPS = { disaster: 'Natural hazards', crime: 'Crime (police data + news)', news: 'Unrest and conflict (news)',
-                 headline: 'News headlines', social: 'Social media posts' };
+// Every report has a topic (what happened) and an evidence level (how we know); both lists come from /api/meta.
+const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', news: 'News' };
+const EV_CHIP = { official: 'Official', headline: 'Headlines', coded: 'Coded news', social: 'Posts' };
+const EV_TAG = { headline: 'Headline', coded: 'Coded', social: 'Post' };  // official reports carry no tag
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -16,10 +18,11 @@ const icon = (name, cls = '') => {
 };
 const css = getComputedStyle(document.documentElement);
 const token = name => css.getPropertyValue(name).trim();
-const group = id => { const p = id.split('.')[0]; return p in GROUPS ? p : 'news'; };  // civil.* and conflict.* are news
-const color = id => token(`--g-${group(id)}`);
+const topicOf = id => id.split('.')[0];
+const color = id => token(`--t-${topicOf(id)}`);
 const phone = matchMedia('(max-width: 640px)');
-const labels = {};
+const labels = {}, evLabels = {};
+let topics = [], evidence = [], counts = {};  // counts: category -> {evidence: n} in the selected range
 let dataFirst = null;
 
 // ---- zoom animation: in glides and settles softly, out eases at both ends. Durations match app.css.
@@ -184,6 +187,7 @@ function row(label, value, cls = '') {
 function popup(e) {
   const chips = el('div', { className: 'pop-chips' }, el('span', { className: 'chip cat', textContent: labels[e.category] }));
   chips.firstChild.style.setProperty('--c', color(e.category));
+  chips.append(el('span', { className: 'chip', textContent: evLabels[e.evidence] || e.evidence }));
   if (e.severity) chips.append(el('span', { className: 'chip', textContent: e.severity }));
   if (e.deaths) chips.append(el('span', { className: 'chip danger', textContent: `${e.deaths.toLocaleString()} killed` }));
   if (e.located === 'name') chips.append(el('span', { className: 'chip muted', textContent: 'Approximate place' }));
@@ -225,11 +229,11 @@ function renderReports(all, live) {
   $('reports-count').textContent = evs.length > n ? `Showing the newest ${n}.` : '';
   if (!evs.length) list.append(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
   for (const e of evs.slice(0, n)) {
-    const dot = el('span', { className: 'dot' });
-    dot.style.background = color(e.category);
+    const dot = evMark(e.evidence, color(e.category));
     const meta = el('small', {}, el('span', { className: 'num', textContent: since(e), title: when(e) }),
                     el('span', { textContent: [short(e.place), labels[e.category], sourceName(e)].filter(Boolean).join(' · ') }));
     if (isNew(e)) { meta.prepend(el('span', { className: 'tag new', textContent: 'New' })); arrived = true; }
+    if (EV_TAG[e.evidence]) meta.append(el('span', { className: 'tag', textContent: EV_TAG[e.evidence], title: evLabels[e.evidence] }));
     if (e.deaths) meta.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
     if (e.located === 'name') meta.append(el('span', { className: 'tag', textContent: 'Approx. place', title: LOCATED.name }));
     const b = el('button', { type: 'button', className: 'report' }, dot, el('span', {}, el('b', { textContent: e.title || labels[e.category] }), meta));
@@ -262,49 +266,42 @@ function updateCounts(force) {
   countsFor = String(q);
   getJSON('/api/meta?' + q).then(m => {
     if (String(q) !== countsFor) return;  // the range changed again meanwhile
-    for (const c of m.categories) {
-      const label = document.querySelector(`#cats input[value="${c.id}"]`)?.closest('.layer');
-      if (!label) continue;
-      label.querySelector('.n').textContent = c.count.toLocaleString();
-      label.dataset.count = c.count;
-      label.classList.toggle('empty', !c.count);
-    }
+    for (const c of m.categories) counts[c.id] = c.evidence;
     updateSummary();
     if (m.last) showUpdated(m);
   }).catch(() => {});
 }
 
 async function load(live = false) {
-  const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value);
+  const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value), evs = evidenceOn();
   updateSummary();
   const id = ++seq;
   showHistory();
   updateCounts(live);
-  if (!cats.length) {
+  if (!cats.length || !evs.length) {
     heat.setLatLngs([]); points.clearLayers(); bubbles.clearLayers();
-    setStatus('No layers selected'); $('hint').textContent = '';
+    setStatus(cats.length ? 'No evidence level selected' : 'No topics selected'); $('hint').textContent = '';
     renderReports([], false);
     return;
   }
-  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, tz: tzParam(), categories: cats.join(','),
+  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, tz: tzParam(), categories: cats.join(','), evidence: evs.join(','),
                                   bbox: map.getBounds().toBBoxString(), zoom: Math.round(map.getZoom()) });  // mid-flight zooms are fractional; the server wants a whole level
   const showPoints = map.getZoom() >= POINTS_ZOOM;
   $('panel').classList.add('loading');
   try {
-    const [cells, evs] = await Promise.all([getJSON('/api/heatmap?' + q), getJSON('/api/events?' + q)]);
+    const [cells, found] = await Promise.all([getJSON('/api/heatmap?' + q), getJSON('/api/events?' + q)]);
     if (id !== seq) return;  // a newer request superseded this one
     const max = Math.log1p(cells.reduce((m, c) => Math.max(m, c[2]), 1));
     heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
     drawBubbles(showPoints ? [] : cells);  // close in, single-event dots take over
-    renderReports(evs, live);
+    renderReports(found, live);
     points.clearLayers();
-    for (const e of showPoints ? evs : []) {
-      L.circleMarker([e.lat, e.lng], { radius: 5, weight: 1.5, color: token('--ground'), fillOpacity: .95, fillColor: color(e.category) })
-        .bindPopup(() => popup(e), popupOpts()).addTo(points);
+    for (const e of showPoints ? found : []) {
+      L.circleMarker([e.lat, e.lng], dotStyle(e)).bindPopup(() => popup(e), popupOpts()).addTo(points);
     }
     const total = cells.reduce((s, c) => s + c[2], 0);
     setStatus(`${total.toLocaleString()} events in view`);
-    $('hint').textContent = showPoints ? `${evs.length.toLocaleString()} newest drawn as dots. Select one for details.`
+    $('hint').textContent = showPoints ? `${found.length.toLocaleString()} newest drawn as dots: solid official, ring headline, dashed coded, small post.`
                                        : 'Numbers count events in the busiest areas; hover a small mark for its count. Zoom in to see single events.';
   } catch (err) {
     if (id === seq) setStatus(`Could not load data: ${err}. Is server.py running?`, true);
@@ -340,12 +337,15 @@ const SOURCES = {
 const sourceInfo = name => name.startsWith('police-')
   ? [`${name.slice(7).replace('-md', ' (MD)').replace(/^\w/, c => c.toUpperCase())} police`, 'Official incident reports']
   : SOURCES[name] || [name, ''];
+const SOCIAL_JOBS = ['mastodon', 'bluesky', 'reddit', 'telegram', 'facebook', 'instagram', 'instagram-api'];
+const jobEvidence = n => n === 'gdelt' ? 'coded' : ['google-news', 'news-feeds'].includes(n) ? 'headline'
+  : SOCIAL_JOBS.includes(n) ? 'social' : 'official';
 const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines', acled: 'ACLED conflict events' };
 let acledCredited = false;  // ACLED's terms ask for a credit on the map itself
 let status = null, historyDone = -1, lastHistoryRefresh = 0;
 
 function renderSources(st) {
-  if (!acledCredited && (st.sources.acled || {}).state === 'ok') {
+  if (!acledCredited && ((st.sources || {}).acled || {}).state === 'ok') {  // no sources when not collecting
     acledCredited = true;
     map.attributionControl.addAttribution('Conflict data: <a href="https://acleddata.com/">ACLED</a> (Armed Conflict Location &amp; Event Data)');
   }
@@ -369,7 +369,14 @@ function renderSources(st) {
   $('sources-badge').textContent = `${ok}/${on.length}`;
   $('sources-btn').dataset.state = failed ? 'failed' : 'ok';  // the header dot turns red when any source failed
   $('sources-btn').setAttribute('aria-label', `Sources: ${ok} of ${on.length} working${failed ? `, ${failed} failed` : ''}`);
+  const evOrder = evidence.map(v => v.id);
+  names.sort((a, b) => evOrder.indexOf(jobEvidence(a)) - evOrder.indexOf(jobEvidence(b)));  // stable: keeps the order within a level
+  let heading = null;
   for (const name of names) {
+    if (jobEvidence(name) !== heading) {
+      heading = jobEvidence(name);
+      list.append(el('li', { className: 'src-head', textContent: evLabels[heading] || heading }));
+    }
     const s = st.sources[name] || { state: 'waiting' };
     const [label, what] = sourceInfo(name);
     const n = s.state === 'running' ? 'pulling…' : s.rows != null ? `${s.rows.toLocaleString()} events` : s.state === 'waiting' ? 'waiting' : '';
@@ -424,12 +431,30 @@ async function pollStatus() {
   setTimeout(pollStatus, busy ? 3000 : 15000);
 }
 
-// ---- layers
-function category(c) {
+// ---- layers: topic chips (what happened), evidence chips (how we know), and the full grid under "Edit"
+// The evidence mark: solid official, ring headline, dashed ring coded news, small ring social post.
+function evMark(ev, c) {
+  const m = el('span', { className: 'ev' });
+  m.dataset.ev = ev;
+  if (c) m.style.setProperty('--c', c);
+  return m;
+}
+function dotStyle(e) {
+  const c = color(e.category), ground = token('--ground');
+  return { official: { radius: 5, weight: 1.5, color: ground, fillColor: c, fillOpacity: .95 },
+           headline: { radius: 5, weight: 2, color: c, fillColor: ground, fillOpacity: .7 },
+           coded: { radius: 5, weight: 2, color: c, dashArray: '3 2', fillColor: c, fillOpacity: .15 },
+           social: { radius: 3.5, weight: 1.5, color: c, fillColor: ground, fillOpacity: .5 } }[e.evidence]
+         || { radius: 5, weight: 1.5, color: ground, fillColor: c, fillOpacity: .95 };
+}
+const numCell = ev => { const n = el('span', { className: 'n num' }); n.dataset.ev = ev; return n; };  // dataset is read-only, so not via el()
+const topicInputs = t => [...document.querySelectorAll(`#cats .group[data-topic="${t}"] input`)];
+const evidenceOn = () => [...$('echips').children].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.ev);
+const countOf = (cat, evs) => evs.reduce((sum, v) => sum + ((counts[cat] || {})[v] || 0), 0);
+
+function layerRow(c) {
   // satellite hotspots outnumber everything else ~50:1, so they start off to keep the other layers readable
   const checked = c.count > 0 && c.id !== 'disaster.fire_hotspot';
-  const dot = el('span', { className: 'dot' });
-  dot.style.background = color(c.id);
   const input = el('input', { type: 'checkbox', value: c.id, checked });
   input.dataset.default = String(checked);
   const only = el('button', { type: 'button', className: 'link only', textContent: 'Only' });
@@ -439,38 +464,80 @@ function category(c) {
     document.querySelectorAll('#cats input').forEach(i => { i.checked = i === input; });
     refresh();
   });
-  const row = el('label', { className: 'layer' + (c.count ? '' : ' empty') }, input, dot,
-                 el('span', { textContent: c.label }), only, el('span', { className: 'n num', textContent: c.count.toLocaleString() }));
-  row.dataset.count = c.count;
-  return row;
+  const dot = el('span', { className: 'dot' });
+  dot.style.background = color(c.id);
+  const name = el('span', { className: 'layer-name' }, input, dot, el('span', { className: 'ellipsis', textContent: c.label, title: c.label }), only);
+  return el('label', { className: 'layer grid-row' }, name, ...evidence.map(v => numCell(v.id)));
 }
 
-// Each group is one chip: on, partly on (mixed) or off. "Edit layers" opens the full list underneath.
-const GROUP_CHIP = { disaster: 'Hazards', crime: 'Crime', news: 'Unrest', headline: 'Headlines', social: 'Social' };
-const groupInputs = g => [...document.querySelectorAll(`#cats .group[data-group="${g}"] input`)];
 function buildLayers(m) {
-  for (const [g, title] of Object.entries(GROUPS)) {
-    // crime has 15 categories: start it folded
-    const box = el('details', { className: 'group', open: g !== 'crime' });
-    box.dataset.group = g;
+  topics = m.topics; evidence = m.evidence;
+  for (const v of evidence) evLabels[v.id] = v.label;
+  for (const c of m.categories) counts[c.id] = c.evidence;
+  // the grid's column heads: the same marks as the evidence chips
+  $('cats').append(el('div', { className: 'grid-row grid-heads', ariaHidden: 'true' }, el('span'),
+                      ...evidence.map(v => el('span', { title: v.label }, evMark(v.id)))));
+  for (const t of topics) {
+    // crime has 14 types: start it folded
+    const box = el('details', { className: 'group', open: t.id !== 'crime' });
+    box.dataset.topic = t.id;
     const dot = el('span', { className: 'dot' });
-    dot.style.background = token(`--g-${g}`);
-    box.append(el('summary', { className: 'group-head' }, icon('chevron'), dot, el('span', { className: 'group-title', textContent: title })));
-    for (const c of m.categories) if (group(c.id) === g) box.append(category(c));
+    dot.style.background = token(`--t-${t.id}`);
+    box.append(el('summary', { className: 'group-head grid-row' },
+                  el('span', { className: 'layer-name' }, icon('chevron'), dot, el('span', { className: 'group-title', textContent: t.label })),
+                  ...evidence.map(v => numCell(v.id))));
+    for (const c of m.categories) if (c.topic === t.id) box.append(layerRow(c));
     $('cats').append(box);
 
     const chipDot = el('span', { className: 'dot' });
-    chipDot.style.background = token(`--g-${g}`);
-    const chip = el('button', { type: 'button', className: 'gchip', title: title }, chipDot,
-                    el('span', { textContent: GROUP_CHIP[g] }), el('span', { className: 'n num' }));
-    chip.dataset.group = g;
+    chipDot.style.background = token(`--t-${t.id}`);
+    const chip = el('button', { type: 'button', className: 'gchip', title: t.label }, chipDot,
+                    el('span', { textContent: TOPIC_CHIP[t.id] || t.label }), el('span', { className: 'n num' }));
+    chip.dataset.topic = t.id;
     chip.addEventListener('click', () => {  // all on unless already all on, then all off
-      const ins = groupInputs(g), on = !ins.every(i => i.checked);
+      const ins = topicInputs(t.id), on = !ins.every(i => i.checked);
       ins.forEach(i => { i.checked = on; });
       refresh();
     });
-    $('gchips').append(chip);
+    $('tchips').append(chip);
   }
+  for (const v of evidence) {
+    const chip = el('button', { type: 'button', className: 'gchip', title: v.label }, evMark(v.id),
+                    el('span', { textContent: EV_CHIP[v.id] || v.label }), el('span', { className: 'n num' }));
+    chip.dataset.ev = v.id;
+    chip.setAttribute('aria-pressed', 'true');
+    chip.addEventListener('click', () => {
+      chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
+      refresh();
+    });
+    $('echips').append(chip);
+  }
+}
+
+// ---- views: named starting points; any change by hand makes the view "Custom"
+const VIEWS = {
+  all: { days: 7 },
+  disasters: { days: 1, topics: ['disaster'] },
+  verified: { days: 7, evidence: ['official'] },
+  security: { days: 7, topics: ['conflict', 'unrest'], evidence: ['official', 'headline'] },
+};
+const viewCats = v => [...document.querySelectorAll('#cats input')]
+  .filter(i => i.dataset.default === 'true' && (!v.topics || v.topics.includes(topicOf(i.value)))).map(i => i.value);
+function applyView(name) {
+  const v = VIEWS[name], on = new Set(viewCats(v));
+  document.querySelectorAll('#cats input').forEach(i => { i.checked = on.has(i.value); });
+  for (const b of $('echips').children) b.setAttribute('aria-pressed', String(!v.evidence || v.evidence.includes(b.dataset.ev)));
+  setRange(v.days);
+}
+function currentView() {
+  const pressed = document.querySelector('[data-days][aria-pressed="true"]');
+  const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value).sort().join();
+  const evs = evidenceOn().join();
+  return Object.keys(VIEWS).find(name => {
+    const v = VIEWS[name];
+    return pressed && pressed.dataset.days === String(v.days) && viewCats(v).sort().join() === cats
+      && (v.evidence ? evidence.map(x => x.id).filter(x => v.evidence.includes(x)) : evidence.map(x => x.id)).join() === evs;
+  }) || '';
 }
 
 // One line saying what the map shows, so the feed never hides the filters behind it.
@@ -482,26 +549,58 @@ function rangeText() {
   const f = v => fmtDay.format(new Date(`${v}T12:00`));
   return s === e ? f(s) : `${f(s)} – ${f(e)}`;
 }
+const EV_SHORT = { official: 'official', headline: 'headlines', coded: 'coded news', social: 'posts' };
 function updateSummary() {
-  const rows = [...document.querySelectorAll('#cats .layer')];
-  if (!rows.length) return;
-  for (const chip of $('gchips').children) {
-    const ins = groupInputs(chip.dataset.group), on = ins.filter(i => i.checked).length;
-    chip.setAttribute('aria-pressed', on === 0 ? 'false' : on === ins.length ? 'true' : 'mixed');
-    const n = ins.reduce((sum, i) => sum + (i.checked ? +i.closest('.layer').dataset.count : 0), 0);
-    chip.querySelector('.n').textContent = on ? compact.format(n) : '';
+  const inputs = [...document.querySelectorAll('#cats input')];
+  if (!inputs.length) return;
+  const evs = evidenceOn(), all = evidence.map(v => v.id);
+  for (const chip of $('tchips').children) {
+    const ins = topicInputs(chip.dataset.topic), on = ins.filter(i => i.checked);
+    chip.setAttribute('aria-pressed', on.length === 0 ? 'false' : on.length === ins.length ? 'true' : 'mixed');
+    chip.querySelector('.n').textContent = on.length && evs.length ? compact.format(on.reduce((s, i) => s + countOf(i.value, evs), 0)) : '';
+  }
+  const checked = inputs.filter(i => i.checked).map(i => i.value);
+  for (const chip of $('echips').children) {
+    chip.querySelector('.n').textContent = compact.format(checked.reduce((s, c) => s + countOf(c, [chip.dataset.ev]), 0));
+  }
+  // the grid: every cell keeps its count; cells outside the filter dim
+  for (const row of document.querySelectorAll('#cats .layer')) {
+    const input = row.querySelector('input'), c = input.value;
+    row.classList.toggle('empty', !countOf(c, all));
+    for (const cell of row.querySelectorAll('.n')) {
+      const n = (counts[c] || {})[cell.dataset.ev] || 0;
+      cell.textContent = n ? compact.format(n) : '·';
+      cell.classList.toggle('off', !input.checked || !evs.includes(cell.dataset.ev));
+    }
+  }
+  for (const box of document.querySelectorAll('#cats .group')) {
+    const ins = topicInputs(box.dataset.topic);
+    for (const cell of box.querySelector('summary').querySelectorAll('.n')) {
+      const n = ins.reduce((s, i) => s + ((counts[i.value] || {})[cell.dataset.ev] || 0), 0);
+      cell.textContent = n ? compact.format(n) : '·';
+      cell.classList.toggle('off', !evs.includes(cell.dataset.ev));
+    }
   }
   // empty layers (no events in the range) are not worth naming as "off"
-  const live = rows.filter(r => !r.classList.contains('empty'));
-  const off = live.filter(r => !r.querySelector('input').checked);
-  const layers = off.length === 0 ? 'all layers'
-    : off.length === live.length ? 'no layers'
-    : off.length <= 2 ? `${off.map(r => r.querySelector('span:not(.dot):not(.n)').textContent).join(', ')} off`
-    : `${live.length - off.length} of ${live.length} layers`;
-  $('summary').textContent = [rangeText(), layers].filter(Boolean).join(' · ');
-  const isDefault = document.querySelector('[data-days="7"]').getAttribute('aria-pressed') === 'true'
-    && rows.every(r => { const i = r.querySelector('input'); return String(i.checked) === i.dataset.default; });
-  $('reset').hidden = isDefault;
+  const live = inputs.filter(i => countOf(i.value, all));
+  const off = live.filter(i => !i.checked);
+  // whole topics on or off (a view like "Conflict and unrest"): name the topics, not a count of types
+  const topicState = topics.map(t => { const ins = topicInputs(t.id).filter(i => countOf(i.value, all));
+                                       return [t, ins.length && ins.every(i => i.checked), ins.every(i => !i.checked)]; });
+  const wholeOn = topicState.filter(([, on]) => on).map(([t]) => TOPIC_CHIP[t.id].toLowerCase());
+  const whole = topicState.every(([, on, offAll]) => on || offAll) && wholeOn.length && wholeOn.length <= 2;
+  const what = off.length === 0 ? 'all topics'
+    : off.length === live.length ? 'no topics'
+    : whole ? `${wholeOn.join(', ')} only`
+    : off.length <= 2 ? `${off.map(i => labels[i.value]).join(', ')} off`
+    : `${live.length - off.length} of ${live.length} types`;
+  const evOff = all.filter(v => !evs.includes(v));
+  const how = evOff.length === 0 ? '' : evs.length === 0 ? 'no evidence' : evs.length === 1 ? `${EV_SHORT[evs[0]]} only`
+    : `${evOff.map(v => EV_SHORT[v]).join(', ')} off`;
+  $('summary').textContent = [rangeText(), what, how].filter(Boolean).join(' · ');
+  const view = currentView();
+  $('view').value = view;
+  $('reset').hidden = view === 'all';
 }
 
 function showUpdated(m) {
@@ -513,9 +612,9 @@ function showUpdated(m) {
 getJSON('/api/meta').then(m => {
   for (const c of m.categories) labels[c.id] = c.label;
   buildLayers(m);
-  if (!m.last) { setStatus('No data yet: the server is collecting it now (see Sources).'); setRange(7); return; }
+  if (!m.last) { setStatus('No data yet: the server is collecting it now (see Sources).'); applyView('all'); return; }
   showUpdated(m);
-  setRange(7);
+  applyView('all');
 }).catch(err => setStatus(`Could not load data: ${err}. Is server.py running?`, true))
   .finally(pollStatus);
 
@@ -530,14 +629,13 @@ document.querySelectorAll('[data-days]').forEach(b => b.addEventListener('click'
 $('edit-layers').addEventListener('click', () => {
   const open = $('cats').hidden;
   $('cats').hidden = !open;
+  $('panel').classList.toggle('editing', open);  // the grid takes the feed's room until Done
   if (phone.matches) setSheet(open ? 'full' : 'half');
   $('edit-layers').setAttribute('aria-expanded', String(open));
-  $('edit-layers').textContent = open ? 'Done' : 'Edit layers';
+  $('edit-layers').textContent = open ? 'Done' : 'Edit';
 });
-$('reset').addEventListener('click', () => {
-  document.querySelectorAll('#cats input').forEach(i => { i.checked = i.dataset.default === 'true'; });
-  setRange(7);
-});
+$('reset').addEventListener('click', () => applyView('all'));
+$('view').addEventListener('change', () => { if ($('view').value) applyView($('view').value); });
 map.on('moveend', refresh);
 
 // ---- live: re-pull the view and the layer counts on a timer

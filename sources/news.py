@@ -8,10 +8,11 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 
 from .common import dedup, get, strip_html, ts
-from .keywords import NEWS_WORDS, word_kind
+from .keywords import NEWS_WORDS, word_category
 from .places import locate
 
-# Google News search aggregates thousands of outlets. One query per kind and edition, ~100 newest items each.
+# Google News search aggregates thousands of outlets. One query per kind (disasters, unrest and conflict, crime)
+# and edition, ~100 newest items each.
 # shortcut: English editions only, since the search words and the city matching are English; add editions as needed.
 GNEWS_EDITIONS = ("US", "GB", "IN", "AU", "CA", "PH", "NG", "ZA", "KE", "SG")
 
@@ -152,13 +153,13 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
             if " - " in title:  # Google titles end in " - Outlet"
                 title, outlet = title.rsplit(" - ", 1)
             summary = ""  # Google's description is the headline plus the outlet: "The Manila Times" would place it in Manila
-        kind = word_kind(f"{title} {summary}", NEWS_WORDS) or "other"  # every headline is kept; only unplaceable ones drop
+        cat = word_category(f"{title} {summary}", NEWS_WORDS) or "news.other"  # every headline is kept; only unplaceable ones drop
         loc = locate(f"{title}. {summary}")
         if not loc:
             continue
         # Google lists one story per edition under different links, so its id is the headline plus outlet
         yield {"source": source, "source_id": f"{title}|{outlet}".lower() if source == "google-news" else link or title,
-               "category": f"headline.{kind}", "event_time": when, "time_kind": "published",
+               "category": cat, "event_time": when, "time_kind": "published",
                "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title[:200],
                "detail": summary[:600] if summary and summary != title else None,
                "actors": outlet or outlet_name or source.removeprefix("rss-").replace("-", " ").title(), "url": link}
@@ -168,8 +169,9 @@ def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False):
     """when: a Google date operator, 'when:7d' or 'after:2005-01-01 before:2005-02-01'.
     top: also read each edition's top stories, world and national sections (all news, live only: they have no dates)."""
     urls = []
+    query = {"disaster": "disaster", "unrest": "unrest", "conflict": "unrest", "crime": "crime"}  # topic -> search
     for kind in ("disaster", "unrest", "crime"):
-        q = " OR ".join(w for w, k in NEWS_WORDS.items() if k == kind) + " " + when
+        q = " OR ".join(w for w, c in NEWS_WORDS.items() if query[c.split(".")[0]] == kind) + " " + when
         urls += [f"https://news.google.com/rss/search?{urlencode({'q': q, 'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
                  for ed in editions]
     if top:

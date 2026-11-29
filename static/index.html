@@ -40,6 +40,15 @@
 
   <div id="body">
     <section class="filters" aria-label="Filters">
+      <label class="view">View
+        <select id="view">
+          <option value="all">All reports</option>
+          <option value="disasters">Disasters, last 24 h</option>
+          <option value="verified">Official sources only</option>
+          <option value="security">Conflict and unrest</option>
+          <option value="" hidden>Custom</option>
+        </select>
+      </label>
       <div class="seg" role="group" aria-label="Time range">
         <button type="button" data-days="1" aria-pressed="false">24 h</button>
         <button type="button" data-days="7" aria-pressed="false">7 days</button>
@@ -55,10 +64,17 @@
         <div class="meter" aria-hidden="true"><i id="history-bar"></i></div>
         <p id="history-text" class="note" role="status"></p>
       </div>
-      <div class="gchips" id="gchips" role="group" aria-label="Layers"></div>
+      <div class="axis">
+        <span class="axis-label" id="what-label">What happened</span>
+        <div class="gchips" id="tchips" role="group" aria-labelledby="what-label"></div>
+      </div>
+      <div class="axis">
+        <span class="axis-label" id="how-label">How we know</span>
+        <div class="gchips" id="echips" role="group" aria-labelledby="how-label"></div>
+      </div>
       <div id="cats" hidden></div>
       <p class="summary"><span id="summary"></span>
-        <button type="button" id="edit-layers" class="link" aria-controls="cats" aria-expanded="false">Edit layers</button>
+        <button type="button" id="edit-layers" class="link" aria-controls="cats" aria-expanded="false">Edit</button>
         <button type="button" id="reset" class="link" hidden>Reset</button>
       </p>
     </section>

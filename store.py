@@ -4,9 +4,19 @@ import sqlite3
 import time as time_module  # `time` is the datetime class here
 from datetime import date, datetime, time, timedelta, timezone
 
+from sources.keywords import NEWS_WORDS, word_category
+
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
 
-# Unified taxonomy shown in the filter UI. Every source maps into these ids.
+# Every report is classified twice: what happened (topic.subtype, below) and how we know (evidence, from its source).
+# Topic -> label, in display order. A category id starts with its topic.
+TOPICS = {
+    "disaster": "Natural hazards",
+    "conflict": "Conflict & security",
+    "unrest": "Civil unrest",
+    "crime": "Crime & policing",
+    "news": "General news",
+}
 CATEGORIES = {
     "disaster.earthquake": "Earthquake",
     "disaster.wildfire": "Wildfire",
@@ -15,9 +25,12 @@ CATEGORIES = {
     "disaster.flood": "Flood",
     "disaster.volcano": "Volcano",
     "disaster.drought": "Drought",
-    "disaster.other": "Other natural event",
-    "civil.protest": "Protest (news)",
-    # crime.* comes from city police portals and from GDELT news; the popup names the source
+    "disaster.other": "Other hazard",
+    "conflict.armed": "Armed clashes",
+    "conflict.mass_violence": "Mass violence",
+    "conflict.bombing": "Bombing / explosion",
+    "unrest.protest": "Protest",
+    "unrest.riot": "Riot",
     "crime.homicide": "Homicide / killing",
     "crime.violent": "Assault / violence",
     "crime.sexual": "Sexual assault",
@@ -30,28 +43,36 @@ CATEGORIES = {
     "crime.vandalism": "Vandalism / arson",
     "crime.drugs": "Drugs",
     "crime.weapons": "Weapons offense",
+    "crime.arrest": "Arrest / detention",
     "crime.other": "Other crime",
-    "crime.bombing": "Bombing / attack (news)",
-    "crime.arrest": "Arrest / detention (news)",
-    "conflict.armed": "Armed clashes (news)",
-    "conflict.mass_violence": "Mass violence (news)",
-    # social.* = public posts (Mastodon, Bluesky, Reddit, Telegram, Facebook, Instagram) found by keyword and placed by place name
-    "social.disaster": "Disaster posts",
-    "social.unrest": "Protest / conflict posts",
-    "social.crime": "Crime / violence posts",
-    # headline.* = news site headlines (Google News search, outlet RSS feeds), placed by the city they name
-    "headline.disaster": "Disaster headlines",
-    "headline.unrest": "Protest / conflict headlines",
-    "headline.crime": "Crime / violence headlines",
-    "headline.other": "Other news",  # every other headline that names a place: politics, business, sport...
+    "news.other": "Other news",  # headlines with no crisis word that name a place: politics, business, sport...
 }
 
-SCHEMA_VERSION = 2
+# Evidence, most to least reliable -> label. Set from the source on every upsert (evidence_of), never by the source module.
+EVIDENCE = {
+    "official": "Official & measured",  # agencies, sensors, police records, ACLED's curated events
+    "headline": "News headline",        # Google News and outlet feeds, filed by a word in the headline
+    "coded": "Machine-coded news",      # GDELT: events a program read out of news articles
+    "social": "Social post",            # public posts, filed by a word in the post
+}
+SOCIAL_SOURCES = ("mastodon", "bluesky", "reddit", "telegram", "facebook", "instagram")
+
+
+def evidence_of(source):
+    if source == "gdelt":
+        return "coded"
+    if source == "google-news" or source.startswith("rss-"):
+        return "headline"
+    return "social" if source in SOCIAL_SOURCES else "official"
+
+
+SCHEMA_VERSION = 3
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     source         TEXT NOT NULL,
     source_id      TEXT NOT NULL,
-    category       TEXT NOT NULL,
+    category       TEXT NOT NULL,  -- topic.subtype, one of CATEGORIES
+    evidence       TEXT NOT NULL DEFAULT 'official',  -- one of EVIDENCE, from the source (evidence_of)
     event_time     TEXT NOT NULL,  -- UTC 'YYYY-MM-DD HH:MM:SS', compared as text. The time the map filters on.
     time_kind      TEXT NOT NULL,  -- what event_time is: occurred, observed, detected, issued, reported, published, posted
     time_precision TEXT NOT NULL,  -- exact, day or week. Day and week times are stored at 12:00 UTC.
@@ -69,12 +90,12 @@ CREATE TABLE IF NOT EXISTS events (
     url            TEXT,
     PRIMARY KEY (source, source_id)
 );
-CREATE INDEX IF NOT EXISTS events_cat_time ON events (category, event_time);
+CREATE INDEX IF NOT EXISTS events_cat_ev_time ON events (category, evidence, event_time);
 CREATE INDEX IF NOT EXISTS events_time ON events (event_time);  -- MIN/MAX and newest-first without a full scan
 -- history months already fetched per source ('2005-01'), so a backfill never downloads a month twice
 CREATE TABLE IF NOT EXISTS coverage (source TEXT NOT NULL, month TEXT NOT NULL, PRIMARY KEY (source, month));
 """
-COLUMNS = ("source", "source_id", "category", "event_time", "time_kind", "time_precision", "reported_time", "lat", "lng",
+COLUMNS = ("source", "source_id", "category", "evidence", "event_time", "time_kind", "time_precision", "reported_time", "lat", "lng",
            "located", "title", "detail", "place", "country", "severity", "deaths", "actors", "url")
 DEFAULTS = {c: None for c in COLUMNS} | {"time_kind": "occurred", "time_precision": "exact", "located": "point"}
 
@@ -82,6 +103,7 @@ DEFAULTS = {c: None for c in COLUMNS} | {"time_kind": "occurred", "time_precisio
 def _migrate(con):
     """v1 (one time field, title/detail only) -> v2. The old rows are kept as events_v1 and the data is collected
     again in the new shape: history months are forgotten so they are fetched anew.
+    v2 -> v3: adds the evidence column and moves categories to topic.subtype, in place (_refile); nothing is fetched again.
     The server opens several connections at once, so the check and the upgrade run under one write lock: a second
     connection waits, then sees the new version. (Without it, two upgrades in a row emptied the backup.)"""
     if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
@@ -92,19 +114,43 @@ def _migrate(con):
     try:
         if con.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
             tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            if "events" in tables and "time_kind" not in {r[1] for r in con.execute("PRAGMA table_info(events)")}:
+            cols = {r[1] for r in con.execute("PRAGMA table_info(events)")}
+            if "events" in tables and "time_kind" not in cols:
                 backup = next(n for n in ("events_v1", *(f"events_v1_{i}" for i in range(2, 99))) if n not in tables)
                 for stmt in ("DROP INDEX IF EXISTS events_cat_time", "DROP INDEX IF EXISTS events_time",
                              f"ALTER TABLE events RENAME TO {backup}", "DROP TABLE IF EXISTS coverage"):
                     con.execute(stmt)
+            elif "events" in tables and "evidence" not in cols:  # v2: the new index below needs the column first
+                con.execute("ALTER TABLE events ADD COLUMN evidence TEXT NOT NULL DEFAULT 'official'")
+                con.execute("DROP INDEX IF EXISTS events_cat_time")
             for stmt in SCHEMA.split(";"):
                 if stmt.strip():
                     con.execute(stmt)
+            _refile(con)
             con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         con.commit()
     except BaseException:
         con.rollback()
         raise
+
+
+def _refile(con):
+    """v2 -> v3 categories: evidence from the source, then topic.subtype ids. Headlines and posts were filed by kind only
+    (headline.crime); they are filed again by the word in their own text. Safe to run twice."""
+    con.execute("UPDATE events SET evidence = CASE WHEN source = 'gdelt' THEN 'coded' "
+                "WHEN source = 'google-news' OR source LIKE 'rss-%' THEN 'headline' "
+                f"WHEN source IN ({','.join('?' * len(SOCIAL_SOURCES))}) THEN 'social' ELSE 'official' END", SOCIAL_SOURCES)
+    for old, new in (("civil.protest", "unrest.protest"), ("crime.bombing", "conflict.bombing"), ("headline.other", "news.other")):
+        con.execute("UPDATE events SET category = ? WHERE category = ?", (new, old))
+    con.execute("UPDATE events SET category = 'unrest.riot' WHERE category = 'unrest.protest' AND "
+                "((source = 'gdelt' AND detail LIKE 'Coded as: Violent protest or riot%') OR "
+                "(source = 'acled' AND severity IN ('Violent demonstration', 'Mob violence')))")
+    fallback = {"disaster": "disaster.other", "unrest": "unrest.protest", "crime": "crime.other"}
+    rows = con.execute("SELECT rowid, category, title, detail FROM events "
+                       "WHERE category LIKE 'headline.%' OR category LIKE 'social.%'").fetchall()
+    con.executemany("UPDATE events SET category = ? WHERE rowid = ?",
+                    [(word_category(f"{t or ''} {d or ''}", NEWS_WORDS) or fallback.get(c.split(".")[1], "news.other"), i)
+                     for i, c, t, d in rows])
 
 
 def connect(path=None):
@@ -134,7 +180,7 @@ def upsert(con, rows):
     """rows: dicts with any of COLUMNS (source, source_id, category, event_time, lat, lng required).
     Re-ingesting the same source event replaces it."""
     con.executemany(f"INSERT OR REPLACE INTO events ({', '.join(COLUMNS)}) VALUES ({', '.join(':' + c for c in COLUMNS)})",
-                    [DEFAULTS | r for r in rows])
+                    [DEFAULTS | r | {"evidence": evidence_of(r["source"])} for r in rows])
     con.commit()
     return len(rows)
 
@@ -171,12 +217,16 @@ def parse_filters(qs):
     bad = [c for c in cats if c not in CATEGORIES]
     if bad:
         raise ValueError(f"unknown categories: {bad}")
+    evidence = [e for e in one("evidence", "").split(",") if e] or list(EVIDENCE)
+    bad = [e for e in evidence if e not in EVIDENCE]
+    if bad:
+        raise ValueError(f"unknown evidence: {bad}")
     # bbox = west,south,east,north. Leaflet can report longitudes past +-180 when the world wraps.
     # shortcut: clamps to one world copy, so a view straddling the antimeridian shows one side only.
     w, s, e, n = (float(v) for v in one("bbox", "-180,-90,180,90").split(","))
     bbox = (max(w, -180.0), max(s, -90.0), min(e, 180.0), min(n, 90.0))
     zoom = min(max(int(one("zoom", "2")), 0), 20)
-    return {"start": start, "end": end, "tz": tz, "cats": cats, "bbox": bbox, "zoom": zoom}
+    return {"start": start, "end": end, "tz": tz, "cats": cats, "evidence": evidence, "bbox": bbox, "zoom": zoom}
 
 
 def utc_bounds(f):
@@ -189,11 +239,11 @@ def utc_bounds(f):
 def _where(f):
     w, s, e, n = f["bbox"]
     sql = (
-        f"category IN ({','.join('?' * len(f['cats']))}) "
+        f"category IN ({','.join('?' * len(f['cats']))}) AND evidence IN ({','.join('?' * len(f['evidence']))}) "
         "AND event_time >= ? AND event_time < ? "
         "AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?"
     )
-    return sql, [*f["cats"], *utc_bounds(f), s, n, w, e]
+    return sql, [*f["cats"], *f["evidence"], *utc_bounds(f), s, n, w, e]
 
 
 def heatmap(con, f):
@@ -217,14 +267,20 @@ def events(con, f, limit=1000):
 
 
 def meta(con, f=None):
-    """Categories with counts (within f's date range when given, else all stored), plus first/last event time."""
+    """Topics, evidence levels and categories with counts per evidence level (within f's date range when given, else all
+    stored), plus first/last event time."""
     where, args = "", []
     if f:
         where, args = "WHERE event_time >= ? AND event_time < ?", list(utc_bounds(f))
-    counts = dict(con.execute(f"SELECT category, COUNT(*) FROM events {where} GROUP BY 1", args))
+    by = {}
+    for cat, ev, n in con.execute(f"SELECT category, evidence, COUNT(*) FROM events {where} GROUP BY 1, 2", args):
+        by.setdefault(cat, {})[ev] = n
     first, last = con.execute("SELECT MIN(event_time), MAX(event_time) FROM events").fetchone()
     return {
-        "categories": [{"id": k, "label": v, "count": counts.get(k, 0)} for k, v in CATEGORIES.items()],
+        "topics": [{"id": k, "label": v} for k, v in TOPICS.items()],
+        "evidence": [{"id": k, "label": v} for k, v in EVIDENCE.items()],
+        "categories": [{"id": k, "label": v, "topic": k.split(".")[0], "count": sum(by.get(k, {}).values()),
+                        "evidence": by.get(k, {})} for k, v in CATEGORIES.items()],
         "first": first,
         "last": last,
     }

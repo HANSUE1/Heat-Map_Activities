@@ -20,7 +20,7 @@ def gdelt_row(root="14", geo_type="4", lat="10.5", lng="20.5"):
 class Parsers(unittest.TestCase):
     def test_gdelt_keeps_protest_with_city_geo(self):
         e = gdelt.parse_gdelt_row(gdelt_row())
-        self.assertEqual((e["category"], e["lat"], e["event_time"]), ("civil.protest", 10.5, "2026-11-27 15:45:00"))
+        self.assertEqual((e["category"], e["lat"], e["event_time"]), ("unrest.protest", 10.5, "2026-11-27 15:45:00"))
 
     def test_gdelt_drops_other_codes_and_country_centroids(self):
         self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(root="04")))
@@ -32,7 +32,8 @@ class Parsers(unittest.TestCase):
                                                         [*gdelt_row(root=root)[:26], code, *gdelt_row(root=root)[27:]])["category"]
         self.assertEqual(cat("18", "181"), "crime.kidnapping")
         self.assertEqual(cat("18", "1823"), "crime.homicide")
-        self.assertEqual(cat("18", "1831"), "crime.bombing")
+        self.assertEqual(cat("18", "1831"), "conflict.bombing")
+        self.assertEqual(cat("14", "145"), "unrest.riot")
         self.assertEqual(cat("18", "182"), "crime.violent")
         self.assertEqual(cat("17", "173"), "crime.arrest")
         self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(root="17")))  # 171, not an arrest
@@ -141,19 +142,19 @@ class Social(unittest.TestCase):
         statuses = [{"uri": "u1", "url": "https://m.s/@a/1", "created_at": "2026-11-27T10:00:00.000Z",
                      "content": "<p>Big <a href='#'>#flood</a> in Paris &amp; suburbs</p>"},
                     {"uri": "u2", "url": None, "created_at": "2026-11-27T10:00:00.000Z", "content": "<p>no place</p>"}]
-        e, none = social.parse_mastodon(statuses, "social.disaster")
+        e, none = social.parse_mastodon(statuses, "disaster.flood")
         self.assertIsNone(none)
         self.assertEqual((e["title"], e["lat"], e["event_time"], e["category"]),
-                         ("Big #flood in Paris & suburbs", 48.85, "2026-11-27 10:00:00", "social.disaster"))
+                         ("Big #flood in Paris & suburbs", 48.85, "2026-11-27 10:00:00", "disaster.flood"))
 
     def test_bluesky_and_reddit_rows(self):
         (b,) = social.parse_bluesky([{"uri": "at://did:plc:x/app.bsky.feed.post/3kabc", "author": {"handle": "a.bsky.social"},
-                                      "indexedAt": "2026-11-27T10:00:00.123Z", "record": {"text": "Shooting in Paris"}}], "social.crime")
+                                      "indexedAt": "2026-11-27T10:00:00.123Z", "record": {"text": "Shooting in Paris"}}], "crime.violent")
         self.assertEqual(b["url"], "https://bsky.app/profile/a.bsky.social/post/3kabc")
         listing = {"data": {"children": [
             {"data": {"id": "r1", "title": "Protest in Paris", "permalink": "/r/x/1", "created_utc": 1795780800, "over_18": False}},
             {"data": {"id": "r2", "title": "Protest in Paris", "permalink": "/r/x/2", "created_utc": 1795780800, "over_18": True}}]}}
-        (r,) = social.parse_reddit(listing, "social.unrest")
+        (r,) = social.parse_reddit(listing, "unrest.protest")
         self.assertEqual((r["source_id"], r["url"]), ("r1", "https://www.reddit.com/r/x/1"))
 
     def test_telegram_keeps_keyword_posts_only(self):
@@ -163,7 +164,7 @@ class Social(unittest.TestCase):
                 '<time datetime="2026-11-27T10:00:00+00:00"></time></div>')
         (e,) = social.parse_telegram(page)
         self.assertEqual((e["source_id"], e["category"], e["url"], e["title"]),
-                         ("chan/1", "social.disaster", "https://t.me/chan/1", "Earthquake felt in Paris"))
+                         ("chan/1", "disaster.earthquake", "https://t.me/chan/1", "Earthquake felt in Paris"))
 
     def test_facebook_and_instagram_pages(self):
         feed = b"""<rss><channel><title>City Disaster Office</title>
@@ -173,7 +174,7 @@ class Social(unittest.TestCase):
             <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>"""
         (f,) = social.parse_page_feed(feed, "facebook")  # no search word in the second post: dropped
         self.assertEqual((f["source_id"], f["category"], f["event_time"], f["actors"], f["title"]),
-                         ("https://www.facebook.com/p/1", "social.disaster", "2026-11-27 09:00:00", "City Disaster Office",
+                         ("https://www.facebook.com/p/1", "disaster.flood", "2026-11-27 09:00:00", "City Disaster Office",
                           "Flood warning for Paris tonight, stay alert"))
         reply = {"id": "1", "business_discovery": {"username": "cityoffice", "id": "2", "media": {"data": [
             {"id": "a", "caption": "Protest in\nParis today", "timestamp": "2026-11-27T10:00:00+0000",
@@ -181,15 +182,16 @@ class Social(unittest.TestCase):
             {"id": "b", "caption": None, "timestamp": "2026-11-27T10:00:00+0000", "permalink": "https://www.instagram.com/p/b/"}]}}}
         (i,) = social.parse_instagram(reply)
         self.assertEqual((i["source"], i["source_id"], i["category"], i["event_time"], i["actors"], i["title"]),
-                         ("instagram", "https://www.instagram.com/p/a/", "social.unrest", "2026-11-27 10:00:00",
+                         ("instagram", "https://www.instagram.com/p/a/", "unrest.protest", "2026-11-27 10:00:00",
                           "@cityoffice", "Protest in Paris today"))
 
 
-    def test_word_kind_needs_word_start(self):
-        self.assertIsNone(keywords.word_kind("Patriots win in Paris"))  # "riot" inside "patriot"
-        self.assertEqual(keywords.word_kind("Floods hit Paris"), "disaster")
-        self.assertIsNone(keywords.word_kind("Gunman held"))  # news-only word
-        self.assertEqual(keywords.word_kind("Gunman held", keywords.NEWS_WORDS), "crime")
+    def test_word_category_needs_word_start(self):
+        self.assertIsNone(keywords.word_category("Patriots win in Paris"))  # "riot" inside "patriot"
+        self.assertEqual(keywords.word_category("Floods hit Paris"), "disaster.flood")
+        self.assertIsNone(keywords.word_category("Gunman held"))  # news-only word
+        self.assertEqual(keywords.word_category("Gunman held", keywords.NEWS_WORDS), "crime.violent")
+        self.assertEqual(set(keywords.NEWS_WORDS.values()) - set(store.CATEGORIES), set())  # every word files to a real category
 
     def test_news_rss_rdf_and_atom(self):
         rss = b"""<rss><channel>
@@ -201,7 +203,7 @@ class Social(unittest.TestCase):
         </channel></rss>"""
         rows = common.dedup(news.parse_news(rss, "google-news"))  # same headline from two editions: one row
         self.assertEqual([(r["category"], r["event_time"], r["lat"]) for r in rows],
-                         [("headline.disaster", "2026-11-27 10:00:00", 48.85), ("headline.crime", "2026-11-27 10:00:00", 48.85)])
+                         [("disaster.flood", "2026-11-27 10:00:00", 48.85), ("crime.violent", "2026-11-27 10:00:00", 48.85)])
         rdf = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"
                    xmlns:dc="http://purl.org/dc/elements/1.1/"><item><title>Protest in Paris</title><link>https://dw.com/a</link>
                    <dc:date>2026-11-27T11:00:00Z</dc:date></item></rdf:RDF>"""
@@ -209,11 +211,11 @@ class Social(unittest.TestCase):
                    <link href="https://x.org/b"/><updated>2026-11-27T12:00:00+01:00</updated></entry></feed>"""
         (d,) = news.parse_news(rdf, "rss-dw")
         (a,) = news.parse_news(atom, "rss-x")
-        self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "headline.unrest", "2026-11-27 11:00:00"))
+        self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "unrest.protest", "2026-11-27 11:00:00"))
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
         self.assertEqual(next(news.parse_news(rdf, "rss-dw", "DW"))["actors"], "DW")  # outlet name from NEWS_FEEDS
         other = b"<rss><item><title>Budget vote in Paris</title><link>https://x.org/c</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"
-        self.assertEqual(next(news.parse_news(other, "rss-x"))["category"], "headline.other")  # no crisis word: still kept
+        self.assertEqual(next(news.parse_news(other, "rss-x"))["category"], "news.other")  # no crisis word: still kept
         outlet_city = b"""<rss><item><title>Clinic named among best - The Manila Times</title><link>https://g.co/5</link>
           <description>Clinic named among best &lt;font&gt;The Manila Times&lt;/font&gt;</description>
           <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"""
@@ -287,7 +289,7 @@ class History(unittest.TestCase):
         con = store.connect(":memory:")
         now = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
         self.assertEqual(collector.catch_up(con, now), (30, 168))  # empty store: full live window
-        base = {"category": "civil.protest", "lat": 1, "lng": 1, "title": None, "detail": None, "url": None}
+        base = {"category": "unrest.protest", "lat": 1, "lng": 1, "title": None, "detail": None, "url": None}
         store.upsert(con, [{**base, "source": "usgs", "source_id": "a", "event_time": "2026-11-26 12:00:00"},
                            {**base, "source": "gdelt", "source_id": "b", "event_time": "2026-11-28 09:30:00"}])
         self.assertEqual(collector.catch_up(con, now), (3, 4))
@@ -315,7 +317,7 @@ class History(unittest.TestCase):
         r[57] = "https://example.com/news/thousands-march-in-kyiv-today"
         e = gdelt.parse_gdelt_row(r, gdelt.GDELT1)
         self.assertEqual((e["category"], e["event_time"], e["time_precision"], e["time_kind"], e["lat"], e["title"]),
-                         ("civil.protest", "2015-03-01 12:00:00", "day", "reported", 50.4, "Thousands march in kyiv today"))
+                         ("unrest.protest", "2015-03-01 12:00:00", "day", "reported", 50.4, "Thousands march in kyiv today"))
         self.assertEqual((e["place"], e["severity"]), ("Kyiv", "12 articles, 4 sources"))
         r[1] = "20100101"  # an article looking back at 2010: not a current event
         self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
@@ -341,10 +343,10 @@ class Store(unittest.TestCase):
         self.con = store.connect(":memory:")
         base = {"source": "t", "title": None, "detail": None, "url": None}
         store.upsert(self.con, [
-            {**base, "source_id": "1", "category": "civil.protest", "event_time": "2026-11-20 10:00:00", "lat": 10.01, "lng": 20.01},
-            {**base, "source_id": "2", "category": "civil.protest", "event_time": "2026-11-20 23:59:59", "lat": 10.02, "lng": 20.02},
+            {**base, "source_id": "1", "category": "unrest.protest", "event_time": "2026-11-20 10:00:00", "lat": 10.01, "lng": 20.01},
+            {**base, "source_id": "2", "category": "unrest.protest", "event_time": "2026-11-20 23:59:59", "lat": 10.02, "lng": 20.02},
             {**base, "source_id": "3", "category": "disaster.flood", "event_time": "2026-11-21 00:00:00", "lat": 10.0, "lng": 20.0},
-            {**base, "source_id": "1", "category": "civil.protest", "event_time": "2026-11-20 10:00:00", "lat": 10.01, "lng": 20.01},
+            {**base, "source_id": "1", "category": "unrest.protest", "event_time": "2026-11-20 10:00:00", "lat": 10.01, "lng": 20.01},
         ])
 
     def tearDown(self):
@@ -366,10 +368,10 @@ class Store(unittest.TestCase):
         import sqlite3
         con = sqlite3.connect(":memory:")
         con.execute("CREATE TABLE events (source, source_id, category, event_time, lat, lng, title, detail, url)")
-        con.execute("INSERT INTO events VALUES ('t', '1', 'civil.protest', '2026-01-01 00:00:00', 1, 1, 'x', 'y', 'z')")
+        con.execute("INSERT INTO events VALUES ('t', '1', 'unrest.protest', '2026-01-01 00:00:00', 1, 1, 'x', 'y', 'z')")
         store._migrate(con)
         self.assertEqual(con.execute("SELECT COUNT(*) FROM events_v1").fetchone()[0], 1)
-        store.upsert(con, [{"source": "t", "source_id": "2", "category": "civil.protest", "event_time": "2026-01-01 00:00:00",
+        store.upsert(con, [{"source": "t", "source_id": "2", "category": "unrest.protest", "event_time": "2026-01-01 00:00:00",
                             "lat": 1, "lng": 1}])
         self.assertEqual(con.execute("SELECT time_kind, time_precision, located FROM events").fetchone(), ("occurred", "exact", "point"))
         con.close()
@@ -379,7 +381,7 @@ class Store(unittest.TestCase):
         path = os.path.join(tempfile.mkdtemp(), "old.db")
         old = sqlite3.connect(path)
         old.execute("CREATE TABLE events (source, source_id, category, event_time, lat, lng, title, detail, url)")
-        old.executemany("INSERT INTO events VALUES ('t', ?, 'civil.protest', '2026-01-01 00:00:00', 1, 1, 'x', 'y', 'z')",
+        old.executemany("INSERT INTO events VALUES ('t', ?, 'unrest.protest', '2026-01-01 00:00:00', 1, 1, 'x', 'y', 'z')",
                         [(str(i),) for i in range(50)])
         old.commit()
         old.close()
@@ -402,7 +404,7 @@ class Store(unittest.TestCase):
     def test_meta_counts_within_range(self):
         m = store.meta(self.con, self.f(start="2026-11-21", end="2026-11-21"))
         counts = {c["id"]: c["count"] for c in m["categories"]}
-        self.assertEqual((counts["civil.protest"], counts["disaster.flood"]), (0, 1))
+        self.assertEqual((counts["unrest.protest"], counts["disaster.flood"]), (0, 1))
 
     def test_upsert_dedups_by_source_id(self):
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM events").fetchone()[0], 3)
@@ -420,9 +422,40 @@ class Store(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.f(**qs)
 
+    def test_evidence_comes_from_the_source_and_filters(self):
+        base = {"category": "conflict.armed", "event_time": "2026-11-22 10:00:00", "lat": 30, "lng": 30}
+        store.upsert(self.con, [{**base, "source": s, "source_id": s} for s in ("gdelt", "rss-bbc", "google-news", "mastodon", "usgs")])
+        ev = dict(self.con.execute("SELECT source, evidence FROM events WHERE event_time = '2026-11-22 10:00:00'"))
+        self.assertEqual(ev, {"gdelt": "coded", "rss-bbc": "headline", "google-news": "headline", "mastodon": "social", "usgs": "official"})
+        day = {"start": "2026-11-22", "end": "2026-11-22"}
+        self.assertEqual(sum(c[2] for c in store.heatmap(self.con, self.f(**day, evidence="official,coded"))), 2)
+        armed = next(c for c in store.meta(self.con, self.f(**day))["categories"] if c["id"] == "conflict.armed")
+        self.assertEqual((armed["topic"], armed["count"], armed["evidence"]["headline"]), ("conflict", 5, 2))
+        with self.assertRaises(ValueError):
+            self.f(evidence="rumour")
+
+    def test_v2_rows_are_refiled_by_topic(self):
+        import sqlite3
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE events (source, source_id, category, event_time, time_kind, title, detail, severity, lat, lng)")
+        con.executemany("INSERT INTO events VALUES (?, ?, ?, '2026-01-01 00:00:00', 'reported', ?, ?, NULL, 1, 1)", [
+            ("rss-bbc", "1", "headline.crime", "Gunman kills two in Paris", None),
+            ("rss-bbc", "2", "headline.crime", "Two held in Paris", None),  # no word left: the old kind decides
+            ("mastodon", "3", "social.disaster", "Big flood in Paris", None),
+            ("google-news", "4", "headline.other", "Budget vote", None),
+            ("gdelt", "5", "civil.protest", "x", "Coded as: Violent protest or riot"),
+            ("gdelt", "6", "crime.bombing", "x", None)])
+        con.execute("PRAGMA user_version = 2")
+        store._migrate(con)
+        self.assertEqual(con.execute("SELECT category, evidence FROM events ORDER BY source_id").fetchall(),
+                         [("crime.violent", "headline"), ("crime.other", "headline"), ("disaster.flood", "social"),
+                          ("news.other", "headline"), ("unrest.riot", "coded"), ("conflict.bombing", "coded")])
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], store.SCHEMA_VERSION)
+        con.close()
+
     def test_meta_counts(self):
         m = store.meta(self.con)
-        self.assertEqual({c["id"]: c["count"] for c in m["categories"]}["civil.protest"], 2)
+        self.assertEqual({c["id"]: c["count"] for c in m["categories"]}["unrest.protest"], 2)
         self.assertEqual(date.fromisoformat(m["last"][:10]), date(2026, 11, 21))
 
 

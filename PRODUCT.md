@@ -25,7 +25,7 @@ Runs locally: `python ingest.py --every 5` fills `events.db`, and `python server
 Used on desktop for long monitoring sessions, and on phones for quick checks.
 
 ## Capabilities and Constraints
-- Filters: date range (24 h, 7 days, 30 days or custom), categories grouped as natural hazards, crime, unrest and conflict, news headlines and social media posts.
+- Filters on two axes: what happened (natural hazards, conflict & security, civil unrest, crime & policing, general news, each with types) and how we know (official & measured, news headline, machine-coded news, social post). Plus date range (24 h, 7 days, 30 days, all or custom) and four named views.
 - The heat layer is aggregated on the server per zoom. From zoom 6, events are also drawn as dots. "Reports in view" lists the newest 100 events in the current view.
 - Machine-coded and keyword-matched sources (GDELT, headlines, social posts) are noisy, and places found from city names can be wrong. The UI must show the source and how each report was placed, and must not present these as verified.
 - No build step: plain HTML, CSS and JS served from `static/`, with Leaflet and leaflet.heat from a CDN.

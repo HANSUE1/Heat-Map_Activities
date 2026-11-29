@@ -17,11 +17,11 @@ colors:
   band-4-lime: "#d9f542"
   band-5-amber: "#ffab2e"
   band-6-red: "#ff3b5c"
-  group-hazards: "#f0a35e"
-  group-crime: "#f07178"
-  group-unrest: "#c792ea"
-  group-headlines: "#82aaff"
-  group-social: "#7fdbca"
+  topic-hazards: "#f0a35e"
+  topic-conflict: "#c792ea"
+  topic-unrest: "#7fdbca"
+  topic-crime: "#f07178"
+  topic-news: "#82aaff"
 typography:
   title:
     fontFamily: "Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, Helvetica Neue, sans-serif"
@@ -70,12 +70,12 @@ components:
   segment-selected:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.text}"
-  group-chip:
+  topic-chip:
     backgroundColor: "{colors.sunken}"
     textColor: "{colors.muted}"
     rounded: "{rounded.pill}"
     padding: "4px 10px 4px 9px"
-  group-chip-on:
+  topic-chip-on:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.text}"
   date-input:
@@ -100,7 +100,7 @@ components:
 ## Overview
 
 A working map for analysts and responders on long monitoring sessions. Density is read the way a seismic intensity map is read: six discrete bands rather than a soft blur, so "how busy" has an answer at a glance.
-The shell is graphite with 1px hairlines and almost no ornament. Colour does three jobs only: the band ramp owns density, five muted group colours own categories, and signal cyan owns focus and selection.
+The shell is graphite with 1px hairlines and almost no ornament. Colour does three jobs only: the band ramp owns density, five muted topic colours own what happened, four shapes own how we know, and signal cyan owns focus and selection.
 Numbers are measurements, so they are set in tabular monospace and line up in columns.
 
 ## Colors
@@ -109,7 +109,8 @@ Numbers are measurements, so they are set in tabular monospace and line up in co
 - **Band ramp** (`band-1-cobalt` to `band-6-red`): the only colours allowed to mean density. The heat layer gradient is built from these six tokens with hard stops, and the scale strip shows the same six.
 
 ### Secondary
-- **Group marks** (`group-hazards`, `group-crime`, `group-unrest`, `group-headlines`, `group-social`): one per category group, used as the same dot on the map, on the group chips, in the layer list and in the report feed.
+- **Topic marks** (`topic-hazards`, `topic-conflict`, `topic-unrest`, `topic-crime`, `topic-news`; CSS `--t-*`): one colour per topic (what happened), the same on the map, the topic chips, the grid and the feed.
+- **Evidence marks** (how we know) are shapes, not colours: solid dot official & measured, ring news headline, dashed ring machine-coded news, small ring social post. On the map and in the feed the shape takes the topic colour; on chips and grid heads it is text or muted.
 
 ### Tertiary
 - **Signal cyan** (`signal-cyan`): focus rings, checkboxes, links, the active bubble border and text selection.
@@ -119,7 +120,7 @@ Numbers are measurements, so they are set in tabular monospace and line up in co
 
 ### Named Rules
 - **The Band Rule:** density is never drawn in a smooth gradient. Six bands, hard edges, same order everywhere.
-- **The One Mark Rule:** a category group has one dot, identical at every size and place.
+- **The One Mark Rule:** a topic has one colour and an evidence level one shape, identical at every size and place. Colour never encodes evidence.
 
 ## Typography
 
@@ -131,7 +132,7 @@ System UI sans for all text: the Operate surface reads best in the platform's ow
 ## Layout
 
 - Map: Esri satellite imagery, dimmed so the bands read on top, with place labels above the heat. One world only: no repeated copies, panning stops at the edges, and the minimum zoom keeps the world filling the window.
-- Desktop: full-bleed map. Floating 360px full-height panel top-left: header (title and status, source health, Live, fold), a fixed filter block (time range, five group chips, a one-line summary with Edit layers and Reset), then the report feed, which fills the rest and scrolls on its own. The start view is shifted right by half the panel so the world's centre is in the visible part. Scale strip 320px bottom-right. Zoom control top-right.
+- Desktop: full-bleed map. Floating 360px full-height panel top-left: header (title and status, source health, Live, fold), a fixed filter block (View menu, time range, "What happened" with five topic chips, "How we know" with four evidence chips, a one-line summary with Edit and Reset), then the report feed, which fills the rest and scrolls on its own. The start view is shifted right by half the panel so the world's centre is in the visible part. Scale strip 320px bottom-right. Zoom control top-right.
 - Sources are not a tab: the header's health pill ("17/20", red dot when a source failed) opens them in a popover over the panel.
 - Phone (≤640px): the panel is a bottom sheet at three heights, changed by the chevron or a swipe on its header: peek (the start: header, feed title and the newest report), half (60vh: filters and feed) and full (Edit layers). The map's bottom controls follow the sheet's top. The scale strip sits at the top and steps aside while a popup is open.
 - Map numbers: only the 10 busiest areas in view (not under the panel) carry a count bubble; the rest are 12px rings with the count on hover. Bubbles never compete with place labels.
@@ -143,7 +144,7 @@ Two levels, both soft and offset: the panel (`0 16px 40px rgba(0,0,0,.5)`) and f
 
 ## Shapes
 
-Small radii throughout: 6px controls, 8px groups and buttons, 12px floating surfaces and popups, pill for the Live chip, the health pill and the group chips. Dots are circles with a 2px ground-coloured ring so they separate from the heat.
+Small radii throughout: 6px controls, 8px groups and buttons, 12px floating surfaces and popups, pill for the Live chip, the health pill and the topic and evidence chips. Dots are circles with a 2px ground-coloured ring so they separate from the heat.
 
 ## Components
 
@@ -153,14 +154,18 @@ Small radii throughout: 6px controls, 8px groups and buttons, 12px floating surf
 
 ### Chips
 - `Live` chip: mint, pill-shaped. It pulses once only when a refresh brings new reports, and turns grey with "Paused" while a popup is open.
-- Group chips: one per category group, a toggle button (`aria-pressed` true, mixed or false). On is raised; partly on shows a half dot; off dims the dot and drops the count. A click turns the whole group on, or off when it is already all on.
+- Topic chips: one per topic, a toggle button (`aria-pressed` true, mixed or false). On is raised; partly on shows a half dot; off dims the dot and drops the count. A click turns the whole topic on, or off when it is already all on.
+- Evidence chips: one per evidence level, its shape in front, `aria-pressed` true or false. The count is what that level holds for the topics that are on. On phones each chip row is one line that scrolls sideways.
 - Tags: `New` (lime fill) for reports since the last live refresh. `Approx. place` (outline) for reports located from a city name rather than coordinates. Sentence case, 12px sans.
 
 ### Inputs / Fields
 - Date inputs on the sunken step, mono numerals, dark colour scheme.
 
 ### Navigation
-- No tabs. Filters stay visible above the feed, so the feed never hides what produced it. The full layer list opens in place under the chips ("Edit layers" / "Done"); each row has an "Only" action (on hover or focus, always on touch screens).
+- No tabs. Filters stay visible above the feed, so the feed never hides what produced it.
+- View menu (native select): All reports, Disasters in the last 24 h, Official sources only, Conflict and unrest. Any change by hand shows "Custom"; Reset returns to All reports.
+- "Edit" / "Done" opens the grid in place of the feed: one row per topic (a fold) and per type, one 40px column per evidence level headed by its shape, counts in every cell, cells outside the filter in muted text. Each type row has a checkbox and an "Only" action (on hover or focus, always on touch screens).
+- The summary line names what is on in words: "7 days · conflict, unrest only · coded news, posts off".
 
 ### Density scale (signature)
 - Six band swatches with "Fewer / Relative density, log scale / More" beneath, plus the zoom hint. It states only relative density, never counts per band.

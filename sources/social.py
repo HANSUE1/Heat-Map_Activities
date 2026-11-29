@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from .common import dedup, get, iso, strip_html, ts
-from .keywords import SOCIAL_WORDS, word_kind
+from .keywords import SOCIAL_WORDS, word_category
 from .news import parse_feed
 from .places import locate
 
@@ -40,8 +40,8 @@ def fetch_mastodon():
     rows, errors = [], []
     for base in MASTODON:
         try:
-            for w, kind in SOCIAL_WORDS.items():
-                rows += parse_mastodon(json.loads(get(f"{base}/api/v1/timelines/tag/{w}?limit=40", tries=1)), f"social.{kind}")
+            for w, cat in SOCIAL_WORDS.items():
+                rows += parse_mastodon(json.loads(get(f"{base}/api/v1/timelines/tag/{w}?limit=40", tries=1)), cat)
         except Exception as e:  # skip this instance, keep the others
             errors.append(f"{base}: {type(e).__name__}: {e}")
     if errors and len(errors) == len(MASTODON):
@@ -66,9 +66,9 @@ def fetch_bluesky(handle, app_password):
     jwt = json.loads(get("https://bsky.social/xrpc/com.atproto.server.createSession", tries=1, data=body,
                          headers={"Content-Type": "application/json"}))["accessJwt"]
     auth = {"Authorization": f"Bearer {jwt}"}
-    return dedup(r for w, kind in SOCIAL_WORDS.items() for r in parse_bluesky(json.loads(get(
+    return dedup(r for w, cat in SOCIAL_WORDS.items() for r in parse_bluesky(json.loads(get(
         f"https://bsky.social/xrpc/app.bsky.feed.searchPosts?{urlencode({'q': w, 'sort': 'latest', 'limit': 100})}",
-        headers=auth))["posts"], f"social.{kind}"))
+        headers=auth))["posts"], cat))
 
 
 def parse_reddit(listing, cat):
@@ -87,9 +87,9 @@ def fetch_reddit(client_id, secret):
     token = json.loads(get("https://www.reddit.com/api/v1/access_token", tries=1, data=b"grant_type=client_credentials",
                            headers={"Authorization": f"Basic {basic}"}))["access_token"]
     auth = {"Authorization": f"Bearer {token}"}
-    return dedup(r for w, kind in SOCIAL_WORDS.items() for r in parse_reddit(json.loads(get(
+    return dedup(r for w, cat in SOCIAL_WORDS.items() for r in parse_reddit(json.loads(get(
         f"https://oauth.reddit.com/search?{urlencode({'q': w, 'sort': 'new', 't': 'week', 'limit': 100})}",
-        headers=auth)), f"social.{kind}"))
+        headers=auth)), cat))
 
 
 def parse_telegram(page):
@@ -99,9 +99,9 @@ def parse_telegram(page):
         m = re.search(r'class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', chunk, re.S)
         when = re.search(r'<time datetime="([^"]+)"', chunk)
         text = strip_html(m.group(1)) if m else ""
-        kind = word_kind(text)
-        if kind and when:
-            yield social_row("telegram", post, f"social.{kind}", ts(datetime.fromisoformat(when.group(1))), text,
+        cat = word_category(text)
+        if cat and when:
+            yield social_row("telegram", post, cat, ts(datetime.fromisoformat(when.group(1))), text,
                              f"https://t.me/{post}", chunk, post.split("/")[0])
 
 
@@ -115,9 +115,9 @@ def parse_page_feed(xml, source):
     page = (ET.fromstring(xml).findtext(".//{*}title") or "").strip() or None  # the feed's own title: the page's name
     for title, link, when, summary in parse_feed(xml):
         text = summary if len(summary) > len(title) else " ".join(title.split())  # bridges cut the title, the summary has the post
-        kind = word_kind(text)
-        if kind:
-            yield social_row(source, link or text[:200], f"social.{kind}", when, text, link, link, page)
+        cat = word_category(text)
+        if cat:
+            yield social_row(source, link or text[:200], cat, when, text, link, link, page)
 
 
 def fetch_page_feeds(source, urls):
@@ -140,9 +140,9 @@ def parse_instagram(reply):
     bd = reply["business_discovery"]
     for m in (bd.get("media") or {}).get("data", []):
         text = " ".join((m.get("caption") or "").split())
-        kind = word_kind(text)
-        if kind:
-            yield social_row("instagram", m["permalink"], f"social.{kind}",
+        cat = word_category(text)
+        if cat:
+            yield social_row("instagram", m["permalink"], cat,
                              ts(datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z")), text, m["permalink"],
                              author="@" + bd["username"])
 

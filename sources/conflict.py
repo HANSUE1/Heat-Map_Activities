@@ -14,7 +14,7 @@ ACLED_TOKEN = "https://acleddata.com/oauth/token"
 ACLED_READ = "https://acleddata.com/api/acled/read"
 # Strategic developments (agreements, arrests, looting, troop movements) are not violence on the ground: skipped
 ACLED_CATS = {"Battles": "conflict.armed", "Explosions/Remote violence": "conflict.armed",
-              "Violence against civilians": "conflict.mass_violence", "Protests": "civil.protest", "Riots": "civil.protest"}
+              "Violence against civilians": "conflict.mass_violence", "Protests": "unrest.protest", "Riots": "unrest.riot"}
 _tokens = {}  # email -> (access token, monotonic expiry); a token lasts 24 h
 
 

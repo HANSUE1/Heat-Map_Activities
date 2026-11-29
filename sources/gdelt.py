@@ -12,7 +12,7 @@ from .common import get, noon, ts
 
 # CAMEO root event codes in GDELT. Root 18 (assault) is split by sub-code in gdelt_category.
 GDELT_CATS = {
-    "14": "civil.protest",
+    "14": "unrest.protest",
     "19": "conflict.armed",
     "20": "conflict.mass_violence",
 }
@@ -22,7 +22,7 @@ GDELT_ASSAULT = (  # CAMEO 18x sub-codes; anything else under 18 stays crime.vio
     ("181", "crime.kidnapping"),  # abduct, hijack, take hostage
     ("1821", "crime.sexual"),
     ("1823", "crime.homicide"),   # kill by physical assault
-    ("183", "crime.bombing"),     # suicide, car and other non-military bombing
+    ("183", "conflict.bombing"),  # suicide, car and other non-military bombing
     ("185", "crime.homicide"),    # attempted assassination
     ("186", "crime.homicide"),    # assassinate
 )
@@ -40,6 +40,8 @@ def gdelt_category(root, code):
         return next((cat for prefix, cat in GDELT_ASSAULT if code.startswith(prefix)), "crime.violent")
     if code.startswith("173"):  # coerce > arrest, detain or charge with legal action
         return "crime.arrest"
+    if code.startswith("145"):  # violent protest or riot
+        return "unrest.riot"
     return GDELT_CATS.get(root)
 
 
