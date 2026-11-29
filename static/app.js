@@ -5,7 +5,6 @@ const LIVE_MS = 60e3;       // re-pull the view this often; run `python ingest.p
 // Every report has a topic (what happened) and an evidence level (how we know); both lists come from /api/meta.
 const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', news: 'News' };
 const EV_CHIP = { official: 'Official', headline: 'Headlines', coded: 'Coded news', social: 'Posts' };
-const EV_TAG = { headline: 'Headline', coded: 'Coded', social: 'Post' };  // official reports carry no tag
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -55,15 +54,14 @@ const fitWorld = () => map.setMinZoom(Math.ceil(Math.log2(Math.max(map.getSize()
 fitWorld();
 map.on('resize', fitWorld);
 map.setView([20, 0], Math.max(2, map.getMinZoom()));
-// on desktop the panel covers the left 372px: shift the world so its centre sits in the visible part
-if (!phone.matches) map.panBy([-(360 + 12) / 2, 0], { animate: false });
 L.control.zoom({ position: 'topright' }).addTo(map);
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
-const attribution = 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+const attribution = 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community';
 const tiles = { maxZoom: 16, noWrap: true, bounds: WORLD };
-L.tileLayer(ESRI, { ...tiles, style: 'World_Imagery', attribution, className: 'base-tiles' }).addTo(map);
+// a light grey canvas: the data is the only colour on the page
+L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Light_Gray_Base', attribution }).addTo(map);
 map.createPane('labels').style.zIndex = 450;  // above the heat canvas (overlay pane, 400), below markers (600)
-L.tileLayer(ESRI, { ...tiles, style: 'Reference/World_Boundaries_and_Places', pane: 'labels' }).addTo(map);
+L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Light_Gray_Reference', pane: 'labels' }).addTo(map);
 
 // The heat is drawn in six hard-edged bands, the same six as the scale strip.
 const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));
@@ -92,11 +90,10 @@ function drawBubbles(cells) {
   }
   // only the busiest areas get a number; the rest are small marks with the count on hover, so place names stay readable
   // areas under the desktop panel don't take one of the labels
-  const covered = phone.matches || $('panel').classList.contains('collapsed') ? 0 : $('panel').getBoundingClientRect().right;
   let labelled = 0;
   [...bins.values()].sort((a, b) => b.n - a.n).forEach(b => {
     const at = map.unproject([b.x / b.n, b.y / b.n], z);
-    const top = labelled < BUBBLES_LABELLED && map.latLngToContainerPoint(at).x > covered + 28 && ++labelled > 0;
+    const top = labelled < BUBBLES_LABELLED && ++labelled > 0;
     const size = top ? Math.round(22 + 5 * Math.log10(b.n)) : 12;
     L.marker(at, { title: `${b.n.toLocaleString()} events. Select to zoom in.`, alt: `${b.n} events`, zIndexOffset: top ? 1000 : 0,
                    icon: L.divIcon({ className: top ? 'bubble num' : 'bubble minor', html: top ? compact.format(b.n) : '', iconSize: [size, size] }) })
@@ -210,10 +207,17 @@ function popup(e) {
 // outlet feeds are stored as "rss-<key>"; the outlet's own name is in actors
 const sourceName = e => e.source.startsWith('rss-') ? e.actors || 'News feed' : sourceInfo(e.source)[0];
 const short = (s, max = 60) => s && s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;  // alerts can name 20 provinces
-// popups open clear of what floats over the map: the panel on desktop; the scale strip and the sheet on phones
+// popups open clear of what floats over the map: the legend on desktop; the legend and the wire sheet on phones
 const popupOpts = () => phone.matches
   ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 110], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
-  : { autoPanPaddingTopLeft: [$('panel').getBoundingClientRect().right + 10, 10], autoPanPaddingBottomRight: [10, 10] };
+  : { autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, 16] };
+// a wire dateline: the place in capitals (its first part only, alerts can name 20 provinces), else the country
+const dateline = e => {
+  const first = (e.place || '').split(/[,;]| - /)[0].trim();
+  const usable = first && first.length <= 32 && !first.includes(':');  // an alert's area list is not a dateline
+  return short(usable ? first : e.country || first || 'Location withheld', 40).toUpperCase();
+};
+const zulu = e => e.time_precision === 'exact' ? `${e.event_time.slice(11, 16)}Z` : e.event_time.slice(5, 10).replace('-', '/');
 const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
 let shownKeys = new Set(), shownNewest = '';
 function renderReports(all, live) {
@@ -229,14 +233,16 @@ function renderReports(all, live) {
   $('reports-count').textContent = evs.length > n ? `Showing the newest ${n}.` : '';
   if (!evs.length) list.append(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
   for (const e of evs.slice(0, n)) {
-    const dot = evMark(e.evidence, color(e.category));
-    const meta = el('small', {}, el('span', { className: 'num', textContent: since(e), title: when(e) }),
-                    el('span', { textContent: [short(e.place), labels[e.category], sourceName(e)].filter(Boolean).join(' · ') }));
-    if (isNew(e)) { meta.prepend(el('span', { className: 'tag new', textContent: 'New' })); arrived = true; }
-    if (EV_TAG[e.evidence]) meta.append(el('span', { className: 'tag', textContent: EV_TAG[e.evidence], title: evLabels[e.evidence] }));
-    if (e.deaths) meta.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
-    if (e.located === 'name') meta.append(el('span', { className: 'tag', textContent: 'Approx. place', title: LOCATED.name }));
-    const b = el('button', { type: 'button', className: 'report' }, dot, el('span', {}, el('b', { textContent: e.title || labels[e.category] }), meta));
+    const kind = el('span', { className: 'kind', textContent: labels[e.category] });
+    kind.style.setProperty('--c', color(e.category));
+    const slug = el('span', { className: 'slug' }, el('span', { className: 'dateline', textContent: dateline(e) }), ' — ', kind);
+    const line = el('span', { className: 'line' },
+                    el('time', { className: 'num', textContent: `${zulu(e)} · ${since(e)}`, title: when(e) }),
+                    el('span', { className: 'sourcing' }, evMark(e.evidence, color(e.category)), `${evLabels[e.evidence] || e.evidence} · ${sourceName(e)}`));
+    if (isNew(e)) { slug.prepend(el('span', { className: 'tag new', textContent: 'New' })); arrived = true; }
+    if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
+    if (e.located === 'name') line.append(el('span', { className: 'tag', textContent: 'Approx. place', title: LOCATED.name }));
+    const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: e.title || labels[e.category] }), line);
     b.addEventListener('click', () => {
       if (phone.matches) setCollapsed(true);
       map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10));
@@ -630,7 +636,6 @@ $('edit-layers').addEventListener('click', () => {
   const open = $('cats').hidden;
   $('cats').hidden = !open;
   $('panel').classList.toggle('editing', open);  // the grid takes the feed's room until Done
-  if (phone.matches) setSheet(open ? 'full' : 'half');
   $('edit-layers').setAttribute('aria-expanded', String(open));
   $('edit-layers').textContent = open ? 'Done' : 'Edit';
 });
@@ -645,8 +650,8 @@ if (wantCountry) Places.load().then(fs => {
   if (!f) return;
   L.geoJSON(f, { interactive: false, style: { color: token('--accent'), weight: 1.5, dashArray: '5 4', fill: false } }).addTo(map);
   const panel = $('panel').getBoundingClientRect();
-  map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 120], paddingBottomRight: [16, panel.height + 16] }
-                                                 : { paddingTopLeft: [panel.right + 24, 24], paddingBottomRight: [24, 24] });
+  map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, panel.height + 16] }
+                                                 : { padding: [32, 32] });
   $('place-name').textContent = f.properties.name;
   document.title = `${f.properties.name} · Event Heat Map`;
   $('place-change').textContent = 'Change';
@@ -672,3 +677,11 @@ setInterval(() => {
   clearTimeout(timer);
   load(true);
 }, LIVE_MS);
+
+// ---- masthead search: Enter or the highlighted name opens that country's view
+const pickCountry = Places.attachSearch($('q'), $('q-list'));
+$('find').addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('q').value.trim() && !await pickCountry()) $('q').setCustomValidity('No country by that name'), $('q').reportValidity();
+});
+$('q').addEventListener('input', () => $('q').setCustomValidity(''));

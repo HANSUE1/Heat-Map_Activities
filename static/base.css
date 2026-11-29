@@ -1,72 +1,85 @@
-/* Shared by every page: type, design tokens, focus and selection, the evidence marks, buttons and the country search. */
+/* Wire desk: shared by every page. Newsprint ground, white sheets, black ink; colour belongs to the data alone,
+   plus one flash red for live, new and urgent. Selection is inversion: a black block with white type. */
 
-/* Mona Sans (SIL OFL 1.1, fonts/OFL.txt), served from this folder. One variable file carries width, optical size
-   and weight: text, panel titles and the landing's display lines are the same family at different widths. */
-@font-face { font-family: "Mona Sans"; src: url("fonts/MonaSansVF.woff2") format("woff2");
-             font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
-@font-face { font-family: "Mona Sans Mono"; src: url("fonts/MonaSansMonoVF.woff2") format("woff2");
-             font-weight: 200 900; font-display: swap; }
+/* Schibsted Grotesk (SIL OFL 1.1, fonts/OFL.txt), a newspaper house face, served from this folder. Latin subset. */
+@font-face { font-family: "Schibsted Grotesk"; src: url("fonts/SchibstedGrotesk.woff2") format("woff2");
+             font-weight: 400 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Schibsted Grotesk"; src: url("fonts/SchibstedGrotesk-Italic.woff2") format("woff2");
+             font-weight: 400 900; font-style: italic; font-display: swap; }
 
 :root {
-  /* ink: near-black with a faint violet cast, so the grounds sit with the heat ramp instead of against it */
-  --ground: #0a0b10; --panel: rgba(16, 17, 25, .95); --raised: #191a24; --sunken: #07080c;
-  --line: #24252f; --line-strong: #363846; --text: #eeedf3; --soft: #c9c8d6; --muted: #9d9db0;
-  /* glacier: focus, selection, links and the primary action; the one cool light in a warm ramp */
-  --accent: #a9d6f2; --accent-hover: #c8e5f8;
-  --ok: #8fd3a6; --danger: #f08a7e;
-  /* the six density bands, indigo to white-hot gold, rising in lightness; app.js builds the heat gradient from these */
-  --b1: #5b55d6; --b2: #8f58d4; --b3: #c75cb6; --b4: #ec6b8a; --b5: #f69a68; --b6: #fde094;
-  /* topics: one colour per topic, the same on the map, on the chips, in the grid and in the feed.
-     General news is a neutral: it is context, not an event. */
-  --t-disaster: #e7a86a; --t-conflict: #c79be8; --t-unrest: #78cfc4; --t-crime: #ee7f70; --t-news: #b4b2c6;
-  --sans: "Mona Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
-  --mono: "Mona Sans Mono", "Cascadia Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
-  --ease: cubic-bezier(.16, 1, .3, 1);
-  --lift: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 18px 44px rgba(3, 3, 8, .55);  /* panels: a top hairline of light, a soft drop */
+  --ground: #efefec;  --paper: #ffffff;  --tint: #f6f6f3;              /* newsprint, the white sheet, a hover wash */
+  --ink: #111111;  --ink-2: #3a3a3a;  --ink-3: #686868;                /* type: ink, secondary, muted (5.4:1 on white) */
+  --rule: #d8d8d2;  --rule-strong: #a8a8a1;                             /* hairlines; the heavy rules are ink */
+  --flash: #e2001a;  --ok: #1d7a45;  --danger: #c4122f;                 /* live and new; healthy; failed and deaths */
+  /* density bands, straw to aubergine: darker means more, on the light map and in greyscale */
+  --b1: #f4cf62; --b2: #f2a23a; --b3: #e66a2c; --b4: #cc2f2f; --b5: #92173f; --b6: #47092b;
+  /* topics, one colour each, set dark enough to read on white and on the grey map */
+  --t-disaster: #9c600b; --t-conflict: #6b3fc4; --t-unrest: #0e7c86; --t-crime: #c2304f; --t-news: #5b6675;
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --lift: 0 1px 0 rgba(17, 17, 17, .06), 0 14px 32px rgba(17, 17, 17, .14);  /* dropdowns and popovers */
+  /* names the scripts and older rules read */
+  --text: var(--ink); --muted: var(--ink-3); --line: var(--rule); --line-strong: var(--rule-strong);
+  --accent: var(--ink); --panel: var(--paper); --raised: var(--tint); --sunken: var(--paper);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ground); }
-body { font: 14px/1.5 var(--sans); font-optical-sizing: auto; letter-spacing: -.003em; color: var(--text);
-       -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { font: 14px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-::selection { background: rgba(169, 214, 242, .3); color: #fff; }
-* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-.num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+::selection { background: var(--ink); color: #fff; }
+* { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+.num { font-variant-numeric: tabular-nums lining-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* evidence marks: solid = official, ring = headline, dashed ring = machine-coded news, small ring = social post.
-   The same four shapes are drawn on the map (dotStyle in app.js). --c is the topic colour, or the text colour on chips. */
-.ev { --c: var(--muted); display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+   The same four shapes are drawn on the map (dotStyle in app.js). --c is the topic colour, or ink on chips. */
+.ev { --c: var(--ink-3); display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .ev[data-ev="official"] { background: var(--c); }
 .ev[data-ev="headline"] { border: 2px solid var(--c); }
 .ev[data-ev="coded"] { border: 2px dashed var(--c); }
 .ev[data-ev="social"] { width: 7px; height: 7px; margin: 1px; border: 1.5px solid var(--c); }
 
-/* buttons: primary is glacier on ink; the rest are raised with a hairline */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
-       border: 1px solid var(--line-strong); border-radius: 10px; background: var(--raised); color: var(--text);
-       font: 600 14px var(--sans); font-stretch: 104%; letter-spacing: .005em; text-decoration: none; white-space: nowrap;
-       cursor: pointer; transition: background-color .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease); }
-.btn:hover { border-color: var(--muted); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--ground);
-               box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 8px 24px rgba(169, 214, 242, .14); }
-.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+/* the masthead: one white bar, a heavy ink rule under it, on every page */
+.masthead { position: relative; z-index: 1100; display: flex; align-items: center; gap: 22px; min-height: 58px; padding: 0 20px;
+            background: var(--paper); border-bottom: 2px solid var(--ink); }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 850; letter-spacing: -.015em;
+            text-decoration: none; white-space: nowrap; }
+.flash-dot { width: 10px; height: 10px; background: var(--flash); border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 4.5px var(--ink); }
+.nav { display: flex; gap: 2px; }
+.nav a { padding: 7px 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
+.nav a:hover { color: var(--ink); background: var(--tint); }
+.nav a[aria-current="page"] { color: #fff; background: var(--ink); }  /* where you are: inverted */
+
+/* buttons: square-cornered like a press; primary is solid ink, the rest outlined */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+       border: 1.5px solid var(--ink); border-radius: 2px; background: var(--paper); color: var(--ink);
+       font: 700 14px var(--sans); letter-spacing: .01em; text-decoration: none; white-space: nowrap; cursor: pointer;
+       transition: background-color .15s var(--ease), color .15s var(--ease); }
+.btn:hover { background: var(--tint); }
+.btn.primary { background: var(--ink); color: #fff; }
+.btn.primary:hover { background: #2b2b2b; }
+.btn svg { width: 16px; height: 16px; }
 
 /* country search: a combobox with its list under the field */
 .find { position: relative; display: flex; gap: 8px; }
-.find input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; font-size: 15px; color: var(--text);
-              background: var(--sunken); border: 1px solid var(--line-strong); border-radius: 10px;
-              transition: border-color .2s var(--ease); }
-.find input { padding-left: 40px; }  /* room for the search glyph */
-.find-icon { position: absolute; left: 14px; top: 14px; width: 16px; height: 16px; color: var(--muted);  /* centred on a 44px field */
-             pointer-events: none; }
-.find input::placeholder { color: var(--muted); }
-.find input:hover { border-color: var(--muted); }
-.find input:focus-visible { outline-offset: 0; border-color: var(--accent); }
-.find [role=listbox] { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px;
-                       list-style: none; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 12px;
-                       box-shadow: var(--lift); }
-.find [role=option] { padding: 9px 12px; border-radius: 8px; cursor: pointer; }
-.find [role=option]:hover, .find [role=option][aria-selected="true"] { background: var(--line); }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.find input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px 0 38px; font-size: 14px; color: var(--ink);
+              background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 2px; }
+.find input::placeholder { color: var(--ink-3); }
+.find input:hover { border-color: var(--ink-3); }
+.find input:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.find-icon { position: absolute; left: 12px; top: 12px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
+.find [role=listbox] { position: absolute; z-index: 1300; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px 0;
+                       list-style: none; background: var(--paper); border: 1px solid var(--ink); box-shadow: var(--lift); }
+.find [role=option] { padding: 8px 12px; cursor: pointer; }
+.find [role=option]:hover { background: var(--tint); }
+.find [role=option][aria-selected="true"] { background: var(--ink); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+}

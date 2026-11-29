@@ -1,21 +1,29 @@
-/* Country picker: the map page's panel and scale (app.css), with a search, a ranked list and country shapes. */
-.home { display: grid; place-items: center; flex: none; }
-.btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+/* Country picker: the live map's desk layout (app.css) with a ranked country table in the column. */
+.masthead-cta { margin-left: auto; min-height: 38px; }
+.find .btn { min-height: 40px; }
 .find-msg { margin: 0; font-size: 13px; color: var(--danger); }
 .find-msg:empty { display: none; }
-.filters .note { margin: 0; }
-#panel .foot { font-size: 12px; }
+.wire-meta .note { margin: 0; }
 
-/* busiest countries: rank, band swatch, name, count; hovering one outlines it on the map */
-.busiest { list-style: none; margin: 8px -6px 0; padding: 0; }
-.country { display: grid; grid-template-columns: 2.2ch 12px 1fr auto; align-items: center; gap: 10px; width: 100%;
-           padding: 8px 6px; border: 0; border-radius: 6px; background: none; text-align: left; }
-.country:hover, .country:focus-visible { background: var(--raised); }
-.country .rank { color: var(--muted); font-size: 12px; text-align: right; }
-.country .swatch { width: 12px; height: 12px; border-radius: 2px; }
-.country .n { color: var(--muted); font-size: 12px; }
+/* the ranked table: rank, shading swatch, name, count, ruled like a results column */
+.list-head { display: flex; justify-content: space-between; margin: 0; padding: 14px 20px 8px; border-bottom: 2px solid var(--ink);
+             font-size: 12px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); }
+.busiest { list-style: none; margin: 0; padding: 0; }
+.country { display: grid; grid-template-columns: 2.4ch 14px 1fr auto; align-items: center; gap: 12px; width: 100%; padding: 11px 20px;
+           border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; font-size: 15px; font-weight: 600; }
+.country:hover, .country:focus-visible { background: var(--ink); color: #fff; }  /* selection is inversion */
+.country .rank { font-size: 12px; font-weight: 700; color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+.country:hover .rank, .country:focus-visible .rank, .country:hover .n, .country:focus-visible .n { color: #fff; }
+.country .swatch { width: 14px; height: 14px; border: 1px solid rgba(17, 17, 17, .25); }
+.country .n { font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 .leaflet-interactive { cursor: pointer; }
-.country-tip { background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px;
-               box-shadow: 0 8px 20px rgba(0, 0, 0, .45); font: 13px var(--sans); padding: 6px 10px; }
+.country-tip { padding: 6px 10px; background: var(--ink); color: #fff; border: 0; border-radius: 2px; box-shadow: var(--lift);
+               font: 600 13px var(--sans); }
 .country-tip::before { display: none; }
+
+@media (max-width: 640px) {
+  .masthead-cta { min-height: 34px; padding: 0 12px; font-size: 13px; }
+  .bar::before { display: none; }  /* no sheet handle here: the list scrolls in place */
+  .leaflet-bottom { bottom: 55%; }  /* above the list, which holds the lower 55% */
+}

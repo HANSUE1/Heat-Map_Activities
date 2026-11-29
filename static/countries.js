@@ -21,17 +21,18 @@ const fitWorld = () => map.setMinZoom(Math.ceil(Math.log2(Math.max(map.getSize()
 fitWorld();
 map.on('resize', fitWorld);
 map.setView([20, 0], Math.max(2, map.getMinZoom()));
-if (!phone.matches) map.panBy([-(360 + 12) / 2, 0], { animate: false });  // the panel covers the left 372px
 L.control.zoom({ position: 'topright' }).addTo(map);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            { maxZoom: 10, noWrap: true, bounds: WORLD, className: 'base-tiles',
-              attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics · Borders: Natural Earth' }).addTo(map);
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
+L.tileLayer(ESRI, { style: 'Canvas/World_Light_Gray_Base', maxZoom: 10, noWrap: true, bounds: WORLD,
+                    attribution: 'Basemap &copy; Esri, HERE, Garmin · Borders: Natural Earth' }).addTo(map);
+map.createPane('labels').style.zIndex = 450;  // place names above the shading
+L.tileLayer(ESRI, { style: 'Canvas/World_Light_Gray_Reference', maxZoom: 10, noWrap: true, bounds: WORLD, pane: 'labels' }).addTo(map);
 
 let counts = new Map(), peak = 1, layer = null;
 const band = n => n ? BANDS[Math.min(5, Math.floor(6 * Math.log1p(n) / Math.log1p(peak)))] : null;
 const style = f => {
   const c = band(counts.get(f.properties.iso) || 0);
-  return { color: token('--line-strong'), weight: .8, fillColor: c || token('--muted'), fillOpacity: c ? .55 : .06 };
+  return { color: '#ffffff', weight: .8, fillColor: c || token('--muted'), fillOpacity: c ? .72 : .05 };
 };
 const label = f => {
   const n = counts.get(f.properties.iso) || 0;
@@ -41,7 +42,7 @@ const label = f => {
 function highlight(iso, on) {
   layer && layer.eachLayer(l => {
     if (l.feature.properties.iso !== iso) return;
-    l.setStyle(on ? { color: token('--accent'), weight: 2.5 } : { color: token('--line-strong'), weight: .8 });
+    l.setStyle(on ? { color: token('--ink'), weight: 2.5 } : { color: '#ffffff', weight: .8 });
     if (on) l.bringToFront();
   });
 }

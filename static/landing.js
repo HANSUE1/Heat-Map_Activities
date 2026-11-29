@@ -1,77 +1,103 @@
 'use strict';
-// Landing: the live world heat map sits behind the page. Scrolling through "how we know" shows the official reports
-// alone, then adds headlines, coded news and posts, one evidence level per step. Counts are the last 7 days, live.
+// Landing: the newest real reports set as a wire beside the headline, and a strip map that shows one sourcing level
+// at a time. Every number is live from the server: the last 7 days, fire hotspots left out as on the map.
 const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const css = getComputedStyle(document.documentElement);
-const BANDS = [1, 2, 3, 4, 5, 6].map(i => css.getPropertyValue(`--b${i}`).trim());
+const token = name => css.getPropertyValue(name).trim();
+const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));
 const gradient = {};
-BANDS.forEach((c, i) => { gradient[i / BANDS.length + 0.001] = c; gradient[(i + 1) / BANDS.length] = c; });  // the map's six hard bands
+BANDS.forEach((c, i) => { gradient[i / BANDS.length + 0.001] = c; gradient[(i + 1) / BANDS.length] = c; });  // six hard bands
 const LEVELS = ['official', 'headline', 'coded', 'social'];
-const STEPS = { all: LEVELS, official: LEVELS.slice(0, 1), headline: LEVELS.slice(0, 2), coded: LEVELS.slice(0, 3), social: LEVELS };
+const NAMES = { all: 'All sourcing', official: 'Official and measured', headline: 'News headlines', coded: 'Machine-coded news', social: 'Social posts' };
 const day = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);  // local calendar day
 const now = new Date();
 const range = { start: day(new Date(now - 6 * 864e5)), end: day(now), tz: String(now.getTimezoneOffset()) };
 const getJSON = url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.statusText)));
 
-// ---- the stage: a still world map, nothing to drag; the page scrolls over it
+// ---- the strip map: still, light, the heat in the six bands
 const map = L.map('stage', { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
-                             keyboard: false, touchZoom: false, zoomSnap: 0, worldCopyJump: false });
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            { maxZoom: 6, noWrap: true, bounds: [[-85, -180], [85, 180]], className: 'base-tiles',  // no tiles past the edges
-              attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }).addTo(map);
-const heat = L.heatLayer([], { radius: 14, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient }).addTo(map);
-const wide = matchMedia('(min-width: 900px)');
-// on wide screens the copy holds the left of the page, so the land sits to its right
-const frame = () => map.fitBounds([[-55, -168], [75, 180]], { paddingTopLeft: [wide.matches ? Math.min(innerWidth * .38, 600) : 0, 40] });
+                             keyboard: false, touchZoom: false, zoomSnap: 0, attributionControl: false });
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+            { maxZoom: 6, noWrap: true, bounds: [[-85, -180], [85, 180]] }).addTo(map);
+const heat = L.heatLayer([], { radius: 12, blur: 10, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient }).addTo(map);
+const frame = () => map.fitBounds([[-50, -165], [72, 178]], { padding: [6, 6] });
 frame();
 addEventListener('resize', frame);
 
-// ---- data: one heat request per evidence level, the same layers the map opens with (fire hotspots off)
 const cells = {};
-let peak = 1, shown = null, current = 'all';
+let peak = 1, shown = 'all';
 function show(step) {
-  if (step === shown || !cells.official) return;
   shown = step;
+  for (const b of document.querySelectorAll('.level')) b.setAttribute('aria-pressed', String(b.dataset.step === step));
+  $('strip-caption').textContent = NAMES[step];
+  if (!cells.official) return;
   const sum = new Map();
-  for (const ev of STEPS[step]) for (const [lat, lng, n] of cells[ev]) { const k = `${lat},${lng}`; sum.set(k, (sum.get(k) || 0) + n); }
-  // scaled to the busiest cell with every level on, so the early steps look as sparse as they are
+  for (const ev of step === 'all' ? LEVELS : [step]) for (const [lat, lng, n] of cells[ev]) { const k = `${lat},${lng}`; sum.set(k, (sum.get(k) || 0) + n); }
+  // scaled to the busiest cell with every level on, so a thin level looks as thin as it is
   heat.setLatLngs([...sum].map(([k, n]) => [...k.split(',').map(Number), Math.log1p(n) / peak]));
-  document.body.dataset.step = step;
+}
+document.querySelectorAll('.level').forEach(b => b.addEventListener('click', () => show(b.dataset.step)));
+
+// ---- the wire: the newest reports, set as wire items
+const EV = { official: 'Official', headline: 'Headline', coded: 'Coded', social: 'Post' };
+const dateline = e => {
+  const first = (e.place || '').split(/[,;]| - /)[0].trim();
+  const pick = first && first.length <= 32 && !first.includes(':') ? first : e.country || first || 'Location withheld';
+  return (pick.length > 40 ? `${pick.slice(0, 39)}…` : pick).toUpperCase();
+};
+const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
+const ago = e => { const m = Math.round((new Date(e.event_time.replace(' ', 'T') + 'Z') - Date.now()) / 6e4);
+                   return Math.abs(m) < 60 ? rel.format(m, 'minute') : rel.format(Math.round(m / 60), 'hour'); };
+function renderWire(events, labels, colors) {
+  const seen = new Set();
+  const items = events.filter(e => e.time_precision === 'exact' && e.event_time <= new Date().toISOString().replace('T', ' ').slice(0, 19))
+    .filter(e => { const k = e.url || e.title; return !seen.has(k) && seen.add(k); }).slice(0, 6);
+  $('wire').replaceChildren(...items.map(e => {
+    const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
+    kind.style.color = colors[e.category.split('.')[0]];
+    const mark = el('span', { className: 'ev' });
+    mark.dataset.ev = e.evidence;
+    mark.style.setProperty('--c', colors[e.category.split('.')[0]]);
+    return el('li', {}, el('a', { href: `/map.html`, className: 'wire-item' },
+      el('span', { className: 'slug' }, `${dateline(e)} — `, kind),
+      el('span', { className: 'headline', textContent: e.title || labels[e.category] }),
+      el('span', { className: 'line' }, el('span', { className: 'num', textContent: `${e.event_time.slice(11, 16)}Z · ${ago(e)}` }),
+         el('span', { className: 'sourcing' }, mark, EV[e.evidence] || e.evidence))));
+  }));
+  if (!items.length) $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'No reports yet: the server is still collecting.' }));
 }
 
 getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
   const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot');
   const by = Object.fromEntries(LEVELS.map(ev => [ev, cats.reduce((s, c) => s + (c.evidence[ev] || 0), 0)]));
-  for (const ev of LEVELS) document.querySelectorAll(`[data-count="${ev}"]`).forEach(b => { b.textContent = by[ev].toLocaleString(); });
-  $('total').textContent = LEVELS.reduce((s, ev) => s + by[ev], 0).toLocaleString();
-  const q = { ...range, categories: cats.map(c => c.id).join(','), bbox: '-180,-90,180,90', zoom: String(Math.max(2, Math.round(map.getZoom()))) };
-  const got = await Promise.all(LEVELS.map(ev => getJSON(`/api/heatmap?${new URLSearchParams({ ...q, evidence: ev })}`)));
+  const total = LEVELS.reduce((s, ev) => s + by[ev], 0);
+  for (const ev of LEVELS) document.querySelector(`[data-count="${ev}"]`).textContent = by[ev].toLocaleString();
+  document.querySelector('[data-count="all"]').textContent = total.toLocaleString();
+  $('total').textContent = total.toLocaleString();
+  const labels = Object.fromEntries(m.categories.map(c => [c.id, c.label]));
+  const colors = Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)]));
+  const q = { ...range, categories: cats.map(c => c.id).join(','), bbox: '-180,-90,180,90' };
+  getJSON(`/api/events?${new URLSearchParams({ ...q, zoom: '2' })}`).then(evs => renderWire(evs, labels, colors));
+  const zoom = String(Math.max(2, Math.round(map.getZoom())));
+  const got = await Promise.all(LEVELS.map(ev => getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom, evidence: ev })}`)));
   LEVELS.forEach((ev, i) => { cells[ev] = got[i]; });
   const all = new Map();
   for (const ev of LEVELS) for (const [lat, lng, n] of cells[ev]) { const k = `${lat},${lng}`; all.set(k, (all.get(k) || 0) + n); }
   peak = Math.log1p(Math.max(1, ...all.values()));
-  show(current || 'all');
+  show(shown);
 }).catch(() => {
   $('total').textContent = 'No';
-  document.querySelector('.live-line').append(' (the map server is not answering; start it with python server.py)');
+  $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'The map server is not answering. Start it with python server.py.' }));
 });
-
-// ---- the scroll story: the step crossing the middle of the screen decides what the map shows
-const io = new IntersectionObserver(entries => {
-  for (const e of entries) {
-    e.target.toggleAttribute('data-active', e.isIntersecting);
-    if (e.isIntersecting) { current = e.target.dataset.step; show(current); }
-  }
-}, { rootMargin: '-45% 0px -45% 0px' });
-document.querySelectorAll('[data-step]').forEach(s => io.observe(s));
 
 // ---- the primary action: find a country, open its heat map
 const pick = Places.attachSearch($('q'), $('q-list'));
-const msg = Object.assign(document.createElement('p'), { className: 'find-msg', role: 'status' });
+const msg = el('p', { className: 'find-msg', role: 'status' });
 $('hero-find').after(msg);
 $('hero-find').addEventListener('submit', async e => {
   e.preventDefault();
   if (!$('q').value.trim()) { location.href = '/map.html'; return; }
-  if (!await pick()) msg.textContent = `No country called "${$('q').value.trim()}". Try its English name, or pick from the map of countries.`;
+  if (!await pick()) msg.textContent = `No country called "${$('q').value.trim()}". Try its English name, or browse countries.`;
 });
 $('q').addEventListener('input', () => { msg.textContent = ''; });

@@ -1,204 +1,154 @@
 ---
 name: Event Heat Map
-description: Live world map of hazards, crime, conflict, headlines and social posts, drawn as intensity bands.
+description: Live world map of hazards, conflict, unrest, crime, headlines and social posts, set as a wire desk.
 colors:
-  ground-ink: "#0a0b10"
-  panel: "rgba(16, 17, 25, .95)"
-  raised: "#191a24"
-  sunken: "#07080c"
-  hairline: "#24252f"
-  hairline-strong: "#363846"
-  text: "#eeedf3"
-  soft: "#c9c8d6"
-  muted: "#9d9db0"
-  glacier: "#a9d6f2"
-  ok: "#8fd3a6"
-  danger: "#f08a7e"
-  band-1-indigo: "#5b55d6"
-  band-2-violet: "#8f58d4"
-  band-3-orchid: "#c75cb6"
-  band-4-rose: "#ec6b8a"
-  band-5-apricot: "#f69a68"
-  band-6-white-gold: "#fde094"
-  topic-hazards: "#e7a86a"
-  topic-conflict: "#c79be8"
-  topic-unrest: "#78cfc4"
-  topic-crime: "#ee7f70"
-  topic-news: "#b4b2c6"
+  newsprint: "#efefec"
+  paper: "#ffffff"
+  tint: "#f6f6f3"
+  ink: "#111111"
+  ink-2: "#3a3a3a"
+  ink-3: "#686868"
+  rule: "#d8d8d2"
+  rule-strong: "#a8a8a1"
+  flash: "#e2001a"
+  ok: "#1d7a45"
+  danger: "#c4122f"
+  band-1-straw: "#f4cf62"
+  band-2-amber: "#f2a23a"
+  band-3-orange: "#e66a2c"
+  band-4-red: "#cc2f2f"
+  band-5-crimson: "#92173f"
+  band-6-aubergine: "#47092b"
+  topic-hazards: "#9c600b"
+  topic-conflict: "#6b3fc4"
+  topic-unrest: "#0e7c86"
+  topic-crime: "#c2304f"
+  topic-news: "#5b6675"
 typography:
   display:
-    fontFamily: "Mona Sans (self-hosted, variable), Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(40px, 5vw, 76px)"
-    fontWeight: 580
-    fontStretch: "118%"
-    lineHeight: 1.0
-    letterSpacing: "-0.038em"
-  title:
-    fontFamily: "Mona Sans"
+    fontFamily: "Schibsted Grotesk (self-hosted, variable 400-900), Helvetica Neue, Arial, sans-serif"
+    fontSize: "clamp(42px, 5.6vw, 82px)"
+    fontWeight: 850
+    lineHeight: 0.98
+    letterSpacing: "-0.035em"
+  section:
+    fontFamily: "Schibsted Grotesk"
+    fontSize: "clamp(32px, 3.6vw, 52px)"
+    fontWeight: 850
+    letterSpacing: "-0.03em"
+  wire-title:
+    fontFamily: "Schibsted Grotesk"
+    fontSize: "22px"
+    fontWeight: 850
+    letterSpacing: "-0.02em"
+  slug:
+    fontFamily: "Schibsted Grotesk"
+    fontSize: "12px"
+    fontWeight: 800
+    letterSpacing: "0.07em"
+    textTransform: "uppercase"
+  headline:
+    fontFamily: "Schibsted Grotesk"
     fontSize: "15px"
-    fontWeight: 650
-    fontStretch: "106%"
-    lineHeight: 1.3
-    letterSpacing: "-0.012em"
+    fontWeight: 600
+    lineHeight: 1.35
   body:
-    fontFamily: "Mona Sans"
+    fontFamily: "Schibsted Grotesk"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.5
   meta:
-    fontFamily: "Mona Sans"
+    fontFamily: "Schibsted Grotesk"
     fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.45
-  data:
-    fontFamily: "Mona Sans Mono (self-hosted, variable)"
-    fontSize: "12px"
-    fontWeight: 400
-    lineHeight: 1.45
 rounded:
-  xs: "2px"
-  sm: "4px"
-  md: "8px"
-  lg: "10px"
-  panel: "14px"
-  card: "18px"
-  pill: "999px"
-spacing:
-  xs: "2px"
-  sm: "8px"
-  md: "12px"
-  lg: "14px"
+  all: "2px"
+  dots: "50%"
 components:
-  panel:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.panel}"
-    width: "360px"
-  segment:
-    backgroundColor: "{colors.sunken}"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.md}"
-    padding: "6px 0"
-  segment-selected:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.text}"
-  topic-chip:
-    backgroundColor: "{colors.sunken}"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.pill}"
-    padding: "4px 10px 4px 9px"
-  topic-chip-on:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.text}"
-  date-input:
-    backgroundColor: "{colors.sunken}"
-    textColor: "{colors.text}"
-    typography: "{typography.data}"
-    rounded: "{rounded.md}"
-    padding: "6px 8px"
+  masthead:
+    backgroundColor: "{colors.paper}"
+    borderBottom: "2px solid {colors.ink}"
+    height: "58px"
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.all}"
+  button:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    border: "1.5px solid {colors.ink}"
+  toggle-on:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+  toggle-off:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink-3}"
+    border: "1px solid {colors.rule-strong}"
   tag-new:
-    backgroundColor: "{colors.band-4-lime}"
-    textColor: "{colors.ground-ink}"
-    rounded: "{rounded.sm}"
-    padding: "1px 5px"
-  live-chip:
-    textColor: "{colors.band-3-mint}"
-    rounded: "{rounded.pill}"
-    padding: "3px 9px 3px 8px"
+    backgroundColor: "{colors.flash}"
+    textColor: "{colors.paper}"
 ---
 
-# Design System: Event Heat Map
+# Design System: Event Heat Map, the wire desk
 
 ## Overview
 
-A working map for analysts and responders on long monitoring sessions. Density is read the way a seismic intensity map is read: six discrete bands rather than a soft blur, so "how busy" has an answer at a glance.
-The shell is ink: near-black with a faint violet cast, 1px hairlines, panels lit by a single top hairline of light and a soft drop shadow, and almost no ornament. Colour does three jobs only: the band ramp owns density, five muted topic colours own what happened, and glacier owns focus, selection and the primary action. Four shapes own how we know.
-Premium comes from restraint and finish, not decoration: one self-hosted variable family (Mona Sans) used at different widths, generous radii on floating surfaces, and nothing louder than the data.
-Numbers are measurements, so they are set in Mona Sans Mono with tabular figures and line up in columns.
+The product is set as a news wire desk. Reports move on the wire; the map shows where. Readers are analysts, journalists, NGO and security staff on long desk sessions in daylight, and responders on phones outdoors, so the ground is light.
+
+Three rules carry the world:
+- **Black and white chrome.** Every control, rule and label is ink on paper. Colour belongs to the data alone: topic colours, the heat ramp, and the evidence marks drawn in topic colour.
+- **Selection is inversion.** What is on, current or chosen becomes a black block with white type: the pressed desk and sourcing toggles, the current page in the nav, the time range, the hovered country row, the chosen sourcing level.
+- **One flash red** (`flash`) for live, new and urgent: the Live mark, the New tag, the loading sweep under the masthead, the wordmark dot. It never means data.
+
+Replaced the earlier dark floating-panel world entirely (November 2026).
 
 ## Colors
 
-### Primary
-- **Band ramp** (`band-1-indigo` to `band-6-white-gold`): the only colours allowed to mean density. Indigo, violet, orchid, rose, apricot, white-hot gold: hue and lightness both rise with density, so the order reads without a legend and in greyscale. The heat layer gradient is built from these six tokens with hard stops; the scale strip and the country picker's fills use the same six.
+- **Grounds:** `newsprint` behind pages, `paper` for every sheet (masthead, filter bar, wire column, popovers, cards), `tint` for hover and the wire's meta band.
+- **Ink:** `ink` type and heavy rules, `ink-2` secondary copy, `ink-3` muted labels (5.6:1 on paper). `rule` hairlines between items, `rule-strong` outlines of inactive controls.
+- **Band ramp** (`band-1-straw` to `band-6-aubergine`): the only colours that mean density. Darker is more, on the light map and in greyscale. The heat gradient is built from these six with hard stops; the legend and the country shading use the same six. The heat layer is drawn at 80% so place names stay readable.
+- **Topics** (`topic-*`): one colour per topic, at least 4.5:1 on paper so the wire's type slug can be set in it. General news is a slate neutral.
+- **Status:** `ok` for healthy sources, `danger` for failures and deaths.
 
-### Secondary
-- **Topic marks** (`topic-hazards`, `topic-conflict`, `topic-unrest`, `topic-crime`, `topic-news`; CSS `--t-*`): one colour per topic (what happened), the same on the map, the topic chips, the grid and the feed.
-- **Evidence marks** (how we know) are shapes, not colours: solid dot official & measured, ring news headline, dashed ring machine-coded news, small ring social post. On the map and in the feed the shape takes the topic colour; on chips and grid heads it is text or muted.
-
-### Tertiary
-- **Glacier** (`glacier`, CSS `--accent`): focus rings, checkboxes, links, text selection, the selected country's outline and the primary button. The one cool light against a warm ramp, so it never reads as data.
-- **Status:** `ok` (sage) for live and healthy sources, `danger` (soft coral) for failures and deaths. The logo mark and the New tag take band 6.
-
-### Neutral
-- `ground-ink` is the map and page ground. `panel`, `raised` and `sunken` are the three surface steps. `hairline` and `hairline-strong` are the only rule colours. `soft` is supporting copy, `muted` is secondary text (about 7:1 on the panel).
-
-### Named Rules
+### Named rules
 - **The Band Rule:** density is never drawn in a smooth gradient. Six bands, hard edges, same order everywhere.
-- **The One Mark Rule:** a topic has one colour and an evidence level one shape, identical at every size and place. Colour never encodes evidence.
+- **The One Mark Rule:** a topic has one colour and an evidence level one shape (solid official, ring headline, dashed ring coded news, small ring post), identical at every size and place. Colour never encodes evidence.
+- **The Ink Rule:** no colour in chrome. A control that needs emphasis inverts.
 
 ## Typography
 
-Mona Sans (SIL OFL 1.1), self-hosted from `static/fonts/` as one variable file with width, optical size and weight axes; Mona Sans Mono for data (counts, dates, times, code). The width axis is the voice: display lines run wide (118%) with tight tracking, panel titles slightly wide (106%), section labels 110%, body text at normal width.
+Schibsted Grotesk (SIL OFL 1.1), a newspaper house face, self-hosted from `static/fonts/` as one variable file (weights 400 to 900) with its italic, Latin subset. Figures are tabular wherever numbers line up. No monospace except `code`.
 
-### Hierarchy
-- Landing display clamp(40px, 5vw, 76px) / 580 / 118% wide, the second clause in `soft`. Step titles 24px / 600 / 114%.
-- Panel title 15px / 650 / 106%, one line. Body 14px / 1.5. Meta, controls and tags 12–13px; nothing below 12px. Section labels ("Reports in view") 12px / 600 / 110%, muted.
+- Display (landing) 850, tight tracking, near-solid leading. Section heads 850.
+- Wire title 22px / 850. Slugs: 12px / 800, capitals, 0.07em tracking. Headlines 15px / 600.
+- Labels in the filter bar and table heads: 12px / 800 capitals, 0.09em, `ink-3`.
+- Nothing below 12px.
 
 ## Layout
 
-- Map: Esri satellite imagery, dimmed so the bands read on top, with place labels above the heat. One world only: no repeated copies, panning stops at the edges, and the minimum zoom keeps the world filling the window.
-- Desktop: full-bleed map. Floating 360px full-height panel top-left: header (title and status, source health, Live, fold), a fixed filter block (View menu, time range, "What happened" with five topic chips, "How we know" with four evidence chips, a one-line summary with Edit and Reset), then the report feed, which fills the rest and scrolls on its own. The start view is shifted right by half the panel so the world's centre is in the visible part. Scale strip 320px bottom-right. Zoom control top-right.
-- Sources are not a tab: the header's health pill ("17/20", red dot when a source failed) opens them in a popover over the panel.
-- Phone (≤640px): the panel is a bottom sheet at three heights, changed by the chevron or a swipe on its header: peek (the start: header, feed title and the newest report), half (60vh: filters and feed) and full (Edit layers). The map's bottom controls follow the sheet's top. The scale strip sits at the top and steps aside while a popup is open.
-- Map numbers: only the 10 busiest areas in view (not under the panel) carry a count bubble; the rest are 12px rings with the count on hover. Bubbles never compete with place labels.
-- Panel rhythm: 14px insets, 8px inside groups, 14px between sections.
+- **Masthead (every page):** wordmark with the flash dot, page nav (current page inverted), then page tools. Map page: country search, time range (24h, 7d, 30d, All, Dates with a date dropdown), Live, Sources. A 2px ink rule closes it.
+- **Map page:** under the masthead, the filter bar: DESKS (topic toggles with counts) and SOURCING (evidence toggles with counts). Below, the wire column (420px, 360px under 1180px) docked left with a 1px ink edge, and the light grey canvas map filling the rest. The wire column: title and count, a tinted meta band (place line with Choose a country / Change / Whole world, the summary sentence, View menu, Edit, Reset, history progress), then the wire items, then the stored-range footer. Edit opens the type-by-sourcing grid as a sheet over the map's top-left corner. Legend bottom-right, zoom top-right.
+- **Wire item (the signature move):** DATELINE (place, or the country when the place is an alert's area list) — TYPE in its topic colour; the headline; then time in UTC with "Z" and relative time, the evidence mark with its sourcing level and outlet, and tags (New in flash red, deaths, Approx. place). Items are ruled apart, hover tints and underlines the headline.
+- **Countries page:** the same desk layout: the column holds the search and a ruled ranked table (rank, shading swatch, name, count; rows invert on hover and outline the country in ink on the map); the map is shaded in the six bands with white borders.
+- **Landing:** two columns: the display headline, lede, country search and live count on the left; "On the wire now" (the six newest real reports, future-dated items left out) on the right. Then "How we know": a ruled table of the four sourcing levels as toggle rows beside a strip map that shows only the chosen level. Then "Start with a place" with Pick a country / Open the live map.
+- **Phones:** masthead wraps to search and time rows; page nav hides (the place line links to Countries). The filter bar scrolls sideways. On the map page the wire is a bottom sheet at peek, half and full; the legend moves to the top and steps aside while a popup is open.
 
-### Pages
-- `/` landing (Persuade): the live world heat map is the fixed ground of the page, dimmed, with a dark scrim under the copy. First viewport: headline, one sentence, the country search as the primary action, a live count, and the four evidence marks as the scroll cue. Scrolling through four steps (one screen each, a card in panel material) shows official reports alone, then adds headlines, coded news and posts; the active step's mark scales up. Ends on "Start with a place" with Pick a country / Open the live map.
-- `/countries.html` (Operate): the map page's panel and scale over a map of country shapes filled in the six bands by reports in the last 7 days (log scale, fire hotspots out). Panel: search, then the 15 busiest as rows (rank, band swatch, name, count); hovering a row outlines its country in glacier. Selecting any country opens the map framed on it.
-- `/map.html?country=XX`: the country's border drawn as a dashed glacier outline, framed clear of the panel, and a place line at the top of the filters (name · Change · Whole world).
-- Buttons (`.btn`): 44px (56px in the landing hero), 10px radius; primary is glacier with ink text, a top hairline of light and a faint glacier glow; the rest raised with a hairline.
+## Shapes and depth
 
-## Elevation & Depth
-
-Two levels, both soft and offset: the panel (`0 16px 40px rgba(0,0,0,.5)`) and floating controls and popups (`0 12px 30px rgba(0,0,0,.45)`). No glass blur: the panel is near-opaque so the map never shows through the text.
-
-## Shapes
-
-Radii: 8px controls inside panels, 10px buttons, inputs and the segmented control, 14px floating surfaces (panel, popups, scale strip, popover), 18px landing cards, 16px top corners on the phone sheet, pill for the Live chip, the health pill and the topic and evidence chips. Dots are circles with a 2px ground-coloured ring so they separate from the heat.
+Square corners: 2px on every control, sheet and popup. Circles only for dots and count bubbles. Depth only where something floats: dropdowns, the Edit grid, the Sources popover and popups take one soft shadow; everything else is flat and ruled.
 
 ## Components
 
-### Buttons
-- Segmented range control: sunken track, selected segment raised with an inset hairline.
-- Icon buttons: 32px (40px on phones), raised fill, hairline border, authored SVG icons only.
-
-### Chips
-- `Live` chip: mint, pill-shaped. It pulses once only when a refresh brings new reports, and turns grey with "Paused" while a popup is open.
-- Topic chips: one per topic, a toggle button (`aria-pressed` true, mixed or false). On is raised; partly on shows a half dot; off dims the dot and drops the count. A click turns the whole topic on, or off when it is already all on.
-- Evidence chips: one per evidence level, its shape in front, `aria-pressed` true or false. The count is what that level holds for the topics that are on. On phones each chip row is one line that scrolls sideways.
-- Tags: `New` (lime fill) for reports since the last live refresh. `Approx. place` (outline) for reports located from a city name rather than coordinates. Sentence case, 12px sans.
-
-### Inputs / Fields
-- Date inputs on the sunken step, mono numerals, dark colour scheme.
-
-### Navigation
-- No tabs. Filters stay visible above the feed, so the feed never hides what produced it.
-- View menu (native select): All reports, Disasters in the last 24 h, Official sources only, Conflict and unrest. Any change by hand shows "Custom"; Reset returns to All reports.
-- "Edit" / "Done" opens the grid in place of the feed: one row per topic (a fold) and per type, one 40px column per evidence level headed by its shape, counts in every cell, cells outside the filter in muted text. Each type row has a checkbox and an "Only" action (on hover or focus, always on touch screens).
-- The summary line names what is on in words: "7 days · conflict, unrest only · coded news, posts off".
-
-### Density scale (signature)
-- Six band swatches with "Fewer / Relative density, log scale / More" beneath, plus the zoom hint. It states only relative density, never counts per band.
+- **Buttons:** 44px (54px in the landing hero), 2px radius. Primary solid ink with white type; secondary outlined in 1.5px ink.
+- **Toggles (desks, sourcing):** outlined `rule-strong` when off with muted type and a faded mark; inverted when on; partly on shows a 3px ink underline.
+- **Count bubbles:** white discs with a 1.5px ink ring and the count in ink; small muted rings for the rest; hover inverts.
+- **Popups:** a white sheet with an ink border: type chip in its topic colour, sourcing chip, details, and "Open the article" as a solid ink button.
+- **Sources popover:** grouped by sourcing level, each source with a status dot (`ok`, running ink, `danger`, off).
 
 ## Do's and Don'ts
 
-### Do:
-- Build any new density view from the six band tokens with hard stops.
-- Label inferred or machine-coded data where it is shown (`Place by name`, the source name).
-- Use tabular monospace for every number that can change.
-
-### Don't:
-- Don't animate anything continuously. Motion marks new information once, then stops.
-- Don't use band colours for categories or for decoration.
-- Don't put glass blur behind text over the map.
+- Do keep chrome black and white; reach for inversion, not colour, to show state.
+- Do set every place, type and time on the wire item the same way.
+- Don't use flash red for anything but live, new and urgent.
+- Don't round corners past 2px or add shadows to things that don't float.
+- Don't present machine-coded or keyword-matched reports as verified: their sourcing is always named on the line.
