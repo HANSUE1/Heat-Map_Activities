@@ -111,7 +111,8 @@ static/            index.html, app.css, app.js (Leaflet + leaflet.heat, no build
 ```
 
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom, so the browser never receives raw points at a global view. The page draws them in six hard-edged density bands.
-- The Reports tab lists the newest 100 events in the current view at any zoom. From zoom 6 the map also draws events as dots. In live mode, reports that arrived since the last refresh are marked New.
+- The heat colours are relative to the busiest place in view, so numbered bubbles show the real event count per area for the selected range. Select one to zoom in.
+- The Reports tab lists the newest 100 events in the current view at any zoom. From zoom 6 the map draws events as dots instead of bubbles. In live mode, reports that arrived since the last refresh are marked New.
 - Layer counts follow the selected date range.
 - The design system is recorded in `DESIGN.md`.
 - After you change `store.py` or pull new code, restart `server.py`: it loads the category list once at start.

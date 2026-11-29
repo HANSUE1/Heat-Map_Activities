@@ -70,6 +70,29 @@ $('scale').querySelector('.scale-bands').append(...BANDS.map(c => { const i = el
 const heat = L.heatLayer([], { radius: 16, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient }).addTo(map);
 const points = L.layerGroup().addTo(map);
 
+// ---- count bubbles: real event counts per area, so a longer time range shows bigger numbers (the heat is relative)
+const BUBBLE_PX = 90;  // heat cells within the same 90px screen square merge into one bubble
+const bubbles = L.layerGroup().addTo(map);
+const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+function drawBubbles(cells) {
+  bubbles.clearLayers();
+  const z = map.getZoom(), bins = new Map();
+  for (const [lat, lng, n] of cells) {
+    // shortcut: fixed grid, so two bubbles either side of a square edge can overlap; switch to distance merging if that bothers
+    const p = map.project([lat, lng], z), k = `${Math.floor(p.x / BUBBLE_PX)},${Math.floor(p.y / BUBBLE_PX)}`;
+    if (!bins.has(k)) bins.set(k, { n: 0, x: 0, y: 0 });
+    const b = bins.get(k);
+    b.n += n; b.x += p.x * n; b.y += p.y * n;  // count-weighted centre: the bubble sits on the busiest part
+  }
+  for (const b of bins.values()) {
+    const at = map.unproject([b.x / b.n, b.y / b.n], z), size = Math.round(24 + 6 * Math.log10(b.n));
+    L.marker(at, { title: `${b.n.toLocaleString()} events. Select to zoom in.`, alt: `${b.n} events`,
+                   icon: L.divIcon({ className: 'bubble num', html: compact.format(b.n), iconSize: [size, size] }) })
+      .on('click', () => map.setView(at, Math.min(z + 2, POINTS_ZOOM)))
+      .addTo(bubbles);
+  }
+}
+
 // ---- panel: sidebar on desktop, bottom sheet (collapsed at start) on phones
 function setCollapsed(c) {
   $('panel').classList.toggle('collapsed', c);
@@ -236,7 +259,7 @@ async function load(live = false) {
   showHistory();
   updateCounts(live);
   if (!cats.length) {
-    heat.setLatLngs([]); points.clearLayers();
+    heat.setLatLngs([]); points.clearLayers(); bubbles.clearLayers();
     setStatus('No layers selected'); $('hint').textContent = '';
     renderReports([], false);
     return;
@@ -250,6 +273,7 @@ async function load(live = false) {
     if (id !== seq) return;  // a newer request superseded this one
     const max = Math.log1p(cells.reduce((m, c) => Math.max(m, c[2]), 1));
     heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
+    drawBubbles(showPoints ? [] : cells);  // close in, single-event dots take over
     renderReports(evs, live);
     points.clearLayers();
     for (const e of showPoints ? evs : []) {
@@ -259,7 +283,7 @@ async function load(live = false) {
     const total = cells.reduce((s, c) => s + c[2], 0);
     setStatus(`${total.toLocaleString()} events in view`);
     $('hint').textContent = showPoints ? `${evs.length.toLocaleString()} newest drawn as dots. Select one for details.`
-                                       : `Zoom to level ${POINTS_ZOOM} or closer to see single events.`;
+                                       : `Numbers are events per area. Zoom to level ${POINTS_ZOOM} or closer to see single events.`;
   } catch (err) {
     if (id === seq) setStatus(`Could not load data: ${err}. Is server.py running?`, true);
   } finally {

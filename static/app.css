@@ -35,6 +35,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .leaflet-popup-tip { background: var(--raised); border: 1px solid var(--line-strong); }
 .leaflet-popup-content { margin: 14px 16px; font-size: 13px; line-height: 1.45; }
 .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+/* count bubbles: events per area in the selected range; app.js sizes them by log count */
+.bubble { display: grid; place-items: center; border-radius: 50%; background: rgba(10, 13, 18, .82);
+          border: 1px solid var(--line-strong); color: var(--text); font-size: 11px; font-weight: 600;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, .4); cursor: pointer; }
+.bubble:hover { border-color: var(--accent); }
 .pop { max-width: 320px; }
 .pop-title { font-weight: 600; font-size: 14px; margin: 0 0 8px; text-wrap: balance; }
 .pop-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
