@@ -14,6 +14,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   <symbol id="i-external" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-mark" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".65"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/></symbol>
 </svg>
@@ -27,6 +28,9 @@
       <h1>Event Heat Map</h1>
       <div id="status" role="status">Loading…</div>
     </div>
+    <button type="button" id="sources-btn" class="health" popovertarget="sources-pop" aria-label="Sources">
+      <span class="dot" aria-hidden="true"></span><span id="sources-badge" class="num">…</span>
+    </button>
     <span id="live" class="live" data-state="live">Live</span>
     <button type="button" id="toggle" class="icon-btn" aria-controls="body" aria-expanded="true" aria-label="Show or hide controls">
       <svg aria-hidden="true"><use href="#i-chevron"/></svg>
@@ -35,14 +39,15 @@
   <div id="progress" aria-hidden="true"></div>
 
   <div id="body">
-    <section class="range" aria-label="Time range">
-      <div class="seg" role="group" aria-label="Quick range">
+    <section class="filters" aria-label="Filters">
+      <div class="seg" role="group" aria-label="Time range">
         <button type="button" data-days="1" aria-pressed="false">24 h</button>
         <button type="button" data-days="7" aria-pressed="false">7 days</button>
         <button type="button" data-days="30" aria-pressed="false">30 days</button>
         <button type="button" data-days="all" aria-pressed="false">All</button>
+        <button type="button" data-days="custom" aria-pressed="false" aria-controls="dates">Custom</button>
       </div>
-      <div class="dates">
+      <div class="dates" id="dates" hidden>
         <label>From <input type="date" id="start"></label>
         <label>To <input type="date" id="end"></label>
       </div>
@@ -50,33 +55,30 @@
         <div class="meter" aria-hidden="true"><i id="history-bar"></i></div>
         <p id="history-text" class="note" role="status"></p>
       </div>
+      <div class="gchips" id="gchips" role="group" aria-label="Layers"></div>
+      <div id="cats" hidden></div>
+      <p class="summary"><span id="summary"></span>
+        <button type="button" id="edit-layers" class="link" aria-controls="cats" aria-expanded="false">Edit layers</button>
+        <button type="button" id="reset" class="link" hidden>Reset</button>
+      </p>
     </section>
 
-    <div class="tabs" role="tablist" aria-label="Panel" style="--tabs: 3">
-      <button type="button" role="tab" id="tab-layers" aria-controls="pane-layers" aria-selected="true">
-        Layers <span class="badge" id="layers-count"></span>
-      </button>
-      <button type="button" role="tab" id="tab-reports" aria-controls="pane-reports" aria-selected="false" tabindex="-1">
-        Reports <span class="badge" id="reports-badge"></span>
-      </button>
-      <button type="button" role="tab" id="tab-sources" aria-controls="pane-sources" aria-selected="false" tabindex="-1">
-        Sources <span class="badge" id="sources-badge"></span>
-      </button>
-    </div>
-    <div role="tabpanel" id="pane-layers" aria-labelledby="tab-layers">
-      <div id="cats"></div>
-    </div>
-    <div role="tabpanel" id="pane-reports" aria-labelledby="tab-reports" hidden>
+    <section class="feed" aria-labelledby="feed-title">
+      <h2 id="feed-title" class="feed-head">Reports in view <span class="badge num" id="reports-badge"></span></h2>
       <p class="note" id="reports-count"></p>
       <ul id="reports"></ul>
-    </div>
-    <div role="tabpanel" id="pane-sources" aria-labelledby="tab-sources" hidden>
-      <p class="note" id="sources-note"></p>
-      <ul id="sources"></ul>
-    </div>
+    </section>
   </div>
   <footer class="foot" id="updated"></footer>
 </aside>
+
+<div id="sources-pop" class="pop-panel" popover aria-label="Sources">
+  <header class="pop-panel-head"><h2>Sources</h2>
+    <button type="button" class="icon-btn" popovertarget="sources-pop" popovertargetaction="hide" aria-label="Close sources"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+  <p class="note" id="sources-note"></p>
+  <ul id="sources"></ul>
+</div>
 
 <div id="scale" class="scale" aria-label="Density scale">
   <div class="scale-bands" aria-hidden="true"></div>

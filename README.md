@@ -12,7 +12,7 @@ That is all. The server collects the data itself:
 
 - **Live:** on start it catches up from the newest stored event (an empty database gets the last 30 days of hazards and crime and 7 days of news), then pulls every source every 5 minutes (police portals hourly). The page reloads the view every 60 seconds and pauses while a popup is open.
 - **History:** pick a range older than 30 days and the server fetches those months (USGS earthquakes, NASA EONET events, Google News headlines), newest month first. A progress bar under the dates shows how far it is, and the map fills in as months arrive. Each month is fetched once.
-- **Sources tab:** every feed, what it records, how many events its last pull stored, and its error if it failed.
+- **Sources** (the `17/20` pill in the panel header; its dot turns red when a feed fails): every feed, what it records, how many events its last pull stored, and its error if it failed.
 
 `python server.py --no-collect` serves the map without collecting. `ingest.py` still works on its own for one-off pulls, scheduled pulls or heavy history.
 
@@ -115,7 +115,8 @@ static/            index.html, app.css, app.js (Leaflet + leaflet.heat, no build
 
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom, so the browser never receives raw points at a global view. The page draws them in six hard-edged density bands.
 - The heat colours are relative to the busiest place in view, so numbered bubbles show the real event count per area for the selected range. Select one to zoom in.
-- The Reports tab lists the newest 100 events in the current view at any zoom. From zoom 6 the map draws events as dots instead of bubbles. In live mode, reports that arrived since the last refresh are marked New.
+- The panel shows the filters (time range, five layer groups, a summary line with Edit layers and Reset) above a feed of the newest 100 reports in the current view, at any zoom. On phones it is a bottom sheet: swipe its header or use the chevron to go between peek, half and full height.
+- Count bubbles label only the 10 busiest areas in view; smaller rings show their count on hover. From zoom 6 the map draws events as dots instead of bubbles. In live mode, reports that arrived since the last refresh are marked New.
 - Layer counts follow the selected date range.
 - The design system is recorded in `DESIGN.md`.
 - After you change `store.py` or pull new code, restart `server.py`: it loads the category list once at start.

@@ -70,7 +70,13 @@ components:
   segment-selected:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.text}"
-  tab-selected:
+  group-chip:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.muted}"
+    rounded: "{rounded.pill}"
+    padding: "4px 10px 4px 9px"
+  group-chip-on:
+    backgroundColor: "{colors.raised}"
     textColor: "{colors.text}"
   date-input:
     backgroundColor: "{colors.sunken}"
@@ -103,10 +109,10 @@ Numbers are measurements, so they are set in tabular monospace and line up in co
 - **Band ramp** (`band-1-cobalt` to `band-6-red`): the only colours allowed to mean density. The heat layer gradient is built from these six tokens with hard stops, and the scale strip shows the same six.
 
 ### Secondary
-- **Group marks** (`group-hazards`, `group-crime`, `group-unrest`, `group-headlines`, `group-social`): one per category group, used as the same dot on the map, in Layers and in Reports.
+- **Group marks** (`group-hazards`, `group-crime`, `group-unrest`, `group-headlines`, `group-social`): one per category group, used as the same dot on the map, on the group chips, in the layer list and in the report feed.
 
 ### Tertiary
-- **Signal cyan** (`signal-cyan`): focus rings, the selected tab underline, checkboxes, links and text selection.
+- **Signal cyan** (`signal-cyan`): focus rings, checkboxes, links, the active bubble border and text selection.
 
 ### Neutral
 - `graphite-ground` is the map and page ground. `panel`, `raised` and `sunken` are the three surface steps. `hairline` and `hairline-strong` are the only rule colours. `muted` is secondary text (about 7:1 on the panel).
@@ -120,13 +126,15 @@ Numbers are measurements, so they are set in tabular monospace and line up in co
 System UI sans for all text: the Operate surface reads best in the platform's own face. Monospace only for data: counts, dates, times and code.
 
 ### Hierarchy
-- Title 15px / 650. Body 14px. Meta and controls 12–13px. Tags 10px mono caps, 0.06em tracking.
+- Title 15px / 650. Body 14px. Meta, controls and tags 12–13px; nothing below 12px. Section labels ("Reports in view") 12px / 600, muted.
 
 ## Layout
 
 - Map: Esri satellite imagery, dimmed so the bands read on top, with place labels above the heat. One world only: no repeated copies, panning stops at the edges, and the minimum zoom keeps the world filling the window.
-- Desktop: full-bleed map. Floating 360px panel top-left (header, time range, Layers/Reports tabs, footer). Scale strip 320px bottom-right. Zoom control top-right.
-- Phone (≤640px): the panel becomes a bottom sheet (max 72vh, collapsed at start), and the scale strip moves to the top, leaving room for the zoom control.
+- Desktop: full-bleed map. Floating 360px full-height panel top-left: header (title and status, source health, Live, fold), a fixed filter block (time range, five group chips, a one-line summary with Edit layers and Reset), then the report feed, which fills the rest and scrolls on its own. The start view is shifted right by half the panel so the world's centre is in the visible part. Scale strip 320px bottom-right. Zoom control top-right.
+- Sources are not a tab: the header's health pill ("17/20", red dot when a source failed) opens them in a popover over the panel.
+- Phone (≤640px): the panel is a bottom sheet at three heights, changed by the chevron or a swipe on its header: peek (the start: header, feed title and the newest report), half (60vh: filters and feed) and full (Edit layers). The map's bottom controls follow the sheet's top. The scale strip sits at the top and steps aside while a popup is open.
+- Map numbers: only the 10 busiest areas in view (not under the panel) carry a count bubble; the rest are 12px rings with the count on hover. Bubbles never compete with place labels.
 - Panel rhythm: 14px insets, 8px inside groups, 14px between sections.
 
 ## Elevation & Depth
@@ -135,7 +143,7 @@ Two levels, both soft and offset: the panel (`0 16px 40px rgba(0,0,0,.5)`) and f
 
 ## Shapes
 
-Small radii throughout: 6px controls, 8px groups and buttons, 10–12px floating surfaces, pill only for the Live chip. Dots are circles with a 2px ground-coloured ring so they separate from the heat.
+Small radii throughout: 6px controls, 8px groups and buttons, 12px floating surfaces and popups, pill for the Live chip, the health pill and the group chips. Dots are circles with a 2px ground-coloured ring so they separate from the heat.
 
 ## Components
 
@@ -145,13 +153,14 @@ Small radii throughout: 6px controls, 8px groups and buttons, 10–12px floating
 
 ### Chips
 - `Live` chip: mint, pill-shaped. It pulses once only when a refresh brings new reports, and turns grey with "Paused" while a popup is open.
-- Tags: `New` (lime fill) for reports since the last live refresh. `Place by name` (outline) for reports located from a city name rather than coordinates.
+- Group chips: one per category group, a toggle button (`aria-pressed` true, mixed or false). On is raised; partly on shows a half dot; off dims the dot and drops the count. A click turns the whole group on, or off when it is already all on.
+- Tags: `New` (lime fill) for reports since the last live refresh. `Approx. place` (outline) for reports located from a city name rather than coordinates. Sentence case, 12px sans.
 
 ### Inputs / Fields
 - Date inputs on the sunken step, mono numerals, dark colour scheme.
 
 ### Navigation
-- ARIA tabs (Layers, Reports) with a 2px cyan underline on the selected tab. Arrow keys move between them.
+- No tabs. Filters stay visible above the feed, so the feed never hides what produced it. The full layer list opens in place under the chips ("Edit layers" / "Done"); each row has an "Only" action (on hover or focus, always on touch screens).
 
 ### Density scale (signature)
 - Six band swatches with "Fewer / Relative density, log scale / More" beneath, plus the zoom hint. It states only relative density, never counts per band.
