@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#1b2160">
 <title>Live map · Event Heat Map</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%23111'/%3E%3Ccircle cx='10' cy='10' r='4' fill='%23e2001a'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%231b2160'/%3E%3Ccircle cx='8' cy='10' r='4.5' fill='%23ff4fa3'/%3E%3Ccircle cx='12.5' cy='10' r='4.5' fill='%23ffd23f' fill-opacity='.85'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="base.css">
@@ -54,26 +54,26 @@
 </header>
 <div id="progress" aria-hidden="true"></div>
 
-<section class="filterbar" aria-label="Filters">
-  <div class="axis">
-    <span class="axis-label" id="what-label">Desks</span>
-    <div class="gchips" id="tchips" role="group" aria-labelledby="what-label"></div>
-  </div>
-  <div class="axis">
-    <span class="axis-label" id="how-label">Sourcing</span>
-    <div class="gchips" id="echips" role="group" aria-labelledby="how-label"></div>
-  </div>
-</section>
 
 <main class="desk-body">
+  <section class="filterbar" aria-label="Filters">
+    <div class="axis">
+      <span class="axis-label" id="what-label">Topics</span>
+      <div class="gchips" id="tchips" role="group" aria-labelledby="what-label"></div>
+    </div>
+    <div class="axis">
+      <span class="axis-label" id="how-label">Sourcing</span>
+      <div class="gchips" id="echips" role="group" aria-labelledby="how-label"></div>
+    </div>
+  </section>
   <div id="cats" hidden></div>
-  <aside id="panel" aria-label="The wire">
+  <aside id="panel" aria-label="Reports">
     <header class="bar">
       <div class="title">
-        <h1 id="feed-title" class="wire-title">The wire <span class="badge num" id="reports-badge"></span></h1>
+        <h1 id="feed-title" class="wire-title">Reports <span class="badge num" id="reports-badge"></span></h1>
         <div id="status" role="status">Loading…</div>
       </div>
-      <button type="button" id="toggle" class="icon-btn" aria-controls="body" aria-expanded="true" aria-label="Show or hide the wire">
+      <button type="button" id="toggle" class="icon-btn" aria-controls="body" aria-expanded="true" aria-label="Show or hide the reports">
         <svg aria-hidden="true"><use href="#i-chevron"/></svg>
       </button>
     </header>

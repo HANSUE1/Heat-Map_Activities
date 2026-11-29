@@ -32,7 +32,7 @@ let counts = new Map(), peak = 1, layer = null;
 const band = n => n ? BANDS[Math.min(5, Math.floor(6 * Math.log1p(n) / Math.log1p(peak)))] : null;
 const style = f => {
   const c = band(counts.get(f.properties.iso) || 0);
-  return { color: '#ffffff', weight: .8, fillColor: c || token('--muted'), fillOpacity: c ? .72 : .05 };
+  return { color: token('--ink'), weight: .5, opacity: .35, fillColor: c || token('--muted'), fillOpacity: c ? .72 : .05 };
 };
 const label = f => {
   const n = counts.get(f.properties.iso) || 0;
@@ -42,7 +42,7 @@ const label = f => {
 function highlight(iso, on) {
   layer && layer.eachLayer(l => {
     if (l.feature.properties.iso !== iso) return;
-    l.setStyle(on ? { color: token('--ink'), weight: 2.5 } : { color: '#ffffff', weight: .8 });
+    l.setStyle(on ? { color: token('--ink'), weight: 2.5, opacity: 1 } : { color: token('--ink'), weight: .5, opacity: .35 });
     if (on) l.bringToFront();
   });
 }

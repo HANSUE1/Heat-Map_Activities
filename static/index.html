@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#1b2160">
 <title>Event Heat Map: every event, every source, and how sure we are</title>
 <meta name="description" content="Earthquakes, storms, fires, conflict, crime and the news about them on one live world map. Every report says where it came from and how it was found.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%23111'/%3E%3Ccircle cx='10' cy='10' r='4' fill='%23e2001a'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%231b2160'/%3E%3Ccircle cx='8' cy='10' r='4.5' fill='%23ff4fa3'/%3E%3Ccircle cx='12.5' cy='10' r='4.5' fill='%23ffd23f' fill-opacity='.85'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="base.css">
@@ -26,83 +26,93 @@
     <a href="/map.html">Live map</a>
     <a href="/countries.html">Countries</a>
   </nav>
-  <a class="btn primary masthead-cta" href="/map.html">Open the live map <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  <a class="btn hot masthead-cta" href="/map.html">Open the live map <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
 </header>
 
 <main>
-  <!-- first viewport: the claim and the working search on the left, the wire itself on the right -->
+  <!-- first viewport: the claim, printed large with its last words overprinted in pink, then the way in -->
   <section class="front" aria-labelledby="front-title">
-    <div class="front-copy">
-      <h1 id="front-title">Every event, every source, and how sure we&nbsp;are.</h1>
-      <p class="lede">Earthquakes, storms, fires, conflict, crime and the news about them, on one live map of the world.
-        Every report names its source and how it was found.</p>
-      <form class="find front-find" role="search" id="hero-find" action="/map.html">
-        <label class="sr" for="q">Search a country</label>
-        <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
-        <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
-               autocomplete="off" spellcheck="false" placeholder="Search a country: Philippines, Ukraine, Brazil…">
-        <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
-        <button type="submit" class="btn primary">Show it on the map</button>
-      </form>
-      <p class="alt">or <a href="/map.html">open the whole world</a> · <a href="/countries.html">browse countries by activity</a></p>
-      <p class="live-line" role="status"><span class="live-dot" aria-hidden="true"></span><b class="num" id="total">…</b> reports in the last 7 days, and counting.</p>
+    <h1 id="front-title">Every event, every source, and <span class="over">how sure we&nbsp;are.</span></h1>
+    <div class="front-row">
+      <div class="front-copy">
+        <p class="lede">Earthquakes, storms, fires, conflict, crime and the news about them, on one live map of the world.
+          Every report names its source and how it was found.</p>
+        <p class="live-line" role="status"><span class="live-dot" aria-hidden="true"></span><b class="num" id="total">…</b> reports in the last 7 days, and counting.</p>
+      </div>
+      <div class="find-card">
+        <h2 class="find-title">Start with a country</h2>
+        <form class="find front-find" role="search" id="hero-find" action="/map.html">
+          <label class="sr" for="q">Search a country</label>
+          <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
+                 autocomplete="off" spellcheck="false" placeholder="Philippines, Ukraine, Brazil…">
+          <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
+          <button type="submit" class="btn primary">Show it on the map</button>
+        </form>
+        <p class="alt">or <a href="/map.html">open the whole world</a> · <a href="/countries.html">browse countries by activity</a></p>
+      </div>
     </div>
-
-    <section class="front-wire" aria-labelledby="wire-title">
-      <h2 id="wire-title" class="wire-title">On the wire now</h2>
-      <ol id="wire" class="wire"><li class="wire-empty">Loading the newest reports…</li></ol>
-      <a class="more" href="/map.html">The full wire, with the map <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-    </section>
   </section>
 
-  <!-- how we know: a ruled table of the four sourcing levels; choosing a row redraws the strip map with that level -->
+  <!-- the newest real reports run along a blue band; pointing at it stops it -->
+<section class="ticker" aria-labelledby="wire-title">
+  <h2 id="wire-title" class="ticker-label">On the wire</h2>
+  <div class="ticker-window">
+    <ol id="wire" class="wire"><li class="wire-empty">Loading the newest reports…</li></ol>
+  </div>
+  <button type="button" class="ticker-pause" id="ticker-pause" aria-pressed="false" aria-label="Pause the ticker">
+    <svg class="pause" aria-hidden="true" viewBox="0 0 16 16"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.2"/></svg>
+    <svg class="play" aria-hidden="true" viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z" fill="currentColor"/></svg>
+  </button>
+  <a class="ticker-more" href="/map.html">All reports <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+</section>
+
+  <!-- how we know: the four sourcing levels as one strip of toggles, overlapping the foot of a large map -->
   <section class="how" aria-labelledby="sourcing-title">
     <div class="section-head">
       <h2 id="sourcing-title">How we know</h2>
-      <p>Every report carries one of four sourcing levels. Choose one to see only its reports on the map below.</p>
+      <p>Every report carries one of four sourcing levels. Choose one to see only its reports on the map.</p>
     </div>
-    <div class="sourcing-grid">
-      <div class="levels" role="group" aria-label="Sourcing levels">
-        <button type="button" class="level" data-step="all" aria-pressed="true">
-          <span class="level-name">All sourcing</span><b class="num" data-count="all">…</b>
-          <span class="level-what">Everything on the map, as it opens.</span>
-        </button>
-        <button type="button" class="level" data-step="official" aria-pressed="false">
-          <span class="level-name"><span class="ev" data-ev="official"></span>Official and measured</span><b class="num" data-count="official">…</b>
-          <span class="level-what">Seismographs, satellites, weather and disaster agencies, city police. USGS, EMSC, NASA, GDACS, NWS, IFRC, ACLED.</span>
-        </button>
-        <button type="button" class="level" data-step="headline" aria-pressed="false">
-          <span class="level-name"><span class="ev" data-ev="headline"></span>News headlines</span><b class="num" data-count="headline">…</b>
-          <span class="level-what">103 outlet feeds and Google News in 10 editions, placed by the city the headline names.</span>
-        </button>
-        <button type="button" class="level" data-step="coded" aria-pressed="false">
-          <span class="level-name"><span class="ev" data-ev="coded"></span>Machine-coded news</span><b class="num" data-count="coded">…</b>
-          <span class="level-what">GDELT reads world news in 65 languages and codes the events. Expect noise.</span>
-        </button>
-        <button type="button" class="level" data-step="social" aria-pressed="false">
-          <span class="level-name"><span class="ev" data-ev="social"></span>Social posts</span><b class="num" data-count="social">…</b>
-          <span class="level-what">Public posts from Mastodon, and Bluesky, Reddit, Telegram, Facebook and Instagram when set up. A lead, not a fact.</span>
-        </button>
-      </div>
-      <figure class="strip">
-        <div id="stage" aria-label="World heat map of the chosen sourcing level, last 7 days" role="img"></div>
-        <figcaption><span id="strip-caption">All sourcing</span> · last 7 days · darker is more</figcaption>
-      </figure>
+    <figure class="strip">
+      <div id="stage" aria-label="World heat map of the chosen sourcing level, last 7 days" role="img"></div>
+      <figcaption><span id="strip-caption">All sourcing</span> · last 7 days · darker is more</figcaption>
+    </figure>
+    <div class="levels" role="group" aria-label="Sourcing levels">
+      <button type="button" class="level" data-step="all" aria-pressed="true">
+        <span class="level-name">All sourcing</span><b class="num" data-count="all">…</b>
+        <span class="level-what">Everything on the map, as it opens.</span>
+      </button>
+      <button type="button" class="level" data-step="official" aria-pressed="false">
+        <span class="level-name"><span class="ev" data-ev="official"></span>Official and measured</span><b class="num" data-count="official">…</b>
+        <span class="level-what">Seismographs, satellites, weather and disaster agencies, city police.</span>
+      </button>
+      <button type="button" class="level" data-step="headline" aria-pressed="false">
+        <span class="level-name"><span class="ev" data-ev="headline"></span>News headlines</span><b class="num" data-count="headline">…</b>
+        <span class="level-what">103 outlet feeds and Google News in 10 editions, placed by the city named.</span>
+      </button>
+      <button type="button" class="level" data-step="coded" aria-pressed="false">
+        <span class="level-name"><span class="ev" data-ev="coded"></span>Machine-coded news</span><b class="num" data-count="coded">…</b>
+        <span class="level-what">GDELT reads world news in 65 languages and codes the events. Expect noise.</span>
+      </button>
+      <button type="button" class="level" data-step="social" aria-pressed="false">
+        <span class="level-name"><span class="ev" data-ev="social"></span>Social posts</span><b class="num" data-count="social">…</b>
+        <span class="level-what">Public posts from Mastodon and, when set up, Bluesky, Reddit, Telegram, Facebook, Instagram. A lead, not a fact.</span>
+      </button>
     </div>
   </section>
 
   <section class="close" aria-labelledby="close-title">
     <h2 id="close-title">Start with a place.</h2>
     <div class="actions">
-      <a class="btn primary" href="/countries.html">Pick a country <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      <a class="btn" href="/map.html">Open the live map</a>
+      <a class="btn hot" href="/countries.html">Pick a country <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="btn ghost" href="/map.html">Open the live map</a>
     </div>
   </section>
 </main>
 
 <footer class="site-foot">
   <p>Runs on your own computer and collects every source itself; nothing needs a paid key.
-    Basemap © Esri, HERE, Garmin, OpenStreetMap contributors. Country borders: Natural Earth. Type: Schibsted Grotesk.</p>
+    Basemap © Esri, HERE, Garmin, OpenStreetMap contributors. Country borders: Natural Earth. Type: Bricolage Grotesque.</p>
 </footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

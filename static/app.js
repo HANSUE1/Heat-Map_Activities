@@ -58,7 +58,7 @@ L.control.zoom({ position: 'topright' }).addTo(map);
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community';
 const tiles = { maxZoom: 16, noWrap: true, bounds: WORLD };
-// a light grey canvas: the data is the only colour on the page
+// a light grey canvas, its names inked blue in app.css: the data prints over it
 L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Light_Gray_Base', attribution }).addTo(map);
 map.createPane('labels').style.zIndex = 450;  // above the heat canvas (overlay pane, 400), below markers (600)
 L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Light_Gray_Reference', pane: 'labels' }).addTo(map);
@@ -207,10 +207,11 @@ function popup(e) {
 // outlet feeds are stored as "rss-<key>"; the outlet's own name is in actors
 const sourceName = e => e.source.startsWith('rss-') ? e.actors || 'News feed' : sourceInfo(e.source)[0];
 const short = (s, max = 60) => s && s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;  // alerts can name 20 provinces
-// popups open clear of what floats over the map: the legend on desktop; the legend and the wire sheet on phones
+// popups open clear of what floats over the map: the filters and the reports sheet on desktop; the sheet on phones
 const popupOpts = () => phone.matches
   ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 110], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
-  : { autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, 16] };
+  : { autoPanPaddingTopLeft: [16, document.querySelector('.filterbar').offsetHeight + 28],
+      autoPanPaddingBottomRight: [$('panel').offsetWidth + 30, 16] };
 // a wire dateline: the place in capitals (its first part only, alerts can name 20 provinces), else the country
 const dateline = e => {
   const first = (e.place || '').split(/[,;]| - /)[0].trim();
@@ -235,7 +236,7 @@ function renderReports(all, live) {
   for (const e of evs.slice(0, n)) {
     const kind = el('span', { className: 'kind', textContent: labels[e.category] });
     kind.style.setProperty('--c', color(e.category));
-    const slug = el('span', { className: 'slug' }, el('span', { className: 'dateline', textContent: dateline(e) }), ' — ', kind);
+    const slug = el('span', { className: 'slug' }, el('span', { className: 'dateline', textContent: dateline(e) }), ' · ', kind);
     const line = el('span', { className: 'line' },
                     el('time', { className: 'num', textContent: `${zulu(e)} · ${since(e)}`, title: when(e) }),
                     el('span', { className: 'sourcing' }, evMark(e.evidence, color(e.category)), `${evLabels[e.evidence] || e.evidence} · ${sourceName(e)}`));
@@ -245,8 +246,9 @@ function renderReports(all, live) {
     const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: e.title || labels[e.category] }), line);
     b.addEventListener('click', () => {
       if (phone.matches) setCollapsed(true);
+      // open once the flight lands: auto-pan is skipped mid-flight, which left popups under the filter sheet
+      map.once('moveend', () => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map));
       map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10));
-      L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map);
     });
     list.append(el('li', {}, b));
   }
@@ -651,7 +653,8 @@ if (wantCountry) Places.load().then(fs => {
   L.geoJSON(f, { interactive: false, style: { color: token('--accent'), weight: 1.5, dashArray: '5 4', fill: false } }).addTo(map);
   const panel = $('panel').getBoundingClientRect();
   map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, panel.height + 16] }
-                                                 : { padding: [32, 32] });
+                                                 : { paddingTopLeft: [32, document.querySelector('.filterbar').offsetHeight + 32],
+                                                     paddingBottomRight: [panel.width + 44, 32] });
   $('place-name').textContent = f.properties.name;
   document.title = `${f.properties.name} · Event Heat Map`;
   $('place-change').textContent = 'Change';

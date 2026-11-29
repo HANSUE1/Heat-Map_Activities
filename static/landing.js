@@ -1,5 +1,5 @@
 'use strict';
-// Landing: the newest real reports set as a wire beside the headline, and a strip map that shows one sourcing level
+// Landing: the newest real reports run as a ticker under the headline, and a strip map that shows one sourcing level
 // at a time. Every number is live from the server: the last 7 days, fire hotspots left out as on the map.
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -52,7 +52,7 @@ const ago = e => { const m = Math.round((new Date(e.event_time.replace(' ', 'T')
 function renderWire(events, labels, colors) {
   const seen = new Set();
   const items = events.filter(e => e.time_precision === 'exact' && e.event_time <= new Date().toISOString().replace('T', ' ').slice(0, 19))
-    .filter(e => { const k = e.url || e.title; return !seen.has(k) && seen.add(k); }).slice(0, 6);
+    .filter(e => { const k = e.url || e.title; return !seen.has(k) && seen.add(k); }).slice(0, 10);
   $('wire').replaceChildren(...items.map(e => {
     const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
     kind.style.color = colors[e.category.split('.')[0]];
@@ -60,11 +60,14 @@ function renderWire(events, labels, colors) {
     mark.dataset.ev = e.evidence;
     mark.style.setProperty('--c', colors[e.category.split('.')[0]]);
     return el('li', {}, el('a', { href: `/map.html`, className: 'wire-item' },
-      el('span', { className: 'slug' }, `${dateline(e)} — `, kind),
+      el('span', { className: 'slug' }, `${dateline(e)} · `, kind),
       el('span', { className: 'headline', textContent: e.title || labels[e.category] }),
       el('span', { className: 'line' }, el('span', { className: 'num', textContent: `${e.event_time.slice(11, 16)}Z · ${ago(e)}` }),
          el('span', { className: 'sourcing' }, mark, EV[e.evidence] || e.evidence))));
   }));
+  // printed twice for a seamless lap; the copy is hidden from assistive tech and the keyboard
+  $('wire').append(...[...$('wire').children].map(li => { const c = li.cloneNode(true); c.setAttribute('aria-hidden', 'true');
+                                                         c.querySelector('a').tabIndex = -1; return c; }));
   if (!items.length) $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'No reports yet: the server is still collecting.' }));
 }
 
@@ -101,3 +104,9 @@ $('hero-find').addEventListener('submit', async e => {
   if (!await pick()) msg.textContent = `No country called "${$('q').value.trim()}". Try its English name, or browse countries.`;
 });
 $('q').addEventListener('input', () => { msg.textContent = ''; });
+
+// the ticker moves on its own, so it gets a real stop (WCAG 2.2.2), not only hover
+$('ticker-pause').addEventListener('click', e => {
+  const on = e.currentTarget.closest('.ticker').classList.toggle('paused');
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+});

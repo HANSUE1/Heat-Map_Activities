@@ -1,38 +1,42 @@
-/* Wire desk: shared by every page. Newsprint ground, white sheets, black ink; colour belongs to the data alone,
-   plus one flash red for live, new and urgent. Selection is inversion: a black block with white type. */
+/* Riso atlas: shared by every page. A lavender-grey paper stock and two print inks, a deep blue and a fluorescent pink, that
+   overprint where they meet (mix-blend-mode: multiply). Blue carries type and actions; pink marks where you are,
+   what is chosen, and what is live or new. Colour that means data belongs to the heat bands and topics alone. */
 
-/* Schibsted Grotesk (SIL OFL 1.1, fonts/OFL.txt), a newspaper house face, served from this folder. Latin subset. */
-@font-face { font-family: "Schibsted Grotesk"; src: url("fonts/SchibstedGrotesk.woff2") format("woff2");
-             font-weight: 400 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Schibsted Grotesk"; src: url("fonts/SchibstedGrotesk-Italic.woff2") format("woff2");
-             font-weight: 400 900; font-style: italic; font-display: swap; }
+/* Bricolage Grotesque (SIL OFL 1.1, fonts/OFL.txt): one variable file, weight 200-800 with an optical-size axis,
+   so the display sizes get its tighter, sharper cut on their own. Width pinned to normal; Latin subset. */
+@font-face { font-family: "Bricolage Grotesque"; src: url("fonts/BricolageGrotesque.woff2") format("woff2");
+             font-weight: 200 800; font-style: normal; font-display: swap; }
 
 :root {
-  --ground: #efefec;  --paper: #ffffff;  --tint: #f6f6f3;              /* newsprint, the white sheet, a hover wash */
-  --ink: #111111;  --ink-2: #3a3a3a;  --ink-3: #686868;                /* type: ink, secondary, muted (5.4:1 on white) */
-  --rule: #d8d8d2;  --rule-strong: #a8a8a1;                             /* hairlines; the heavy rules are ink */
-  --flash: #e2001a;  --ok: #1d7a45;  --danger: #c4122f;                 /* live and new; healthy; failed and deaths */
-  /* density bands, straw to aubergine: darker means more, on the light map and in greyscale */
-  --b1: #f4cf62; --b2: #f2a23a; --b3: #e66a2c; --b4: #cc2f2f; --b5: #92173f; --b6: #47092b;
-  /* topics, one colour each, set dark enough to read on white and on the grey map */
-  --t-disaster: #9c600b; --t-conflict: #6b3fc4; --t-unrest: #0e7c86; --t-crime: #c2304f; --t-news: #5b6675;
-  --sans: "Schibsted Grotesk", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --ground: #eceaf3;  --paper: #ffffff;  --tint: #f3f1f8;              /* lavender stock, the white sheet, a hover wash */
+  --ink: #1b2160;  --ink-2: #3c4378;  --ink-3: #5f6590;                /* blue ink: type, secondary, muted (5.4:1) */
+  --rule: #e1deeb;  --rule-strong: #b9b5cc;                             /* hairlines and control outlines */
+  --pink: #ff4fa3;  --pink-ink: #c2186f;  --yellow: #ffd23f;            /* the second ink, its text-safe shade, a spot */
+  --ok: #1d7a45;  --danger: #b42318;                                    /* healthy sources; failures and deaths */
+  /* density bands in the two inks and their overprints: yellow, marigold, orange, pink, violet, blue. Darker is more. */
+  --b1: #ffe36e; --b2: #ffb02e; --b3: #ff7034; --b4: #f2399a; --b5: #8b33b8; --b6: #1b2160;
+  /* topics: one colour each, dark enough to read on paper and on the map */
+  --t-disaster: #9a5b00; --t-conflict: #5a3ec8; --t-unrest: #00767c; --t-crime: #b42318; --t-news: #55607a;
+  --sans: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
-  --ease: cubic-bezier(.2, .7, .2, 1);
-  --lift: 0 1px 0 rgba(17, 17, 17, .06), 0 14px 32px rgba(17, 17, 17, .14);  /* dropdowns and popovers */
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --r-sheet: 20px;  --r-card: 14px;  --r-pill: 999px;
+  --lift: 0 1px 2px rgba(27, 33, 96, .08), 0 22px 44px -16px rgba(27, 33, 96, .32);  /* sheets that float */
   /* names the scripts and older rules read */
   --text: var(--ink); --muted: var(--ink-3); --line: var(--rule); --line-strong: var(--rule-strong);
-  --accent: var(--ink); --panel: var(--paper); --raised: var(--tint); --sunken: var(--paper);
+  --accent: var(--ink); --panel: var(--paper); --raised: var(--tint); --sunken: var(--paper); --flash: var(--pink);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ground); }
-body { font: 14px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { font: 14px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+       font-optical-sizing: auto; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
-a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-a:hover { text-decoration-thickness: 2px; }
+a { color: var(--ink); text-decoration-thickness: 1.5px; text-decoration-color: var(--pink); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 3px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-::selection { background: var(--ink); color: #fff; }
+::selection { background: var(--pink); color: var(--ink); }
+input { caret-color: var(--pink-ink); }
 * { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
 .num { font-variant-numeric: tabular-nums lining-nums; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -45,41 +49,56 @@ a:hover { text-decoration-thickness: 2px; }
 .ev[data-ev="coded"] { border: 2px dashed var(--c); }
 .ev[data-ev="social"] { width: 7px; height: 7px; margin: 1px; border: 1.5px solid var(--c); }
 
-/* the masthead: one white bar, a heavy ink rule under it, on every page */
-.masthead { position: relative; z-index: 1100; display: flex; align-items: center; gap: 22px; min-height: 58px; padding: 0 20px;
-            background: var(--paper); border-bottom: 2px solid var(--ink); }
-.wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 850; letter-spacing: -.015em;
-            text-decoration: none; white-space: nowrap; }
-.flash-dot { width: 10px; height: 10px; background: var(--flash); border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 4.5px var(--ink); }
-.nav { display: flex; gap: 2px; }
-.nav a { padding: 7px 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
-.nav a:hover { color: var(--ink); background: var(--tint); }
-.nav a[aria-current="page"] { color: #fff; background: var(--ink); }  /* where you are: inverted */
+/* the masthead: a band of blue ink on every page */
+.masthead { position: relative; z-index: 1100; display: flex; align-items: center; gap: 22px; min-height: 60px; padding: 0 20px;
+            background: var(--ink); color: var(--paper); }
+.masthead :focus-visible { outline-color: var(--pink); }
+.wordmark { display: inline-flex; align-items: center; gap: 11px; font-size: 18px; font-weight: 750; letter-spacing: -.02em;
+            color: var(--paper); text-decoration: none; white-space: nowrap; }
+/* the mark: a pink and a yellow disc printed over each other on a paper tile */
+.flash-dot { position: relative; width: 26px; height: 26px; border-radius: 8px; background: var(--paper); isolation: isolate; flex: none; }
+.flash-dot::before, .flash-dot::after { content: ""; position: absolute; top: 6px; width: 13px; height: 13px; border-radius: 50%; mix-blend-mode: multiply; }
+.flash-dot::before { left: 4px; background: var(--pink); }
+.flash-dot::after { left: 10px; background: var(--yellow); }
+.nav { display: flex; gap: 4px; }
+.nav a { padding: 6px 13px; border-radius: var(--r-pill); font-size: 14px; font-weight: 600; color: rgba(255, 252, 245, .78); text-decoration: none; }
+.nav a:hover { color: var(--paper); background: rgba(255, 252, 245, .1); }
+.nav a[aria-current="page"] { color: var(--ink); background: var(--pink); }  /* where you are: the pink ink */
 
-/* buttons: square-cornered like a press; primary is solid ink, the rest outlined */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
-       border: 1.5px solid var(--ink); border-radius: 2px; background: var(--paper); color: var(--ink);
-       font: 700 14px var(--sans); letter-spacing: .01em; text-decoration: none; white-space: nowrap; cursor: pointer;
-       transition: background-color .15s var(--ease), color .15s var(--ease); }
+/* buttons: pills. Primary is blue ink; hot is the pink ink with blue type; plain is outlined */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
+       border: 1.5px solid var(--ink); border-radius: var(--r-pill); background: var(--paper); color: var(--ink);
+       font: 650 14px var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer;
+       transition: background-color .2s var(--ease), color .2s var(--ease), transform .2s var(--ease); }
 .btn:hover { background: var(--tint); }
-.btn.primary { background: var(--ink); color: #fff; }
-.btn.primary:hover { background: #2b2b2b; }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.primary:hover { background: #2a3180; }
+.btn.hot { background: var(--pink); border-color: var(--pink); color: var(--ink); }
+.btn.hot:hover { background: #ff6db3; }
 .btn svg { width: 16px; height: 16px; }
 
 /* country search: a combobox with its list under the field */
 .find { position: relative; display: flex; gap: 8px; }
-.find input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px 0 38px; font-size: 14px; color: var(--ink);
-              background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 2px; }
+.find input { flex: 1; min-width: 0; min-height: 42px; padding: 0 14px 0 40px; font-size: 14px; color: var(--ink);
+              background: var(--paper); border: 1.5px solid var(--rule-strong); border-radius: var(--r-pill); }
 .find input::placeholder { color: var(--ink-3); }
 .find input:hover { border-color: var(--ink-3); }
-.find input:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-.find-icon { position: absolute; left: 12px; top: 12px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
-.find [role=listbox] { position: absolute; z-index: 1300; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px 0;
-                       list-style: none; background: var(--paper); border: 1px solid var(--ink); box-shadow: var(--lift); }
-.find [role=option] { padding: 8px 12px; cursor: pointer; }
+.find input:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(255, 79, 163, .45); }
+.find-icon { position: absolute; left: 14px; top: 13px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
+.find [role=listbox] { position: absolute; z-index: 1300; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px;
+                       list-style: none; background: var(--paper); color: var(--ink); border-radius: var(--r-card); box-shadow: var(--lift); }
+.find [role=option] { padding: 8px 12px; border-radius: 9px; cursor: pointer; }
 .find [role=option]:hover { background: var(--tint); }
-.find [role=option][aria-selected="true"] { background: var(--ink); color: #fff; }
+.find [role=option][aria-selected="true"] { background: var(--pink); color: var(--ink); }
+/* in the blue masthead the field is a lighter wash of the band until it is in use */
+.masthead .find input { background: rgba(255, 252, 245, .1); border-color: rgba(255, 252, 245, .28); color: var(--paper); }
+.masthead .find input::placeholder { color: #cfd4ff; }  /* a tint of the band, not grey */
+.masthead .find input:hover { border-color: rgba(255, 252, 245, .55); }
+.masthead .find input:focus-visible { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.masthead .find-icon { color: #cfd4ff; }
+.masthead .find:focus-within .find-icon { color: var(--ink-3); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before { animation: none !important; transition: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
