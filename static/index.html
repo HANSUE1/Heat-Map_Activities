@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0a0d12">
 <title>Event Heat Map: every event, every source, and how sure we are</title>
 <meta name="description" content="Earthquakes, storms, fires, conflict, crime and the news about them on one live world map. Every report says where it came from and how it was found.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.35'/%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.65'/%3E%3Ccircle cx='10' cy='10' r='2.4' fill='%23ff3b5c'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='none' stroke='%23fcd88f' stroke-width='1.2' opacity='.35'/%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='%23fcd88f' stroke-width='1.2' opacity='.65'/%3E%3Ccircle cx='10' cy='10' r='2.4' fill='%23fcd88f'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="base.css">
@@ -16,6 +16,7 @@
 <body class="landing">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-mark" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".65"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
@@ -28,18 +29,19 @@
 
 <main>
   <section class="hero" data-step="all" aria-labelledby="hero-title">
-    <h1 id="hero-title">Every event, every source, and how sure we&nbsp;are.</h1>
+    <h1 id="hero-title">Every event, every source, <span class="soft">and how sure we&nbsp;are.</span></h1>
     <p class="lede">Earthquakes, storms, fires, conflict, crime and the news about them, on one live map of the world.
       Every report says where it came from and how it was found.</p>
     <form class="find hero-find" role="search" id="hero-find" action="/map.html">
       <label class="sr" for="q">Search a country</label>
+      <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
       <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
              autocomplete="off" spellcheck="false" placeholder="Search a country: Philippines, Ukraine, Brazil…">
       <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
       <button type="submit" class="btn primary">Show it on the map</button>
     </form>
     <p class="alt">or <a href="/map.html">open the whole world</a> · <a href="/countries.html">pick from a map of countries</a></p>
-    <p class="live-line" role="status"><span class="num" id="total">…</span> reports in the last 7 days, and counting.</p>
+    <p class="live-line" role="status"><span class="live-dot" aria-hidden="true"></span><span class="num" id="total">…</span> reports in the last 7 days, and counting.</p>
     <p class="cue" aria-hidden="true">How we know
       <span class="ev" data-ev="official"></span><span class="ev" data-ev="headline"></span><span class="ev" data-ev="coded"></span><span class="ev" data-ev="social"></span></p>
   </section>

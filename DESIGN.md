@@ -2,54 +2,66 @@
 name: Event Heat Map
 description: Live world map of hazards, crime, conflict, headlines and social posts, drawn as intensity bands.
 colors:
-  graphite-ground: "#0a0d12"
-  panel: "rgba(14, 18, 25, .97)"
-  raised: "#171c25"
-  sunken: "#07090d"
-  hairline: "#222a36"
-  hairline-strong: "#323c4b"
-  text: "#e8ecf2"
-  muted: "#9aa6b8"
-  signal-cyan: "#4cc9ff"
-  band-1-cobalt: "#2b5cff"
-  band-2-cyan: "#00b8ff"
-  band-3-mint: "#2ee6a6"
-  band-4-lime: "#d9f542"
-  band-5-amber: "#ffab2e"
-  band-6-red: "#ff3b5c"
-  topic-hazards: "#f0a35e"
-  topic-conflict: "#c792ea"
-  topic-unrest: "#7fdbca"
-  topic-crime: "#f07178"
-  topic-news: "#82aaff"
+  ground-ink: "#0a0b10"
+  panel: "rgba(16, 17, 25, .95)"
+  raised: "#191a24"
+  sunken: "#07080c"
+  hairline: "#24252f"
+  hairline-strong: "#363846"
+  text: "#eeedf3"
+  soft: "#c9c8d6"
+  muted: "#9d9db0"
+  glacier: "#a9d6f2"
+  ok: "#8fd3a6"
+  danger: "#f08a7e"
+  band-1-indigo: "#5b55d6"
+  band-2-violet: "#8f58d4"
+  band-3-orchid: "#c75cb6"
+  band-4-rose: "#ec6b8a"
+  band-5-apricot: "#f69a68"
+  band-6-white-gold: "#fde094"
+  topic-hazards: "#e7a86a"
+  topic-conflict: "#c79be8"
+  topic-unrest: "#78cfc4"
+  topic-crime: "#ee7f70"
+  topic-news: "#b4b2c6"
 typography:
+  display:
+    fontFamily: "Mona Sans (self-hosted, variable), Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(40px, 5vw, 76px)"
+    fontWeight: 580
+    fontStretch: "118%"
+    lineHeight: 1.0
+    letterSpacing: "-0.038em"
   title:
-    fontFamily: "Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, Helvetica Neue, sans-serif"
+    fontFamily: "Mona Sans"
     fontSize: "15px"
     fontWeight: 650
+    fontStretch: "106%"
     lineHeight: 1.3
-    letterSpacing: "-0.01em"
+    letterSpacing: "-0.012em"
   body:
-    fontFamily: "Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, Helvetica Neue, sans-serif"
+    fontFamily: "Mona Sans"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.45
+    lineHeight: 1.5
   meta:
-    fontFamily: "Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, Helvetica Neue, sans-serif"
+    fontFamily: "Mona Sans"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.45
   data:
-    fontFamily: "Cascadia Mono, SF Mono, ui-monospace, Menlo, Consolas, monospace"
+    fontFamily: "Mona Sans Mono (self-hosted, variable)"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.45
 rounded:
   xs: "2px"
   sm: "4px"
-  md: "6px"
-  lg: "8px"
-  panel: "12px"
+  md: "8px"
+  lg: "10px"
+  panel: "14px"
+  card: "18px"
   pill: "999px"
 spacing:
   xs: "2px"
@@ -86,7 +98,7 @@ components:
     padding: "6px 8px"
   tag-new:
     backgroundColor: "{colors.band-4-lime}"
-    textColor: "{colors.graphite-ground}"
+    textColor: "{colors.ground-ink}"
     rounded: "{rounded.sm}"
     padding: "1px 5px"
   live-chip:
@@ -100,23 +112,25 @@ components:
 ## Overview
 
 A working map for analysts and responders on long monitoring sessions. Density is read the way a seismic intensity map is read: six discrete bands rather than a soft blur, so "how busy" has an answer at a glance.
-The shell is graphite with 1px hairlines and almost no ornament. Colour does three jobs only: the band ramp owns density, five muted topic colours own what happened, four shapes own how we know, and signal cyan owns focus and selection.
-Numbers are measurements, so they are set in tabular monospace and line up in columns.
+The shell is ink: near-black with a faint violet cast, 1px hairlines, panels lit by a single top hairline of light and a soft drop shadow, and almost no ornament. Colour does three jobs only: the band ramp owns density, five muted topic colours own what happened, and glacier owns focus, selection and the primary action. Four shapes own how we know.
+Premium comes from restraint and finish, not decoration: one self-hosted variable family (Mona Sans) used at different widths, generous radii on floating surfaces, and nothing louder than the data.
+Numbers are measurements, so they are set in Mona Sans Mono with tabular figures and line up in columns.
 
 ## Colors
 
 ### Primary
-- **Band ramp** (`band-1-cobalt` to `band-6-red`): the only colours allowed to mean density. The heat layer gradient is built from these six tokens with hard stops, and the scale strip shows the same six.
+- **Band ramp** (`band-1-indigo` to `band-6-white-gold`): the only colours allowed to mean density. Indigo, violet, orchid, rose, apricot, white-hot gold: hue and lightness both rise with density, so the order reads without a legend and in greyscale. The heat layer gradient is built from these six tokens with hard stops; the scale strip and the country picker's fills use the same six.
 
 ### Secondary
 - **Topic marks** (`topic-hazards`, `topic-conflict`, `topic-unrest`, `topic-crime`, `topic-news`; CSS `--t-*`): one colour per topic (what happened), the same on the map, the topic chips, the grid and the feed.
 - **Evidence marks** (how we know) are shapes, not colours: solid dot official & measured, ring news headline, dashed ring machine-coded news, small ring social post. On the map and in the feed the shape takes the topic colour; on chips and grid heads it is text or muted.
 
 ### Tertiary
-- **Signal cyan** (`signal-cyan`): focus rings, checkboxes, links, the active bubble border and text selection.
+- **Glacier** (`glacier`, CSS `--accent`): focus rings, checkboxes, links, text selection, the selected country's outline and the primary button. The one cool light against a warm ramp, so it never reads as data.
+- **Status:** `ok` (sage) for live and healthy sources, `danger` (soft coral) for failures and deaths. The logo mark and the New tag take band 6.
 
 ### Neutral
-- `graphite-ground` is the map and page ground. `panel`, `raised` and `sunken` are the three surface steps. `hairline` and `hairline-strong` are the only rule colours. `muted` is secondary text (about 7:1 on the panel).
+- `ground-ink` is the map and page ground. `panel`, `raised` and `sunken` are the three surface steps. `hairline` and `hairline-strong` are the only rule colours. `soft` is supporting copy, `muted` is secondary text (about 7:1 on the panel).
 
 ### Named Rules
 - **The Band Rule:** density is never drawn in a smooth gradient. Six bands, hard edges, same order everywhere.
@@ -124,10 +138,11 @@ Numbers are measurements, so they are set in tabular monospace and line up in co
 
 ## Typography
 
-System UI sans for all text: the Operate surface reads best in the platform's own face. Monospace only for data: counts, dates, times and code.
+Mona Sans (SIL OFL 1.1), self-hosted from `static/fonts/` as one variable file with width, optical size and weight axes; Mona Sans Mono for data (counts, dates, times, code). The width axis is the voice: display lines run wide (118%) with tight tracking, panel titles slightly wide (106%), section labels 110%, body text at normal width.
 
 ### Hierarchy
-- Title 15px / 650. Body 14px. Meta, controls and tags 12–13px; nothing below 12px. Section labels ("Reports in view") 12px / 600, muted.
+- Landing display clamp(40px, 5vw, 76px) / 580 / 118% wide, the second clause in `soft`. Step titles 24px / 600 / 114%.
+- Panel title 15px / 650 / 106%, one line. Body 14px / 1.5. Meta, controls and tags 12–13px; nothing below 12px. Section labels ("Reports in view") 12px / 600 / 110%, muted.
 
 ## Layout
 
@@ -140,9 +155,9 @@ System UI sans for all text: the Operate surface reads best in the platform's ow
 
 ### Pages
 - `/` landing (Persuade): the live world heat map is the fixed ground of the page, dimmed, with a dark scrim under the copy. First viewport: headline, one sentence, the country search as the primary action, a live count, and the four evidence marks as the scroll cue. Scrolling through four steps (one screen each, a card in panel material) shows official reports alone, then adds headlines, coded news and posts; the active step's mark scales up. Ends on "Start with a place" with Pick a country / Open the live map.
-- `/countries.html` (Operate): the map page's panel and scale over a map of country shapes filled in the six bands by reports in the last 7 days (log scale, fire hotspots out). Panel: search, then the 15 busiest as rows (rank, band swatch, name, count); hovering a row outlines its country in signal cyan. Selecting any country opens the map framed on it.
-- `/map.html?country=XX`: the country's border drawn as a dashed signal-cyan outline, framed clear of the panel, and a place line at the top of the filters (name · Change · Whole world).
-- Buttons (`.btn`): 44px, 8px radius; primary is signal cyan with ground text, the rest raised with a hairline.
+- `/countries.html` (Operate): the map page's panel and scale over a map of country shapes filled in the six bands by reports in the last 7 days (log scale, fire hotspots out). Panel: search, then the 15 busiest as rows (rank, band swatch, name, count); hovering a row outlines its country in glacier. Selecting any country opens the map framed on it.
+- `/map.html?country=XX`: the country's border drawn as a dashed glacier outline, framed clear of the panel, and a place line at the top of the filters (name · Change · Whole world).
+- Buttons (`.btn`): 44px (56px in the landing hero), 10px radius; primary is glacier with ink text, a top hairline of light and a faint glacier glow; the rest raised with a hairline.
 
 ## Elevation & Depth
 
@@ -150,7 +165,7 @@ Two levels, both soft and offset: the panel (`0 16px 40px rgba(0,0,0,.5)`) and f
 
 ## Shapes
 
-Small radii throughout: 6px controls, 8px groups and buttons, 12px floating surfaces and popups, pill for the Live chip, the health pill and the topic and evidence chips. Dots are circles with a 2px ground-coloured ring so they separate from the heat.
+Radii: 8px controls inside panels, 10px buttons, inputs and the segmented control, 14px floating surfaces (panel, popups, scale strip, popover), 18px landing cards, 16px top corners on the phone sheet, pill for the Live chip, the health pill and the topic and evidence chips. Dots are circles with a 2px ground-coloured ring so they separate from the heat.
 
 ## Components
 

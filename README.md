@@ -128,6 +128,7 @@ static/            no build step, Leaflet + leaflet.heat from a CDN
   base.css         design tokens, type and evidence marks shared by all three
   places.js        country search, borders and framing shared by all three
   countries.geojson  Natural Earth 1:110m borders (public domain), trimmed to iso, name and shape
+  fonts/           Mona Sans and Mona Sans Mono variable fonts (SIL Open Font License, fonts/OFL.txt)
 ```
 
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom, so the browser never receives raw points at a global view. The page draws them in six hard-edged density bands.

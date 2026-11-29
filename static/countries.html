@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0d12">
 <title>Choose a country · Event Heat Map</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.35'/%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='%23ff3b5c' stroke-width='1.2' opacity='.65'/%3E%3Ccircle cx='10' cy='10' r='2.4' fill='%23ff3b5c'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='none' stroke='%23fcd88f' stroke-width='1.2' opacity='.35'/%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='%23fcd88f' stroke-width='1.2' opacity='.65'/%3E%3Ccircle cx='10' cy='10' r='2.4' fill='%23fcd88f'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="base.css">
@@ -16,6 +16,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-mark" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".65"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
 </svg>
 
 <div id="map" role="application" aria-label="World map of countries. Select one to open its heat map; or use the search and list in the panel."></div>
@@ -35,6 +36,7 @@
     <section class="filters" aria-label="Search">
       <form class="find" role="search" id="find">
         <label class="sr" for="q">Search a country</label>
+        <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
         <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
                autocomplete="off" spellcheck="false" placeholder="Search a country…">
         <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>

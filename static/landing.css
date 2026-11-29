@@ -1,20 +1,21 @@
 /* Landing: the live heat map is the page's ground; the copy scrolls over it in the map's own panel material. */
 .landing { min-height: 100%; }
+.landing p { text-wrap: pretty; }  /* no single word left alone on a line */
 .landing a { color: var(--accent); text-underline-offset: 3px; }
 
 /* the stage: fixed behind everything, dimmed imagery, a scrim where the copy sits */
 #stage { position: fixed; inset: 0; z-index: 0; background: var(--ground); }
 #stage .base-tiles { filter: brightness(.5) saturate(.75) contrast(1.05); }
 #stage::after { content: ""; position: absolute; inset: 0; z-index: 500; pointer-events: none;
-                background: linear-gradient(90deg, rgba(10, 13, 18, .96) 0, rgba(10, 13, 18, .9) 38%, rgba(10, 13, 18, 0) 64%); }  /* also hides the world's west edge */
+                background: linear-gradient(90deg, rgba(10, 11, 16, .96) 0, rgba(10, 11, 16, .9) 38%, rgba(10, 11, 16, 0) 64%); }  /* also hides the world's west edge */
 .leaflet-container { background: var(--ground); font: inherit; }
-.leaflet-control-attribution { background: rgba(10, 13, 18, .8) !important; color: var(--muted); font-size: 12px; }
+.leaflet-control-attribution { background: rgba(10, 11, 16, .8) !important; color: var(--muted); font-size: 12px; }
 .leaflet-control-attribution a { color: var(--muted); }
 
 .top, main, .foot { position: relative; z-index: 1; }
 .top { position: fixed; inset: 0 0 auto 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
-       padding: 16px clamp(20px, 5vw, 72px); background: linear-gradient(rgba(10, 13, 18, .85), rgba(10, 13, 18, 0)); }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; letter-spacing: -.01em;
+       padding: 16px clamp(20px, 5vw, 72px); background: linear-gradient(rgba(10, 11, 16, .85), rgba(10, 11, 16, 0)); }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; font-stretch: 112%; letter-spacing: -.012em;
          color: var(--text) !important; text-decoration: none; }
 .mark { width: 22px; height: 22px; color: var(--b6); }
 .arrow { width: 16px; height: 16px; }
@@ -22,57 +23,65 @@
 main { padding: 0 clamp(20px, 5vw, 72px); }
 
 /* first viewport: the claim, the working search, the live count, and the four marks as the way down */
-.hero { min-height: 100svh; display: grid; align-content: center; gap: 20px; max-width: 640px; padding: 96px 0 64px; }
-.hero h1 { margin: 0; font-family: "Segoe UI Variable Display", var(--sans); font-size: clamp(36px, 4.6vw, 64px); font-weight: 650;
-           line-height: 1.04; letter-spacing: -.025em; text-wrap: balance; }
-.lede { margin: 0; max-width: 34em; font-size: clamp(16px, 1.4vw, 19px); line-height: 1.5; color: #c7cfdb; }
+.hero { min-height: 100svh; display: grid; align-content: center; gap: 22px; max-width: 720px; padding: 104px 0 64px; }
+/* display: Mona Sans at its wide cut and large optical size, tight tracking; the second clause steps back a tone */
+.hero h1 { margin: 0; font-size: clamp(40px, 5vw, 76px); font-weight: 580; font-stretch: 118%; line-height: 1.0;
+           letter-spacing: -.038em; text-wrap: balance; }
+.hero h1 .soft { color: var(--soft); }
+.lede { margin: 4px 0 0; max-width: 33em; font-size: clamp(16px, 1.35vw, 19px); line-height: 1.55; color: var(--soft); }
 .hero-find { margin-top: 8px; }
-.hero-find input { min-height: 52px; font-size: 16px; }
-.hero-find .btn { min-height: 52px; }
-.find-msg { margin: -8px 0 0; font-size: 13px; color: #ff8a9b; }
+.hero-find { max-width: 640px; }
+.hero-find input { min-height: 56px; font-size: 16px; border-radius: 12px; background: rgba(7, 8, 12, .82); }
+.hero-find .btn { min-height: 56px; padding: 0 24px; border-radius: 12px; }
+.hero-find .find-icon { top: 20px; }  /* centred on the 56px field, also when the button stacks under it */
+.find-msg { margin: -8px 0 0; font-size: 13px; color: var(--danger); }
 .find-msg:empty { display: none; }
 .alt { margin: -4px 0 0; color: var(--muted); }
 .live-line { margin: 0; color: var(--muted); }
+.live-line { display: flex; align-items: center; gap: 10px; }
 .live-line .num { color: var(--text); font-weight: 600; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px rgba(143, 211, 166, .14); }
 .cue { display: inline-flex; align-items: center; gap: 10px; margin: 28px 0 0; font-size: 13px; color: var(--muted); }
 .cue .ev { --c: var(--text); }
 
 /* the four steps: one screen each, the card in panel material, its mark lighting as the map takes its layer */
 .step { min-height: 100svh; display: grid; align-content: center; }
-.card { max-width: 480px; padding: 24px 26px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-        box-shadow: 0 16px 40px rgba(0, 0, 0, .5); transition: border-color .4s var(--ease); }
-.card h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+.card { max-width: 500px; padding: 30px 32px 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+        box-shadow: var(--lift); transition: border-color .4s var(--ease); }
+.card h2 { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; font-size: 24px; font-weight: 600; font-stretch: 114%;
+           letter-spacing: -.025em; }
 .card h2 .ev { --c: var(--text); width: 14px; height: 14px; transition: transform .5s var(--ease); }
 .card h2 .ev[data-ev="headline"], .card h2 .ev[data-ev="coded"] { border-width: 3px; }
 .card h2 .ev[data-ev="social"] { width: 10px; height: 10px; margin: 2px; border-width: 2px; }
 .card p { margin: 0 0 10px; line-height: 1.55; }
 .card p:last-child { margin-bottom: 0; }
-.card .num { font-size: 1.2em; font-weight: 650; }
+.card .num { font-size: 1.3em; font-weight: 600; color: var(--text); }
 .who { font-size: 13px; color: var(--muted); }
-.how { font-size: 13px; color: #c7cfdb; padding-top: 10px; border-top: 1px solid var(--line); }
+.how { font-size: 13px; color: var(--soft); margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .step[data-active] .card { border-color: var(--line-strong); }
 .step[data-active] .card h2 .ev { transform: scale(1.35); }
 
 /* the close: the two ways in, said once more */
 .close { min-height: 80svh; display: grid; align-content: center; gap: 16px; max-width: 560px; }
-.close h2 { margin: 0; font-family: "Segoe UI Variable Display", var(--sans); font-size: clamp(30px, 4vw, 48px); font-weight: 650;
-            letter-spacing: -.02em; }
-.close p { margin: 0; font-size: 17px; line-height: 1.5; color: #c7cfdb; }
+.close h2 { margin: 0; font-size: clamp(32px, 4vw, 56px); font-weight: 580; font-stretch: 118%; line-height: 1.02;
+            letter-spacing: -.035em; }
+.close p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--soft); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 
-.foot { padding: 32px clamp(20px, 5vw, 72px) 48px; font-size: 12px; color: var(--muted); max-width: 720px; }
+.foot { margin: 0 clamp(20px, 5vw, 72px); padding: 28px 0 48px; font-size: 12px; color: var(--muted); max-width: 720px;
+        border-top: 1px solid var(--line); }
 .foot p { margin: 0; }
 
 /* phones and narrow windows: the copy takes the full width over a darker map */
 @media (max-width: 899px) {
-  #stage::after { background: rgba(10, 13, 18, .62); }
+  #stage::after { background: rgba(10, 11, 16, .62); }
   .hero { padding-top: 88px; }
   .hero-find { flex-direction: column; }
   .top .btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
 }
 @media (max-width: 480px) {
   .top .btn .arrow { display: none; }
-  .card { padding: 20px; }
+  .card { padding: 22px 20px; border-radius: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card, .card h2 .ev { transition: none; }

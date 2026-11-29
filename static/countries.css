@@ -1,7 +1,7 @@
 /* Country picker: the map page's panel and scale (app.css), with a search, a ranked list and country shapes. */
 .home { display: grid; place-items: center; flex: none; }
 .btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
-.find-msg { margin: 0; font-size: 13px; color: #ff8a9b; }
+.find-msg { margin: 0; font-size: 13px; color: var(--danger); }
 .find-msg:empty { display: none; }
 .filters .note { margin: 0; }
 #panel .foot { font-size: 12px; }
