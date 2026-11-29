@@ -177,7 +177,7 @@ class Social(unittest.TestCase):
           <item><title>Flood hits Paris - Le Monde</title><link>https://g.co/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
           <item><title>Flood hits Paris - Le Monde</title><link>https://g.co/2</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
           <item><title>Election results</title><link>https://g.co/3</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
-          <item><title>Gunman arrested</title><description>Police in &lt;b&gt;Paris&lt;/b&gt; said</description>
+          <item><title>Gunman arrested in Paris</title><description>Police in &lt;b&gt;Paris&lt;/b&gt; said</description>
             <link>https://g.co/4</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
         </channel></rss>"""
         rows = common.dedup(news.parse_news(rss, "google-news"))  # same headline from two editions: one row
@@ -193,6 +193,12 @@ class Social(unittest.TestCase):
         self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "headline.unrest", "2026-11-27 11:00:00"))
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
         self.assertEqual(next(news.parse_news(rdf, "rss-dw", "DW"))["actors"], "DW")  # outlet name from NEWS_FEEDS
+        other = b"<rss><item><title>Budget vote in Paris</title><link>https://x.org/c</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"
+        self.assertEqual(next(news.parse_news(other, "rss-x"))["category"], "headline.other")  # no crisis word: still kept
+        outlet_city = b"""<rss><item><title>Clinic named among best - The Manila Times</title><link>https://g.co/5</link>
+          <description>Clinic named among best &lt;font&gt;The Manila Times&lt;/font&gt;</description>
+          <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"""
+        self.assertEqual(list(news.parse_news(outlet_city, "google-news")), [])  # the outlet's name is not where it happened
 
 
 class NewSources(unittest.TestCase):

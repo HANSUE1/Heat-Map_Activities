@@ -304,7 +304,7 @@ const SOURCES = {
   gvp: ['Smithsonian GVP', 'Weekly volcanic activity reports'],
   nws: ['US Weather Service', 'Severe and extreme warnings with an area'],
   gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from world news'],
-  'google-news': ['Google News', 'Disaster, unrest and crime headlines that name a city'],
+  'google-news': ['Google News', 'Top stories, world and national news, and crisis searches, in 10 editions'],
   'news-feeds': ['Outlet RSS', '44 outlets worldwide (BBC, Al Jazeera, SCMP, Rappler, Africanews…) plus ReliefWeb disasters'],
   mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
   bluesky: ['Bluesky', 'Post search (needs an app password)'],

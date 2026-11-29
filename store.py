@@ -43,6 +43,7 @@ CATEGORIES = {
     "headline.disaster": "Disaster headlines",
     "headline.unrest": "Protest / conflict headlines",
     "headline.crime": "Crime / violence headlines",
+    "headline.other": "Other news",  # every other headline that names a place: politics, business, sport...
 }
 
 SCHEMA_VERSION = 2

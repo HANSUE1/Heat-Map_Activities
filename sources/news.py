@@ -93,28 +93,35 @@ def parse_feed(xml):
 def parse_news(xml, source, outlet_name=None):
     for title, link, when, summary in parse_feed(xml):
         title = " ".join(title.split())
-        kind = word_kind(f"{title} {summary}", NEWS_WORDS)
-        loc = kind and locate(f"{title}. {summary}")
+        outlet = None
+        if source == "google-news":
+            if " - " in title:  # Google titles end in " - Outlet"
+                title, outlet = title.rsplit(" - ", 1)
+            summary = ""  # Google's description is the headline plus the outlet: "The Manila Times" would place it in Manila
+        kind = word_kind(f"{title} {summary}", NEWS_WORDS) or "other"  # every headline is kept; only unplaceable ones drop
+        loc = locate(f"{title}. {summary}")
         if not loc:
             continue
-        outlet = None
-        if source == "google-news" and " - " in title:  # Google titles end in " - Outlet"
-            title, outlet = title.rsplit(" - ", 1)
         # Google lists one story per edition under different links, so its id is the headline plus outlet
         yield {"source": source, "source_id": f"{title}|{outlet}".lower() if source == "google-news" else link or title,
                "category": f"headline.{kind}", "event_time": when, "time_kind": "published",
                "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title[:200],
-               "detail": summary[:600] if summary and summary != title and source != "google-news" else None,
+               "detail": summary[:600] if summary and summary != title else None,
                "actors": outlet or outlet_name or source.removeprefix("rss-").replace("-", " ").title(), "url": link}
 
 
-def fetch_google_news(when, editions=GNEWS_EDITIONS):
-    """when: a Google date operator, 'when:7d' or 'after:2005-01-01 before:2005-02-01'."""
+def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False):
+    """when: a Google date operator, 'when:7d' or 'after:2005-01-01 before:2005-02-01'.
+    top: also read each edition's top stories, world and national sections (all news, live only: they have no dates)."""
     urls = []
     for kind in ("disaster", "unrest", "crime"):
         q = " OR ".join(w for w, k in NEWS_WORDS.items() if k == kind) + " " + when
         urls += [f"https://news.google.com/rss/search?{urlencode({'q': q, 'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
                  for ed in editions]
+    if top:
+        for path in ("rss", "rss/headlines/section/topic/WORLD", "rss/headlines/section/topic/NATION"):
+            urls += [f"https://news.google.com/{path}?{urlencode({'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
+                     for ed in editions]
     def page(url):  # one throttled or failed edition must not drop the other 29 queries
         try:
             return get(url)

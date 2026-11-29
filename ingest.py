@@ -51,7 +51,7 @@ def live_jobs(days, gdelt_hours, min_mag, police_days=None):
         "firms": lambda: fetch_firms(days),
         "gdacs": fetch_gdacs,
         "news-feeds": fetch_news_feeds,
-        "google-news": lambda: fetch_google_news(f"when:{min(days, 7)}d"),
+        "google-news": lambda: fetch_google_news(f"when:{min(days, 7)}d", top=True),
         "mastodon": fetch_mastodon,
         **{f"police-{n}": (lambda n=n: fetch_police(n, police_start)) for n in POLICE},
         "gdelt": lambda: fetch_gdelt(gdelt_hours),
