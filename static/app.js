@@ -58,10 +58,10 @@ L.control.zoom({ position: 'topright' }).addTo(map);
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community';
 const tiles = { maxZoom: 16, noWrap: true, bounds: WORLD };
-// a light grey canvas, its names inked blue in app.css: the data prints over it
-L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Light_Gray_Base', attribution }).addTo(map);
+// a dark grey canvas: the heat and dots add light over it (screen blend in app.css)
+L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Dark_Gray_Base', attribution }).addTo(map);
 map.createPane('labels').style.zIndex = 450;  // above the heat canvas (overlay pane, 400), below markers (600)
-L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Light_Gray_Reference', pane: 'labels' }).addTo(map);
+L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Dark_Gray_Reference', pane: 'labels' }).addTo(map);
 
 // The heat is drawn in six hard-edged bands, the same six as the scale strip.
 const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));
@@ -657,7 +657,7 @@ if (wantCountry) Places.load().then(fs => {
                                                      paddingBottomRight: [panel.width + 44, 32] });
   $('place-name').textContent = f.properties.name;
   document.title = `${f.properties.name} · Event Heat Map`;
-  $('place-change').textContent = 'Change';
+  $('place-change').textContent = 'Back to the globe';
   $('place-bar').append(' · ', el('a', { href: '/map.html', textContent: 'Whole world' }));
 });
 

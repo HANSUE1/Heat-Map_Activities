@@ -1,5 +1,5 @@
 'use strict';
-// Landing: the newest real reports run as a ticker under the headline, and a strip map that shows one sourcing level
+// Landing: the newest real reports run as a ticker under the LED world, and a strip map that shows one sourcing level
 // at a time. Every number is live from the server: the last 7 days, fire hotspots left out as on the map.
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -15,10 +15,10 @@ const now = new Date();
 const range = { start: day(new Date(now - 6 * 864e5)), end: day(now), tz: String(now.getTimezoneOffset()) };
 const getJSON = url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.statusText)));
 
-// ---- the strip map: still, light, the heat in the six bands
+// ---- the strip map: still and dark, the heat in the six bands adding light
 const map = L.map('stage', { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
                              keyboard: false, touchZoom: false, zoomSnap: 0, attributionControl: false });
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
             { maxZoom: 6, noWrap: true, bounds: [[-85, -180], [85, 180]] }).addTo(map);
 const heat = L.heatLayer([], { radius: 12, blur: 10, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient }).addTo(map);
 const frame = () => map.fitBounds([[-50, -165], [72, 178]], { padding: [6, 6] });
@@ -82,6 +82,8 @@ getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
   const colors = Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)]));
   const q = { ...range, categories: cats.map(c => c.id).join(','), bbox: '-180,-90,180,90' };
   getJSON(`/api/events?${new URLSearchParams({ ...q, zoom: '2' })}`).then(evs => renderWire(evs, labels, colors));
+  // the hero's LED world lights the same week, on a finer grid than the strip map so the glows fall where things happened
+  getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '5' })}`).then(c => Intro.hot(c));
   const zoom = String(Math.max(2, Math.round(map.getZoom())));
   const got = await Promise.all(LEVELS.map(ev => getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom, evidence: ev })}`)));
   LEVELS.forEach((ev, i) => { cells[ev] = got[i]; });

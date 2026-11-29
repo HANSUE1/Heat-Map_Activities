@@ -3,18 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#1b2160">
-<title>Countries · Event Heat Map</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%231b2160'/%3E%3Ccircle cx='8' cy='10' r='4.5' fill='%23ff4fa3'/%3E%3Ccircle cx='12.5' cy='10' r='4.5' fill='%23ffd23f' fill-opacity='.85'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#04060c">
+<title>Globe · Event Heat Map</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%2304060c'/%3E%3Ccircle cx='10' cy='10' r='6.5' fill='none' stroke='%2338e8ff' stroke-opacity='.6'/%3E%3Ccircle cx='10' cy='10' r='3' fill='%2338e8ff'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/Oxanium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="countries.css">
 </head>
-<body class="desk">
+<body class="globe-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
@@ -23,54 +20,48 @@
 <header class="masthead">
   <a class="wordmark" href="/"><span class="flash-dot" aria-hidden="true"></span>Event Heat Map</a>
   <nav class="nav" aria-label="Pages">
+    <a href="/countries.html" aria-current="page">Globe</a>
     <a href="/map.html">Live map</a>
-    <a href="/countries.html" aria-current="page">Countries</a>
   </nav>
-  <a class="btn hot masthead-cta" href="/map.html">Whole world <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  <a class="btn masthead-cta" href="/map.html">Whole world report <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
 </header>
-<div id="progress" aria-hidden="true"></div>
 
-<main class="desk-body">
-  <aside id="panel" aria-label="Choose a country">
-    <header class="bar">
-      <div class="title">
-        <h1 class="wire-title">Countries</h1>
-        <div id="status" role="status">Loading the last 7 days…</div>
-      </div>
-    </header>
-    <div id="body">
-      <div class="wire-meta">
-        <form class="find" role="search" id="find">
-          <label class="sr" for="q">Search a country</label>
-          <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
-                 autocomplete="off" spellcheck="false" placeholder="Search a country">
-          <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
-          <button type="submit" class="btn primary">Open</button>
-        </form>
-        <p class="find-msg" id="find-msg" role="status"></p>
-        <p class="note">Or select a country on the map. Shading is reports in the last 7 days: darker is more.</p>
-      </div>
-      <section class="feed" aria-labelledby="busiest-title">
-        <h2 id="busiest-title" class="list-head"><span>Busiest, last 7 days</span><span>Reports</span></h2>
-        <ol id="busiest" class="busiest"></ol>
-      </section>
+<main class="stage">
+  <!-- the globe: drag to turn it, scroll to zoom, select a country to dive into its report. The list and search beside it do the same. -->
+  <div id="globe" class="globe" role="img" aria-label="A turning globe. Each country's land is lit in dots, brighter where there were more reports in the last 7 days."></div>
+
+  <section class="hud hud-left" aria-labelledby="status-title">
+    <h1 id="status-title" class="hud-title">Global status</h1>
+    <p id="status" class="hud-sub" role="status">Loading the last 7 days…</p>
+    <p class="total"><b id="total" class="num">—</b><span>reports · 7 days</span></p>
+    <ul id="topics" class="topics" aria-label="Reports by topic"></ul>
+    <div class="scale" aria-label="Brightness scale">
+      <div class="scale-bands" aria-hidden="true"></div>
+      <div class="scale-axis"><span>Fewer</span><span>Reports per country</span><span>More</span></div>
     </div>
-    <footer class="foot">Counts are reports placed inside each border, fire hotspots left out. Borders: Natural Earth.</footer>
+  </section>
+
+  <aside class="hud hud-right" aria-labelledby="busiest-title">
+    <form class="find" role="search" id="find">
+      <label class="sr" for="q">Search a country</label>
+      <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
+             autocomplete="off" spellcheck="false" placeholder="Search a country">
+      <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
+      <button type="submit" class="btn primary">Go</button>
+    </form>
+    <p class="find-msg" id="find-msg" role="status"></p>
+    <h2 id="busiest-title" class="hud-head"><span>Most active</span><span>Reports</span></h2>
+    <ol id="busiest" class="busiest"></ol>
   </aside>
 
-  <div class="map-area">
-    <div id="map" role="application" aria-label="World map of countries. Select one to open its heat map; or use the search and list beside it."></div>
-    <div id="scale" class="scale" aria-label="Shading scale">
-      <div class="scale-bands" aria-hidden="true"></div>
-      <div class="scale-axis"><span>Fewer</span><span>Reports per country, log scale</span><span>More</span></div>
-      <p id="hint">Select a country to open its heat map. Pointing at one shows its count.</p>
-    </div>
-  </div>
+  <p class="hint" id="hint">Drag to turn · scroll to zoom · select a country to open its report</p>
+  <div class="warp" aria-hidden="true"><span class="warp-name" id="warp-name"></span></div>
 </main>
+<p class="sr" id="announce" role="status"></p>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+<script src="https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js"
+        integrity="sha384-1uolMBZ25k3zJcNwCLEv49+L+m2dZudqAzsoSAJfQTzDCSBxJzrMuZ2dkp/5JKiT" crossorigin=""></script>
 <script src="places.js"></script>
 <script src="countries.js"></script>
 </body>

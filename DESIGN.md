@@ -1,161 +1,139 @@
 ---
 name: Event Heat Map
-description: Live world map of hazards, conflict, unrest, crime, headlines and social posts, printed as a two-ink risograph atlas.
+description: Live world map of hazards, conflict, unrest, crime, headlines and social posts, set as a night console where light means activity.
 colors:
-  stock: "#eceaf3"
-  paper: "#ffffff"
-  tint: "#f3f1f8"
-  ink: "#1b2160"
-  ink-2: "#3c4378"
-  ink-3: "#5f6590"
-  rule: "#e1deeb"
-  rule-strong: "#b9b5cc"
-  pink: "#ff4fa3"
-  pink-ink: "#c2186f"
-  yellow: "#ffd23f"
-  ok: "#1d7a45"
-  danger: "#b42318"
-  band-1-yellow: "#ffe36e"
-  band-2-marigold: "#ffb02e"
-  band-3-orange: "#ff7034"
-  band-4-pink: "#f2399a"
-  band-5-violet: "#8b33b8"
-  band-6-blue: "#1b2160"
-  topic-hazards: "#9a5b00"
-  topic-conflict: "#5a3ec8"
-  topic-unrest: "#00767c"
-  topic-crime: "#b42318"
-  topic-news: "#55607a"
+  ground: "#04060c"
+  panel: "#0a0f1c"
+  tint: "#111a2e"
+  ink: "#e8eeff"
+  ink-2: "#b4bfdc"
+  ink-3: "#7f8bb0"
+  rule: "#1a2440"
+  rule-strong: "#2c3a63"
+  led-cyan: "#38e8ff"
+  led-green: "#3dff9a"
+  led-magenta: "#ff3da8"
+  led-amber: "#ffb627"
+  danger: "#ff4d5e"
+  band-1-indigo: "#2b1e74"
+  band-2-violet: "#6a2bd6"
+  band-3-magenta: "#c62fc0"
+  band-4-coral: "#ff4f7b"
+  band-5-amber: "#ffa23a"
+  band-6-white-hot: "#fff3b0"
+  topic-hazards: "#ffb627"
+  topic-conflict: "#b18cff"
+  topic-unrest: "#2ee6c8"
+  topic-crime: "#ff5a6e"
+  topic-news: "#9aa7c7"
 typography:
   display:
-    fontFamily: "Bricolage Grotesque (self-hosted, variable wght 200-800, opsz 12-96), Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(44px, 6.2vw, 84px)"
-    fontWeight: 750
-    lineHeight: 0.96
-    letterSpacing: "-0.04em"
-  section:
-    fontFamily: "Bricolage Grotesque"
-    fontSize: "clamp(36px, 4.6vw, 64px)"
-    fontWeight: 750
-    letterSpacing: "-0.035em"
-  sheet-title:
-    fontFamily: "Bricolage Grotesque"
-    fontSize: "28px"
-    fontWeight: 750
-    letterSpacing: "-0.03em"
-  slug:
-    fontFamily: "Bricolage Grotesque"
-    fontSize: "15px"
+    fontFamily: "Oxanium (self-hosted, variable 200-800), Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(40px, 5.4vw, 76px)"
     fontWeight: 700
-    fontVariantCaps: "all-small-caps"
-    letterSpacing: "0.03em"
+    lineHeight: 1.02
+    letterSpacing: "-0.02em"
+  section:
+    fontFamily: "Oxanium"
+    fontSize: "clamp(32px, 4vw, 56px)"
+    fontWeight: 700
+  label:
+    fontFamily: "Oxanium"
+    fontSize: "11-13px"
+    fontWeight: 700
+    letterSpacing: "0.12-0.2em"
+    textTransform: "uppercase"
   headline:
-    fontFamily: "Bricolage Grotesque"
+    fontFamily: "Oxanium"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.35
   body:
-    fontFamily: "Bricolage Grotesque"
+    fontFamily: "Oxanium"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.5
-  meta:
-    fontFamily: "Bricolage Grotesque"
+  time:
+    fontFamily: "ui-monospace, Cascadia Mono, Menlo, Consolas"
     fontSize: "12px"
-    fontWeight: 400
 rounded:
-  sheet: "20px"
-  card: "14px"
-  pill: "999px"
+  panel: "14px"
+  card: "10px"
+  control: "8px"
 components:
   masthead:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
+    backgroundColor: "rgba(6, 9, 18, .92)"
+    borderBottom: "1px {colors.rule}, with a cyan hairline glowing along its foot"
     height: "60px"
   button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.pill}"
-  button-hot:
-    backgroundColor: "{colors.pink}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
+    backgroundColor: "{colors.led-cyan}"
+    textColor: "#021018"
+    glow: "0 0 22px -6px {colors.led-cyan}"
   button:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    border: "1.5px solid {colors.ink}"
-  toggle-on:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-  toggle-off:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink-3}"
-    border: "1.5px solid {colors.rule-strong}"
+    backgroundColor: "{colors.panel}"
+    border: "1px solid {colors.rule-strong}"
+    hover: "cyan text, cyan border, soft glow"
   selected:
-    backgroundColor: "{colors.pink}"
-    textColor: "{colors.ink}"
-  tag-new:
-    backgroundColor: "{colors.pink}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.led-cyan}"
+    border: "cyan at 40-45%"
+    backgroundColor: "cyan at 7-10%"
+  led:
+    size: "8px"
+    glow: "0 0 6px c, 0 0 16px c at 45%"
 ---
 
-# Design System: Event Heat Map, the riso atlas
+# Design System: Event Heat Map, the night console
 
 ## Overview
 
-The product is printed like a two-ink risograph atlas: credible enough for reference work, with the character of something made by hand. Readers are analysts, journalists, NGO and security staff on long desk sessions in daylight, and responders on phones outdoors, so the ground stays light.
+The product is a dark instrument: the world at night, where light means something happened. It was set this way on an explicit brief: dark mode throughout, glowing LED-style indicators for data, status and interaction, an intro sequence on the landing, an interactive 3D globe as the dashboard, and a high-energy dive from the globe into each country's report.
 
 Three rules carry the world:
-- **Two inks.** Deep blue carries type, actions and the masthead band. Fluorescent pink marks where you are, what is chosen, and what is live or new. A spot yellow appears only in the mark and on the ticker.
-- **Inks overprint.** Where colour is printed over something, it multiplies (`mix-blend-mode: multiply`): the pink stripe under the headline's last words, the mark's two discs, and the heat and country shading printed over the map. This is the only decorative effect.
-- **Selection is pink.** The current page, the chosen time range, the chosen sourcing level, the hovered country row and open tools are printed in pink with blue type. Topic and sourcing toggles that are on are solid blue, because many are on at once and pink would shout.
+- **Light means something.** Glow is reserved for LEDs (status, live, new, chosen) and for data (heat, hotspots, topic colours). Type and panels never glow for decoration.
+- **Brighter is more.** The heat bands run from dim indigo to white-hot. The globe's land dots, the hotspot spikes, the hero's LED world and the map all read the same way.
+- **Selection is lit.** What is on, current or chosen turns cyan: a cyan outline and text over a faint cyan wash, or a lit bar along its edge.
 
-Replaced the wire desk (black-and-white newsprint) and, before it, the dark floating-panel world (November 2026).
+Replaced the riso atlas (two-ink print), which replaced the wire desk and the first dark floating-panel world (November 2026).
 
 ## Colors
 
-- **Grounds:** `stock` (lavender grey) behind pages, `paper` (white) for every sheet, `tint` for hover and the meta band inside the reports sheet.
-- **Blue ink:** `ink` type and the masthead, `ink-2` secondary copy, `ink-3` muted labels (5.4:1 on paper). `rule` hairlines, `rule-strong` outlines of inactive controls. On the blue band, muted text is `#cfd4ff`, a tint of the band, never grey.
-- **Pink ink:** `pink` as a fill only (blue type on it, 4.7:1). `pink-ink` where pink must be text on paper. Link underlines are pink.
-- **Band ramp** (`band-1-yellow` to `band-6-blue`): the inks and their overprints, the only colours that mean density. Darker is more, in colour and in greyscale. Six hard stops for the heat, the legend and the country shading.
-- **Topics** (`topic-*`): one colour per topic, at least 4.5:1 on paper. On the blue ticker, the type is set in spot yellow instead.
-- **Status:** `ok` for healthy sources, `danger` for failures and deaths.
+- **Grounds:** `ground` behind everything, `panel` for floating panels (at 86-94% over the map or globe), `tint` for hover.
+- **Type:** `ink` for text, `ink-2` secondary, `ink-3` muted (5.3:1 on a panel). `rule` hairlines, `rule-strong` control outlines.
+- **LEDs:** `led-cyan` for interaction, selection and the brand mark; `led-green` for live and healthy; `led-magenta` for new and incoming; `led-amber` and `danger` for warnings and failures. An LED is a small dot of its colour with a two-step glow (`--glow`).
+- **Band ramp** (`band-1-indigo` to `band-6-white-hot`): the only colours that mean density. Six hard stops for the heat, the legend, the globe's land and the hotspots.
+- **Topics** (`topic-*`): one colour per topic, bright enough to read on a panel.
 
 ### Named rules
-- **The Band Rule:** density is never a smooth gradient. Six bands, hard edges, same order everywhere.
+- **The Band Rule:** density is never a smooth gradient. Six bands, hard edges, same order everywhere; brighter is more.
 - **The One Mark Rule:** a topic has one colour and an evidence level one shape (solid official, ring headline, dashed ring coded news, small ring post), at every size. Colour never encodes evidence.
-- **The Overprint Rule:** decoration is ink printed over ink. No gradients for effect, no glass, no hard offset shadows.
+- **The Light Rule:** glow only on LEDs and data. Heat and dots on the dark map use the screen blend, so light adds.
 
 ## Typography
 
-Bricolage Grotesque (SIL OFL 1.1), self-hosted from `static/fonts/` as one variable file (weight 200 to 800, optical size 12 to 96, width pinned to normal), Latin subset. Optical sizing is automatic, so display sizes get the sharper cut. Figures are tabular wherever numbers line up.
-
-- Display 750, tracking -0.04em, leading 0.96. Section heads 750.
-- Sheet titles 28px / 750 with a pink count badge. Slugs (place and type) 15px / 700 in all small caps. Headlines 15px / 600.
-- Labels are sentence case at 13px / 700 in `ink-3`; nothing is set in tracked capitals.
-- Nothing below 12px.
+Oxanium (SIL OFL 1.1), self-hosted from `static/fonts/` as one variable file (weight 200 to 800), Latin subset: squared, instrument-like, legible at 12px. Labels, nav and slugs are letter-spaced capitals. Times are set in the system monospace because they are measurements. Nothing below 11px; labels at 11px are capitals with wide tracking.
 
 ## Layout
 
-- **Masthead (every page):** a 60px blue band: the mark and wordmark, nav pills (current page in pink), then page tools. Map page: country search (a pale wash of the band until focused), time segments (24h, 7d, 30d, All, Dates; chosen in pink), Live in pink, Sources.
-- **Map page:** the map fills everything under the masthead. Three white sheets float on it with a 14px gap: filters top left (Topics and Sourcing rows of pill toggles), reports on the right (400px, 360px under 1180px), legend bottom left. Zoom and attribution sit just left of the reports sheet. Edit opens the type-by-sourcing grid as a sheet beside the reports. Popups open after the map lands and clear the floating sheets.
-- **A report:** PLACE · TYPE in small caps (type in its topic colour, New tag in pink first), the headline, then time in UTC with "Z" and relative time, the evidence mark with its sourcing level and outlet, and tags. Items are ruled apart; hover tints the row and underlines the headline in pink.
-- **Countries page:** the same layout; the right sheet holds the search and a ranked list (rank, swatch, name, count; rows print in pink on hover and outline the country in blue). The map is shaded in the six bands with thin blue borders, printed over the map.
-- **Landing:** the claim set large with "how sure we are." overprinted on a pink stripe; below it the lede and live count beside a search card laid slightly askew. Then a full-bleed blue ticker of the newest real reports, with a pause button and hover/focus pause. Then "How we know": a large map in the world's own proportions, with the five sourcing levels as one connected strip of toggles overlapping its foot. Then a blue closing block with Pick a country (pink) and Open the live map.
-- **Phones:** masthead wraps to search and time rows; page nav hides. The filter sheet becomes one sideways-scrolling row; the reports sheet is a bottom sheet at peek, half and full; the legend sits under the filters.
-
-## Shapes and depth
-
-Pills for every control, 14px corners on cards and popups, 20px on sheets, 28px on the landing's large blocks. Depth only where something floats: one soft shadow tinted with the blue ink (`--lift`). Everything set into the page is flat.
+- **Masthead (every page):** the ring-and-core mark and wordmark in spaced capitals, nav (Globe, Live map; the current page lit cyan with an LED), then page tools. A cyan hairline glows along its foot.
+- **Landing (`/`):** the intro (below), then the hero: headline with "how sure we are." lit cyan, lede, Enter the globe and a country search, the live count with a green LED, all over the LED world map that the intro built (a scrim keeps the copy readable). Then the Incoming ticker with a pause button, "How we know" (a large dark map over a strip of five lit sourcing toggles), a closing call and the footer.
+- **Globe (`/countries.html`):** the globe centre stage on a deep-space glow with a sparse star field. Land is drawn as LED dots lit in each country's band; borders are faint lines that light cyan and lift under the pointer; the busiest cells rise as light spikes; the six busiest countries pulse with rings. It turns slowly until touched and starts facing the visitor's own longitude. Global status panel on the left (total, topics with LEDs and lit share bars, scale); search and Most active list on the right (pointing at a row turns the globe to it). Phones: status as a strip on top, the list as a bottom sheet, the globe between.
+- **Country report (`/map.html?country=XX`, and `/map.html` for the world):** the dark map edge to edge with three panels floating on it: filters top left, reports on the right (place line lit cyan, Back to the globe), legend bottom left. Panel corners are ticked in cyan like a bezel.
+- **Phones:** masthead wraps; page nav hides; filters scroll sideways; the reports panel is a bottom sheet at peek, half and full.
 
 ## Motion
 
-One authored moment: the ticker, running right to left at a reading pace, stoppable with its button, by hover or by focus, and still (scrollable) under reduced motion. Elsewhere only quick colour transitions and the Live pulse when new reports arrive.
+Two authored moments, each skippable or quick, plus small LED behaviour:
+- **The intro (landing, about 3 s):** a cyan scan line opens; the land assembles in LEDs row by row out from the middle (from the real borders); the week's hotspots flare; the name decodes from noise, then flies apart as the page fades up in order (masthead, headline, lede, actions, count, ticker). Skip, a click or any key ends it; reduced motion shows the settled frame only; a CSS failsafe shows the page after 7 s if scripts fail.
+- **The dive (globe to report, about 2 s):** the panels slide away, the globe swings to face the country while pulling back, plunges in, light rays streak outward and close to the country's name, and the report surfaces out of a blur on the next page.
+- **LEDs:** Live breathes slowly; a refresh with new reports sends one pulse; running sources breathe; the ticker runs at reading pace and stops on hover, focus or its pause button.
+
+## Shapes and depth
+
+14px corners on panels, 10px on cards and popups, 8px on controls. Panels float with one deep shadow and a faint inner top highlight. Nothing is glass: panels are solid at 86-94%.
 
 ## Do's and Don'ts
 
-- Do print selection in pink and actions in blue.
-- Do let colour that means data come only from the bands and topics.
-- Don't set pink text on paper; use `pink-ink`, or set blue type on a pink fill.
-- Don't add a second decorative effect beside the overprint.
+- Do keep glow for LEDs and data; type stays clean.
+- Do keep the globe usable without WebGL: the list and search open every report, and the stage says why it is empty.
+- Don't add a third motion moment.
 - Don't present machine-coded or keyword-matched reports as verified: their sourcing is always named on the line.

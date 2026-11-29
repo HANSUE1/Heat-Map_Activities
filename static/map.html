@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#1b2160">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#04060c">
 <title>Live map · Event Heat Map</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%231b2160'/%3E%3Ccircle cx='8' cy='10' r='4.5' fill='%23ff4fa3'/%3E%3Ccircle cx='12.5' cy='10' r='4.5' fill='%23ffd23f' fill-opacity='.85'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%2304060c'/%3E%3Ccircle cx='10' cy='10' r='6.5' fill='none' stroke='%2338e8ff' stroke-opacity='.6'/%3E%3Ccircle cx='10' cy='10' r='3' fill='%2338e8ff'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/Oxanium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="base.css">
@@ -25,7 +25,7 @@
   <a class="wordmark" href="/"><span class="flash-dot" aria-hidden="true"></span>Event Heat Map</a>
   <nav class="nav" aria-label="Pages">
     <a href="/map.html" aria-current="page">Live map</a>
-    <a href="/countries.html">Countries</a>
+    <a href="/countries.html">Globe</a>
   </nav>
   <form class="find" role="search" id="find">
     <label class="sr" for="q">Search a country</label>
@@ -80,7 +80,7 @@
     <div id="body">
       <div class="wire-meta">
         <p class="place-bar" id="place-bar"><span id="place-name">Whole world</span>
-          <a href="/countries.html" id="place-change">Choose a country</a></p>
+          <a href="/countries.html" id="place-change">Pick on the globe</a></p>
         <p class="summary" id="summary"></p>
         <div class="filter-tools">
         <label class="view"><span class="sr">View</span>
