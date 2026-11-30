@@ -15,6 +15,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
+import region
 import store
 from sources.common import get
 from sources.conflict import fetch_acled
@@ -71,6 +72,10 @@ def live_jobs(days, gdelt_hours, min_mag, police_days=None):
                   lambda: fetch_acled(env("ACLED_EMAIL"), env("ACLED_PASSWORD"), end - timedelta(days=max(days, 30)), end)),
     }
     skipped = {}
+    if region.REGION == "PH":  # US city police and US weather alerts never report from the Philippines
+        for name in ["nws", *(f"police-{n}" for n in POLICE)]:
+            del jobs[name]
+            skipped[name] = "off: outside the region (region.py)"
     for name, (needs, job) in optional.items():
         if all(env(v) for v in needs):
             jobs[name] = job
@@ -85,7 +90,7 @@ def pull(con, label, job, report=None):
     if report:
         report(label, "running")
     try:
-        rows, seen = job(), store.stamp()
+        rows, seen = [r for r in job() if region.keep(r["lat"], r["lng"])], store.stamp()  # only the region's reports
         n = store.upsert(con, rows, seen)
         print(f"{label}: {n} events", flush=True)
         if report:

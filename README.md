@@ -121,6 +121,8 @@ sources/           one module per family of feeds; parse_* functions are pure an
 store.py           SQLite schema (WAL mode), topics, categories and evidence levels, history coverage, filters, queries
 server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status
 collector.py       background threads in server.py: live pulls and history on request
+region.py          the area kept: Philippine land plus the sea inside PAGASA's Area of Responsibility; every pull drops
+                   reports outside it and skips US-only feeds. REGION = None keeps the whole world again
 static/            no build step, Leaflet + leaflet.heat and globe.gl (three.js) from a CDN
   index.html       landing page (landing.css, landing.js, field.js draws the week as a chart)
   countries.html   the 3D globe country picker (countries.css, countries.js)
