@@ -18,7 +18,7 @@ Success: a user spots a cluster, narrows it by category and time, and reaches th
 - Every source in one place: official hazard feeds (USGS, NASA EONET and FIRMS, GDACS, Smithsonian GVP, NWS), city police data, GDELT news events, news headlines and social posts, each report linked to where it came from.
 - Live: the ingester keeps pulling, and the open map refreshes itself.
 - Deep history: backfill to 2000 and browse any date range.
-- Free and keyless: Python standard library only, no paid APIs. Optional free accounts unlock Bluesky and Reddit.
+- Free and keyless: Python standard library only, no paid APIs. Optional free accounts unlock Reddit.
 
 ## Operating Context
 Runs locally: `python ingest.py --every 5` fills `events.db`, and `python server.py` serves the map at http://localhost:8000.

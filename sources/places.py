@@ -25,7 +25,7 @@ PLACE_STOP = {"police", "mobile", "reading", "nice", "split", "bath", "most", "m
               "deal", "march", "marina", "sale", "breaking", "update", "video", "live", "news", "flood", "riot",
               "asia", "europe", "africa", "america", "time", "airport", "hurricane", "opportunity", "federal", "delta",
               "young", "than", "bank", "sabha", "leer", "george", "david", "wilson", "martin", "vladimir", "rama", "tata", "asha",
-              "liberal", "mercedes"}
+              "liberal", "mercedes", "date"}
 
 # A region a headline names counts as a city only when the city lies in that region's country:
 # "Albania" is also a town in Colombia, "Lebanon" one in Tennessee, "Florida" one in Cuba, "Ontario" one in California.

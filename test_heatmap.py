@@ -177,6 +177,45 @@ class Social(unittest.TestCase):
         (r,) = social.parse_reddit(listing, "unrest.protest")
         self.assertEqual((r["source_id"], r["url"]), ("r1", "https://www.reddit.com/r/x/1"))
 
+    def test_social_skips_bots_hidden_posts_and_the_past(self):
+        status = {"uri": "u", "url": None, "created_at": "2026-11-27T10:00:00Z", "content": "Flood in Paris"}
+        self.assertEqual(list(social.parse_mastodon([status | {"account": {"acct": "b", "bot": True}}], "disaster.flood")), [])
+        post = {"uri": "at://did:plc:x/app.bsky.feed.post/1", "indexedAt": "2026-11-27T10:00:00Z", "record": {"text": "Flood in Paris"}}
+        for label in ("bot", "!no-unauthenticated"):
+            self.assertEqual(list(social.parse_bluesky([post | {"author": {"handle": "a", "labels": [{"val": label}]}}], "x")), [])
+        when = "2026-11-27 10:00:00"
+        for old in ("Flood in Paris 10 years ago", "Anniversary of the Paris flood", "Paris flood worse than 2016"):
+            self.assertIsNone(social.social_row("mastodon", "1", "disaster.flood", when, old, None), old)
+        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.flood", when, "Paris flood, 30 Nov 2026", None))
+        for relay in ("M 4.9 - 10 km N of Paris", "Mww 5.00 earthquake near Paris", "Mag: 4.3 Place : Paris"):
+            self.assertIsNone(social.social_row("mastodon", "1", "disaster.earthquake", when, relay, None), relay)
+        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.earthquake", when, "Felt a strong earthquake in Paris", None))
+
+    def test_bluesky_searches_logged_out_then_falls_back_to_login(self):
+        import urllib.error
+        since = datetime(2026, 11, 30, 3, tzinfo=timezone.utc)
+        reply = json.dumps({"posts": [{"uri": "at://d/app.bsky.feed.post/1", "author": {"handle": "a"},
+                                       "indexedAt": "2026-11-30T03:30:00Z", "record": {"text": "Flood in Paris"}}]}).encode()
+        calls = []
+
+        def fake_get(url, tries=3, headers=None, data=None):
+            calls.append(url)
+            if url.startswith("https://api.bsky.app") and refuse:
+                raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+            return b'{"accessJwt": "t"}' if "createSession" in url else reply
+        with mock.patch.object(social, "get", fake_get):
+            refuse = False
+            self.assertEqual(len(social.fetch_bluesky(since)), 1)
+            self.assertIn("since=2026-11-30T03%3A00%3A00Z", calls[0])  # only posts newer than the window
+            refuse = True
+            with self.assertRaises(urllib.error.HTTPError):
+                social.fetch_bluesky(since)  # refused and no app password: the Sources tab shows the error
+            calls.clear()
+            self.assertEqual(len(social.fetch_bluesky(since, "me.bsky.social", "app-pw")), 1)
+        self.assertEqual([u.split("?")[0] for u in calls[:3]], ["https://api.bsky.app/xrpc/app.bsky.feed.searchPosts",
+                                     "https://bsky.social/xrpc/com.atproto.server.createSession",
+                                     "https://bsky.social/xrpc/app.bsky.feed.searchPosts"])
+
     def test_telegram_keeps_keyword_posts_only(self):
         page = ('<div data-post="chan/1"><div class="tgme_widget_message_text js-message_text" dir="auto">Earthquake felt in'
                 ' <b>Paris</b></div><time datetime="2026-11-27T10:00:00+00:00"></time></div>'

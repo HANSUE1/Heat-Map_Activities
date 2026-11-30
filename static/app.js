@@ -330,7 +330,7 @@ const SOURCES = {
   'google-news': ['Google News', 'Top stories, world and national news, and crisis searches, in 10 editions'],
   'news-feeds': ['Outlet RSS', '85 outlets worldwide (BBC in 19 sections, Al Jazeera, SCMP, Rappler, Arab News, Punch…) plus ReliefWeb disasters'],
   mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
-  bluesky: ['Bluesky', 'Post search (needs an app password)'],
+  bluesky: ['Bluesky', 'Post search'],
   reddit: ['Reddit', 'Post search (needs a free app id)'],
   telegram: ['Telegram', 'Public channels you list'],
   facebook: ['Facebook', 'Pages you list, as RSS feeds from a bridge'],

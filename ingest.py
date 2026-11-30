@@ -1,7 +1,7 @@
 """Pull events from every source into the local store (events.db). The sources live in sources/.
 
 Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, NWS, IFRC Alert Hub. Crime: five US city
-police portals. Conflict: ACLED (with a free account). News: GDELT events, Google News and outlet RSS headlines. Social: Mastodon, plus Bluesky, Reddit,
+police portals. Conflict: ACLED (with a free account). News: GDELT events, Google News and outlet RSS headlines. Social: Mastodon and Bluesky, plus Reddit,
 Telegram, Facebook and Instagram when their env vars are set.
 
 You usually don't need this: server.py collects live data and history on its own. Use it for a one-off pull,
@@ -53,12 +53,13 @@ def live_jobs(days, gdelt_hours, min_mag, police_days=None):
         "news-feeds": fetch_news_feeds,
         "google-news": lambda: fetch_google_news(f"when:{min(days, 7)}d", top=True),
         "mastodon": fetch_mastodon,
+        # an hour back: each 5-minute pull overlaps the last (the upsert merges repeats); up to 100 posts per word
+        "bluesky": lambda: fetch_bluesky(end - timedelta(hours=1), env("BSKY_HANDLE"), env("BSKY_APP_PASSWORD")),
         **{f"police-{n}": (lambda n=n: fetch_police(n, police_start)) for n in POLICE},
         "gdelt": lambda: fetch_gdelt(gdelt_hours),
     }
     env = os.environ.get
     optional = {  # job -> (env vars it needs, job)
-        "bluesky": (("BSKY_HANDLE", "BSKY_APP_PASSWORD"), lambda: fetch_bluesky(env("BSKY_HANDLE"), env("BSKY_APP_PASSWORD"))),
         "reddit": (("REDDIT_CLIENT_ID", "REDDIT_SECRET"), lambda: fetch_reddit(env("REDDIT_CLIENT_ID"), env("REDDIT_SECRET"))),
         "telegram": (("TELEGRAM_CHANNELS",), lambda: fetch_telegram(env("TELEGRAM_CHANNELS").split(","))),
         "facebook": (("FACEBOOK_FEEDS",), lambda: fetch_page_feeds("facebook", env("FACEBOOK_FEEDS").split(","))),

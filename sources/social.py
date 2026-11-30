@@ -1,4 +1,4 @@
-"""Public social media posts: Mastodon (keyless), Bluesky, Reddit, Telegram, Facebook and Instagram (when configured).
+"""Public social media posts: Mastodon and Bluesky (keyless), Reddit, Telegram, Facebook and Instagram (when configured).
 
 Facebook and Instagram have no public post search: they are read from pages and accounts you list, as RSS feeds made
 by a bridge, or for Instagram business and creator accounts through the Graph API. X needs a paid API plan, so it is not pulled.
@@ -7,6 +7,7 @@ import base64
 import json
 import re
 import sys
+import urllib.error
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import urlencode
@@ -21,7 +22,21 @@ from .places import locate
 MASTODON = ("https://mastodon.social", "https://mastodon.online", "https://mas.to")
 
 
+# A post about the past is not news from its place now: "10 years ago", "anniversary of", "the 2025 fire season".
+# shortcut: drops a current event that cites an older year ("worst flood since 2010"); measured on 1,653 posts:
+# 16 phrase and 91 year hits, mostly history and climate articles. Revisit if real events go missing.
+RETROSPECTIVE = re.compile(r"\b(years? ago|anniversary|on this day|this day in|#?OTD)\b", re.I)
+YEAR = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
+# An earthquake post that states a magnitude ("M 4.9", "Mww 5.00", "Mag: 4.3", "5.0 magnitude") relays a seismic network
+# the map reads first-hand, with exact coordinates. Measured on 112 stored quake posts: 96 dropped; the 16 kept are
+# felt reports, questions and tsunami bulletins, which is what social posts add.
+MAGNITUDE = re.compile(r"\bM[a-z]{0,2}\s?\d\.\d|\b\d\.\d\s?(?:M\b|magnitude)|\bmag(?:nitude)?\s*:?\s*\d", re.I)
+
+
 def social_row(source, sid, cat, when, text, url, raw="", author=None):
+    if text and (RETROSPECTIVE.search(text) or any(int(y) < int(when[:4]) for y in YEAR.findall(text))
+                 or (cat == "disaster.earthquake" and MAGNITUDE.search(text))):
+        return None
     loc = text and locate(text, raw)
     if not loc:
         return None
@@ -32,6 +47,8 @@ def social_row(source, sid, cat, when, text, url, raw="", author=None):
 
 def parse_mastodon(statuses, cat):
     for s in statuses:
+        if (s.get("account") or {}).get("bot"):  # feed mirrors (USGS, NWS...): the map has those from the source itself
+            continue
         yield social_row("mastodon", s["uri"], cat, iso(s["created_at"]), strip_html(s["content"]),
                          s.get("url") or s["uri"], s["content"], "@" + (s.get("account") or {}).get("acct", "?"))
 
@@ -51,8 +68,15 @@ def fetch_mastodon():
     return dedup(rows)
 
 
+# bot: the account says it is automated (bridged Mastodon bots carry it too); !no-unauthenticated: the author asks
+# that people who are not logged in do not see the post, and this map shows it to anyone
+BSKY_SKIP = {"bot", "!no-unauthenticated"}
+
+
 def parse_bluesky(posts, cat):
     for p in posts:
+        if any(lb.get("val") in BSKY_SKIP for lb in p["author"].get("labels") or ()):
+            continue
         rec = p["record"]
         link = ((rec.get("embed") or {}).get("external") or {}).get("uri", "")
         yield social_row("bluesky", p["uri"], cat, iso(p["indexedAt"]), " ".join(rec.get("text", "").split()),
@@ -60,15 +84,23 @@ def parse_bluesky(posts, cat):
                          "@" + p["author"]["handle"])
 
 
-def fetch_bluesky(handle, app_password):
-    # search needs a login: use an app password (Bluesky Settings > Privacy and security > App passwords)
+def fetch_bluesky(since, handle=None, app_password=None):
+    """Posts since `since` (aware datetime). Search is open on the public AppView; if it is refused and an app password
+    is set (Bluesky Settings > Privacy and security > App passwords), search logged in instead."""
+    def search(base, headers=None):
+        q = {"sort": "latest", "limit": 100, "since": since.strftime("%Y-%m-%dT%H:%M:%SZ")}
+        return dedup(r for w, cat in SOCIAL_WORDS.items() for r in parse_bluesky(json.loads(get(
+            f"{base}/xrpc/app.bsky.feed.searchPosts?{urlencode({**q, 'q': w})}", tries=1, headers=headers))["posts"], cat))
+    try:
+        return search("https://api.bsky.app")
+    except urllib.error.HTTPError as e:
+        if e.code not in (401, 403) or not (handle and app_password):
+            raise
+    # shortcut: a new session per pull; Bluesky allows 300 a day, so keep this fallback's interval at 5 min or more
     body = json.dumps({"identifier": handle, "password": app_password}).encode()
     jwt = json.loads(get("https://bsky.social/xrpc/com.atproto.server.createSession", tries=1, data=body,
                          headers={"Content-Type": "application/json"}))["accessJwt"]
-    auth = {"Authorization": f"Bearer {jwt}"}
-    return dedup(r for w, cat in SOCIAL_WORDS.items() for r in parse_bluesky(json.loads(get(
-        f"https://bsky.social/xrpc/app.bsky.feed.searchPosts?{urlencode({'q': w, 'sort': 'latest', 'limit': 100})}",
-        headers=auth))["posts"], cat))
+    return search("https://bsky.social", {"Authorization": f"Bearer {jwt}"})
 
 
 def parse_reddit(listing, cat):
