@@ -9,9 +9,9 @@ const range = lastWeek();
 const map = L.map('stage', { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
                              keyboard: false, touchZoom: false, zoomSnap: 0, attributionControl: false });
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-            { maxZoom: 6, noWrap: true, bounds: [[-85, -180], [85, 180]] }).addTo(map);
+            { maxZoom: 8, noWrap: true, bounds: [[0, 110], [28, 140]] }).addTo(map);
 const heat = L.heatLayer([], { radius: 12, blur: 10, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient: BAND_GRADIENT }).addTo(map);
-const frame = () => map.fitBounds([[-50, -165], [72, 178]], { padding: [6, 6] });
+const frame = () => map.fitBounds([[4.5, 114], [21.5, 130]], { padding: [6, 6] });  // the Philippines and its waters
 frame();
 addEventListener('resize', frame);
 
@@ -62,10 +62,10 @@ getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
   $('total').textContent = total.toLocaleString();
   const labels = Object.fromEntries(m.categories.map(c => [c.id, c.label]));
   const colors = Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)]));
-  const q = { ...range, categories: cats.map(c => c.id).join(','), bbox: '-180,-90,180,90' };
+  const q = { ...range, categories: cats.map(c => c.id).join(','), bbox: '110,0,140,28' };  // the Philippines and its waters
   getJSON(`/api/events?${new URLSearchParams({ ...q, zoom: '2' })}`).then(evs => renderWire(evs, labels, colors));
   // the hero's chart shows the same week, on a finer grid than the strip map so the glows fall where things happened
-  getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '5' })}`).then(c => Field.hot(c));
+  getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '7' })}`).then(c => Field.hot(c));
   const zoom = String(Math.max(2, Math.round(map.getZoom())));
   const got = await Promise.all(LEVELS.map(ev => getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom, evidence: ev })}`)));
   LEVELS.forEach((ev, i) => { cells[ev] = got[i]; });
@@ -77,28 +77,3 @@ getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
   $('total').textContent = 'No';
   $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'The map server is not answering. Start it with python server.py.' }));
 });
-
-// ---- the primary action: find a country, open its heat map
-// leaving for the globe: the page fades (0.3 s) and the globe settles in on the next page
-function leave(href) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.href = href; return; }
-  document.body.classList.add('leaving');
-  setTimeout(() => { location.href = href; }, 300);
-}
-document.querySelectorAll('a[href="/countries.html"]').forEach(a => a.addEventListener('click', e => {
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;  // a new tab or window: let the browser have it
-  e.preventDefault();
-  leave(a.href);
-}));
-addEventListener('pageshow', e => { if (e.persisted) document.body.classList.remove('leaving'); });
-
-// a country found here is opened on the globe, which turns to it and opens its report
-const pick = Places.attachSearch($('q'), $('q-list'), f => leave(`/countries.html?focus=${encodeURIComponent(f.properties.iso)}`));
-const msg = el('p', { className: 'find-msg', role: 'status' });
-$('hero-find').after(msg);
-$('hero-find').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (!$('q').value.trim()) { leave('/countries.html'); return; }
-  if (!await pick()) msg.textContent = `No country called "${$('q').value.trim()}". Try its English name, or browse countries.`;
-});
-$('q').addEventListener('input', () => { msg.textContent = ''; });

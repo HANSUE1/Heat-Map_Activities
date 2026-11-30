@@ -1,5 +1,5 @@
 'use strict';
-// Helpers every page uses (landing, globe, map). Loaded first. Classic scripts share one global scope,
+// Helpers both pages use (landing, map). Loaded first. Classic scripts share one global scope,
 // so a page script must not declare these names again.
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };

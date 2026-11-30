@@ -1,15 +1,15 @@
-"""Pull events from every source into the local store (events.db). The sources live in sources/.
+"""Pull Philippine events from every source into the local store (events.db). The sources live in sources/;
+region.py decides what counts as the Philippines.
 
-Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, NWS, IFRC Alert Hub. Crime: five US city
-police portals. Conflict: ACLED (with a free account). News: GDELT events, Google News and outlet RSS headlines. Social: Mastodon and Bluesky, plus Reddit,
-Telegram, Facebook and Instagram when their env vars are set.
+Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub. Conflict: ACLED (with a free
+account). News: GDELT events, Google News (Philippines edition) and Philippine outlet feeds. Social: Mastodon and
+Bluesky, plus Reddit, Telegram, Facebook and Instagram when their env vars are set.
 
 You usually don't need this: server.py collects live data and history on its own. Use it for a one-off pull,
-for heavy history (--since 2013-04-01 --history gdelt,police), or on a machine that only collects.
+for heavy history (--since 2013-04-01 --history gdelt), or on a machine that only collects.
 Idempotent: re-running replaces events it has seen.
 """
 import argparse
-import json
 import os
 import sys
 import time
@@ -20,34 +20,28 @@ import store
 from sources.common import get
 from sources.conflict import fetch_acled
 from sources.gdelt import fetch_gdelt, fetch_gdelt_days
-from sources.hazards import (GVP_FEED, NWS_URL, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs,
-                             parse_gvp_rss, parse_nws)
+from sources.hazards import GVP_FEED, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs, parse_gvp_rss
 from sources.news import fetch_google_news, fetch_news_feeds
-from sources.police import POLICE, fetch_police
 from sources.social import fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram
 
 HISTORY = {  # source -> pull of one past window [start, end)
     "usgs": lambda s, e, mag: fetch_usgs(s, e, mag),
     "eonet": lambda s, e, mag: fetch_eonet(s, e),
-    # shortcut: US edition only for history (3 requests a month); add editions if Google allows the extra load
-    "google-news": lambda s, e, mag: fetch_google_news(f"after:{s:%Y-%m-%d} before:{e:%Y-%m-%d}", ("US",)),
-    "police": lambda s, e, mag: [r for n in POLICE for r in fetch_police(n, s, e)],
+    "google-news": lambda s, e, mag: fetch_google_news(f"after:{s:%Y-%m-%d} before:{e:%Y-%m-%d}"),
     "gdelt": lambda s, e, mag: fetch_gdelt_days(s, e),
     "acled": lambda s, e, mag: fetch_acled(os.environ["ACLED_EMAIL"], os.environ["ACLED_PASSWORD"], s, e),
 }
 
 
-def live_jobs(days, gdelt_hours, min_mag, police_days=None):
+def live_jobs(days, gdelt_hours, min_mag):
     """(jobs, skipped): name -> fetch for every live source, and name -> why it is off. Slowest last."""
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=days)
-    police_start = end - timedelta(days=police_days or days)
     jobs = {
         "usgs": lambda: fetch_usgs(start, end, min_mag),
         "emsc": lambda: fetch_emsc(start, end, min_mag),
         "eonet": lambda: fetch_eonet(start, end),
         "alerthub": fetch_alerthub,
-        "nws": lambda: list(parse_nws(json.loads(get(NWS_URL)))),
         "gvp": lambda: list(parse_gvp_rss(get(GVP_FEED))),
         "firms": lambda: fetch_firms(days),
         "gdacs": fetch_gdacs,
@@ -56,7 +50,6 @@ def live_jobs(days, gdelt_hours, min_mag, police_days=None):
         "mastodon": fetch_mastodon,
         # an hour back: each 5-minute pull overlaps the last (the upsert merges repeats); up to 100 posts per word
         "bluesky": lambda: fetch_bluesky(end - timedelta(hours=1), env("BSKY_HANDLE"), env("BSKY_APP_PASSWORD")),
-        **{f"police-{n}": (lambda n=n: fetch_police(n, police_start)) for n in POLICE},
         "gdelt": lambda: fetch_gdelt(gdelt_hours),
     }
     env = os.environ.get
@@ -72,10 +65,6 @@ def live_jobs(days, gdelt_hours, min_mag, police_days=None):
                   lambda: fetch_acled(env("ACLED_EMAIL"), env("ACLED_PASSWORD"), end - timedelta(days=max(days, 30)), end)),
     }
     skipped = {}
-    if region.REGION == "PH":  # US city police and US weather alerts never report from the Philippines
-        for name in ["nws", *(f"police-{n}" for n in POLICE)]:
-            del jobs[name]
-            skipped[name] = "off: outside the region (region.py)"
     for name, (needs, job) in optional.items():
         if all(env(v) for v in needs):
             jobs[name] = job
@@ -162,9 +151,8 @@ def main():
     ap.add_argument("--since", type=lambda v: datetime.fromisoformat(v).replace(tzinfo=timezone.utc), metavar="YYYY-MM-DD",
                     help="backfill history from this date, one month at a time, newest month first, then do the normal pull")
     ap.add_argument("--history", default="usgs,eonet,google-news", metavar="LIST",
-                    help="sources for --since (default usgs,eonet,google-news). Heavy extras: police (5 US cities, "
-                         "Chicago from 2001, ~4 GB), gdelt (news events from 2013-04, ~10 MB download per day). "
-                         "acled (from 1997 in some countries) needs ACLED_EMAIL and ACLED_PASSWORD")
+                    help="sources for --since (default usgs,eonet,google-news). Heavy extra: gdelt (news events from "
+                         "2013-04, ~10 MB download per day). acled needs ACLED_EMAIL and ACLED_PASSWORD")
     a = ap.parse_args()
     failed = backfill(a.since, a.history.split(","), a.min_mag) if a.since else False
     failed = run(a.days, a.gdelt_hours, a.min_mag) or failed

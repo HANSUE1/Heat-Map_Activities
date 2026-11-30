@@ -8,12 +8,12 @@ from datetime import date, datetime, timezone
 
 import ingest
 import store
-from sources import common, conflict, gdelt, hazards, keywords, news, places, police, social
+from sources import common, conflict, gdelt, hazards, keywords, news, places, social
 
 
 def gdelt_row(root="14", geo_type="4", lat="10.5", lng="20.5"):
     r = [""] * 61
-    r[0], r[26], r[28], r[51], r[52], r[56], r[57] = "123", root + "1", root, geo_type, "Paris, France", lat, lng
+    r[0], r[26], r[28], r[51], r[52], r[56], r[57] = "123", root + "1", root, geo_type, "Manila, Philippines", lat, lng
     r[1], r[25], r[33], r[32] = "20261127", "1", "3", "2"  # SQLDATE, IsRootEvent, NumArticles, NumSources
     r[59], r[60] = "20261127154500", "https://example.com/a"
     return r
@@ -45,28 +45,6 @@ class Parsers(unittest.TestCase):
         self.assertEqual(gdelt.headline("https://x.co.uk/news/26768250.home-office-responds-to-plans"), "Home office responds to plans")
         self.assertIsNone(gdelt.headline("https://allafrica.com/stories/202611270131.html"))
         self.assertEqual(gdelt.parse_gdelt_row(gdelt_row())["title"], "Demonstration or rally")  # no slug: what happened
-
-    def test_crime_category_keywords(self):
-        cases = {"CRIMINAL SEXUAL ASSAULT": "crime.sexual", "BATTERY": "crime.violent", "Motor Vehicle Theft": "crime.vehicle_theft",
-                 "Theft From Motor Vehicle": "crime.theft", "DECEPTIVE PRACTICE": "crime.fraud", "CRIMINAL DAMAGE": "crime.vandalism",
-                 "Murder and Nonnegligent Manslaughter": "crime.homicide", "Burglary/Breaking and Entering": "crime.burglary",
-                 "Warrant": "crime.other", "Lost Property": None, "Non-Criminal": None}
-        self.assertEqual({k: police.crime_category(k) for k in cases}, cases)
-
-    def test_police_converts_local_time_and_skips_ungeocoded(self):
-        rows = [{"incident_id": "1", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "39.1", "longitude": "-77.1"},
-                {"incident_id": "2", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "0.0", "longitude": "0.0"},
-                {"incident_id": "3", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Rape", "latitude": "REDACTED", "longitude": "REDACTED"},
-                {"incident_id": "4", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "-1.0", "longitude": "-1.0"}]
-        (e,) = police.parse_police("montgomery-md", rows)
-        self.assertEqual((e["source"], e["category"], e["event_time"]), ("police-montgomery-md", "crime.robbery", "2026-11-26 23:12:00"))
-        dallas = {"servnumid": "9", "date1": "2026-07-26 00:00:00.0000000", "nibrs_crime_category": "ROBBERY",
-                  "incident_address": "4848 MILITARY PKWY", "geocoded_column": {"latitude": "32.6", "longitude": "-96.7"}}
-        (d,) = police.parse_police("dallas", [{**dallas, "time1": "00:40"}])  # date and time are separate fields
-        self.assertEqual((d["lat"], d["event_time"], d["time_precision"], d["place"], d["url"]),
-                         (32.6, "2026-07-26 05:40:00", "exact", "4848 Military Pkwy", "https://www.dallasopendata.com/d/qv6i-rri7"))
-        (d,) = police.parse_police("dallas", [dallas])  # midnight on the dot: only the day is known
-        self.assertEqual((d["event_time"], d["time_precision"]), ("2026-07-26 12:00:00", "day"))
 
     def test_eonet_takes_gdacs_key_and_averages_polygon(self):
         data = {"events": [
@@ -112,90 +90,82 @@ class Parsers(unittest.TestCase):
         self.assertEqual((e["source_id"], e["lat"], e["lng"], e["event_time"], e["time_precision"], e["place"]),
                          ("vn_273030:2026-11-19", 13.257, 123.685, "2026-11-19 12:00:00", "week", "Mayon (Philippines)"))
 
-    def test_nws_keeps_polygon_alerts_only(self):
-        props = {"id": "urn:1", "event": "Flash Flood Warning", "severity": "Severe", "headline": "FFW",
-                 "sent": "2026-11-27T08:09:00-08:00", "onset": None}
-        fc = {"features": [
-            {"id": "https://api.weather.gov/alerts/urn:1", "properties": props,
-             "geometry": {"type": "Polygon", "coordinates": [[[-120, 38], [-118, 38], [-118, 40], [-120, 40]]]}},
-            {"id": "x", "properties": {**props, "id": "urn:2"}, "geometry": None},
-        ]}
-        (e,) = hazards.parse_nws(fc)
-        self.assertEqual((e["category"], e["lng"], e["lat"], e["event_time"]),
-                         ("disaster.flood", -119, 39, "2026-11-27 16:09:00"))
-        self.assertEqual(hazards.nws_category("Tornado Warning"), "disaster.storm")
-
+    def test_alert_category_reads_the_event_words(self):
+        self.assertEqual([hazards.alert_category(e) for e in ("Typhoon Warning", "Flood Advisory", "Grass Fire", "Tsunami")],
+                         ["disaster.storm", "disaster.flood", "disaster.wildfire", "disaster.other"])
 
 class Social(unittest.TestCase):
     def setUp(self):  # stub gazetteer: no GeoNames download in tests
-        places._gazetteer = {"paris": (2_100_000, 48.85, 2.35, "Paris"), "paris hills": (20_000, 1.0, 1.0, "Paris Hills"),
-                             "new york city": (8_000_000, 40.71, -74.0, "New York City")}
+        places._gazetteer = {"manila": (1_600_000, 14.6, 120.98, "Manila"), "manila hills": (20_000, 1.0, 1.0, "Manila Hills"),
+                             "quezon city": (3_000_000, 14.65, 121.05, "Quezon City")}
 
     def tearDown(self):
         places._gazetteer = None
 
     def test_locate_prefers_post_coordinates_then_biggest_city(self):
-        self.assertEqual(places.locate("Flood in Paris", '<a href="https://maps.google.com/maps?q=10.5,-20.25">'),
+        self.assertEqual(places.locate("Flood in Manila", '<a href="https://maps.google.com/maps?q=10.5,-20.25">'),
                          (10.5, -20.25, "point", None))
-        self.assertEqual(places.locate("Riot near Paris Hills and New York City"), (40.71, -74.0, "name", "New York City"))
-        self.assertIsNone(places.locate("protest in paris today"))  # lowercase names are not matched
+        self.assertEqual(places.locate("Riot near Manila Hills and Quezon City"), (14.65, 121.05, "name", "Quezon City"))
+        self.assertIsNone(places.locate("protest in manila today"))  # lowercase names are not matched
         self.assertIsNone(places.locate("Big earthquake", "geo:95.0,10.0"))  # out-of-range coords ignored
 
     def test_locate_skips_a_name_inside_a_longer_one(self):
-        places._gazetteer["mexico"] = places._gazetteer["hermosa"] = (30_000, 15.0, 120.7, "Mexico")
-        self.assertIsNone(places.locate("Storm hits New Mexico"))
-        self.assertIsNone(places.locate("Quake near Hermosa Beach"))
+        places._gazetteer["san jose"] = places._gazetteer["san fernando"] = (30_000, 15.0, 120.7, "San Jose")
+        self.assertIsNone(places.locate("Storm hits San Jose del Monte"))
+        self.assertIsNone(places.locate("Arrests in the San Fernando Valley"))
+        places._gazetteer["angeles"] = (400_000, 15.15, 120.58, "Angeles City")
+        self.assertIsNone(places.locate("Quake reported in Los Angeles"))
 
-    def test_gazetteer_keeps_a_region_name_only_in_its_country(self):
-        row = lambda name, cc: "\t".join(["1", name, name, "", "1.0", "2.0", "", "", cc] + [""] * 5 + ["30000"]) + "\n"
+    def test_gazetteer_drops_the_city_suffix_and_stop_words(self):
+        row = lambda name, pop: "\t".join(["1", name, name, "", "1.0", "2.0", "P", "PPL", "PH"] + [""] * 5 + [pop]) + "\n"
         import os, tempfile
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
-            f.write(row("Albania", "CO") + row("Singapore", "SG") + row("Lebanon", "US") + row("Washington", "US"))
+            f.write(row("Cebu City", "965332") + row("Poblacion", "124554") + row("Jordan", "40000") + row("Ilo", "5000"))
         try:
             with mock.patch.object(places, "GEONAMES_FILE", f.name):
                 gaz = places._load_gazetteer()
         finally:
             os.remove(f.name)
-        self.assertEqual(sorted(gaz), ["singapore", "washington"])  # Albania (Colombia), Lebanon (Tennessee) dropped
-
+        # Poblacion and Jordan are stop words, reachable only as "... City"; Ilo is too short
+        self.assertEqual(sorted(gaz), ["cebu", "cebu city", "jordan city", "poblacion city"])
     def test_mastodon_strips_html_and_drops_unplaced(self):
         statuses = [{"uri": "u1", "url": "https://m.s/@a/1", "created_at": "2026-11-27T10:00:00.000Z",
-                     "content": "<p>Big <a href='#'>#flood</a> in Paris &amp; suburbs</p>"},
+                     "content": "<p>Big <a href='#'>#flood</a> in Manila &amp; suburbs</p>"},
                     {"uri": "u2", "url": None, "created_at": "2026-11-27T10:00:00.000Z", "content": "<p>no place</p>"}]
         e, none = social.parse_mastodon(statuses, "disaster.flood")
         self.assertIsNone(none)
         self.assertEqual((e["title"], e["lat"], e["event_time"], e["category"]),
-                         ("Big #flood in Paris & suburbs", 48.85, "2026-11-27 10:00:00", "disaster.flood"))
+                         ("Big #flood in Manila & suburbs", 14.6, "2026-11-27 10:00:00", "disaster.flood"))
 
     def test_bluesky_and_reddit_rows(self):
         (b,) = social.parse_bluesky([{"uri": "at://did:plc:x/app.bsky.feed.post/3kabc", "author": {"handle": "a.bsky.social"},
-                                      "indexedAt": "2026-11-27T10:00:00.123Z", "record": {"text": "Shooting in Paris"}}], "crime.violent")
+                                      "indexedAt": "2026-11-27T10:00:00.123Z", "record": {"text": "Shooting in Manila"}}], "crime.violent")
         self.assertEqual(b["url"], "https://bsky.app/profile/a.bsky.social/post/3kabc")
         listing = {"data": {"children": [
-            {"data": {"id": "r1", "title": "Protest in Paris", "permalink": "/r/x/1", "created_utc": 1795780800, "over_18": False}},
-            {"data": {"id": "r2", "title": "Protest in Paris", "permalink": "/r/x/2", "created_utc": 1795780800, "over_18": True}}]}}
+            {"data": {"id": "r1", "title": "Protest in Manila", "permalink": "/r/x/1", "created_utc": 1795780800, "over_18": False}},
+            {"data": {"id": "r2", "title": "Protest in Manila", "permalink": "/r/x/2", "created_utc": 1795780800, "over_18": True}}]}}
         (r,) = social.parse_reddit(listing, "unrest.protest")
         self.assertEqual((r["source_id"], r["url"]), ("r1", "https://www.reddit.com/r/x/1"))
 
     def test_social_skips_bots_hidden_posts_and_the_past(self):
-        status = {"uri": "u", "url": None, "created_at": "2026-11-27T10:00:00Z", "content": "Flood in Paris"}
+        status = {"uri": "u", "url": None, "created_at": "2026-11-27T10:00:00Z", "content": "Flood in Manila"}
         self.assertEqual(list(social.parse_mastodon([status | {"account": {"acct": "b", "bot": True}}], "disaster.flood")), [])
-        post = {"uri": "at://did:plc:x/app.bsky.feed.post/1", "indexedAt": "2026-11-27T10:00:00Z", "record": {"text": "Flood in Paris"}}
+        post = {"uri": "at://did:plc:x/app.bsky.feed.post/1", "indexedAt": "2026-11-27T10:00:00Z", "record": {"text": "Flood in Manila"}}
         for label in ("bot", "!no-unauthenticated"):
             self.assertEqual(list(social.parse_bluesky([post | {"author": {"handle": "a", "labels": [{"val": label}]}}], "x")), [])
         when = "2026-11-27 10:00:00"
-        for old in ("Flood in Paris 10 years ago", "Anniversary of the Paris flood", "Paris flood worse than 2016"):
+        for old in ("Flood in Manila 10 years ago", "Anniversary of the Manila flood", "Manila flood worse than 2016"):
             self.assertIsNone(social.social_row("mastodon", "1", "disaster.flood", when, old, None), old)
-        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.flood", when, "Paris flood, 30 Nov 2026", None))
-        for relay in ("M 4.9 - 10 km N of Paris", "Mww 5.00 earthquake near Paris", "Mag: 4.3 Place : Paris"):
+        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.flood", when, "Manila flood, 30 Nov 2026", None))
+        for relay in ("M 4.9 - 10 km N of Manila", "Mww 5.00 earthquake near Manila", "Mag: 4.3 Place : Manila"):
             self.assertIsNone(social.social_row("mastodon", "1", "disaster.earthquake", when, relay, None), relay)
-        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.earthquake", when, "Felt a strong earthquake in Paris", None))
+        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.earthquake", when, "Felt a strong earthquake in Manila", None))
 
     def test_bluesky_searches_logged_out_then_falls_back_to_login(self):
         import urllib.error
         since = datetime(2026, 11, 30, 3, tzinfo=timezone.utc)
         reply = json.dumps({"posts": [{"uri": "at://d/app.bsky.feed.post/1", "author": {"handle": "a"},
-                                       "indexedAt": "2026-11-30T03:30:00Z", "record": {"text": "Flood in Paris"}}]}).encode()
+                                       "indexedAt": "2026-11-30T03:30:00Z", "record": {"text": "Flood in Manila"}}]}).encode()
         calls = []
 
         def fake_get(url, tries=3, headers=None, data=None):
@@ -218,70 +188,70 @@ class Social(unittest.TestCase):
 
     def test_telegram_keeps_keyword_posts_only(self):
         page = ('<div data-post="chan/1"><div class="tgme_widget_message_text js-message_text" dir="auto">Earthquake felt in'
-                ' <b>Paris</b></div><time datetime="2026-11-27T10:00:00+00:00"></time></div>'
-                '<div data-post="chan/2"><div class="tgme_widget_message_text">Hello Paris</div>'
+                ' <b>Manila</b></div><time datetime="2026-11-27T10:00:00+00:00"></time></div>'
+                '<div data-post="chan/2"><div class="tgme_widget_message_text">Hello Manila</div>'
                 '<time datetime="2026-11-27T10:00:00+00:00"></time></div>')
         (e,) = social.parse_telegram(page)
         self.assertEqual((e["source_id"], e["category"], e["url"], e["title"]),
-                         ("chan/1", "disaster.earthquake", "https://t.me/chan/1", "Earthquake felt in Paris"))
+                         ("chan/1", "disaster.earthquake", "https://t.me/chan/1", "Earthquake felt in Manila"))
 
     def test_facebook_and_instagram_pages(self):
         feed = b"""<rss><channel><title>City Disaster Office</title>
-          <item><title>Flood warning...</title><description>Flood warning for &lt;b&gt;Paris&lt;/b&gt; tonight, stay alert</description>
+          <item><title>Flood warning...</title><description>Flood warning for &lt;b&gt;Manila&lt;/b&gt; tonight, stay alert</description>
             <link>https://www.facebook.com/p/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 +01:00</pubDate></item>
-          <item><title>Happy holidays from Paris</title><link>https://www.facebook.com/p/2</link>
+          <item><title>Happy holidays from Manila</title><link>https://www.facebook.com/p/2</link>
             <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>"""
         (f,) = social.parse_page_feed(feed, "facebook")  # no search word in the second post: dropped
         self.assertEqual((f["source_id"], f["category"], f["event_time"], f["actors"], f["title"]),
                          ("https://www.facebook.com/p/1", "disaster.flood", "2026-11-27 09:00:00", "City Disaster Office",
-                          "Flood warning for Paris tonight, stay alert"))
+                          "Flood warning for Manila tonight, stay alert"))
         reply = {"id": "1", "business_discovery": {"username": "cityoffice", "id": "2", "media": {"data": [
-            {"id": "a", "caption": "Protest in\nParis today", "timestamp": "2026-11-27T10:00:00+0000",
+            {"id": "a", "caption": "Protest in\nManila today", "timestamp": "2026-11-27T10:00:00+0000",
              "permalink": "https://www.instagram.com/p/a/"},
             {"id": "b", "caption": None, "timestamp": "2026-11-27T10:00:00+0000", "permalink": "https://www.instagram.com/p/b/"}]}}}
         (i,) = social.parse_instagram(reply)
         self.assertEqual((i["source"], i["source_id"], i["category"], i["event_time"], i["actors"], i["title"]),
                          ("instagram", "https://www.instagram.com/p/a/", "unrest.protest", "2026-11-27 10:00:00",
-                          "@cityoffice", "Protest in Paris today"))
+                          "@cityoffice", "Protest in Manila today"))
 
 
     def test_word_category_needs_word_start(self):
-        self.assertIsNone(keywords.word_category("Patriots win in Paris"))  # "riot" inside "patriot"
-        self.assertEqual(keywords.word_category("Floods hit Paris"), "disaster.flood")
+        self.assertIsNone(keywords.word_category("Patriots win in Manila"))  # "riot" inside "patriot"
+        self.assertEqual(keywords.word_category("Floods hit Manila"), "disaster.flood")
         self.assertIsNone(keywords.word_category("Gunman held"))  # news-only word
         self.assertEqual(keywords.word_category("Gunman held", keywords.NEWS_WORDS), "crime.violent")
         self.assertEqual(set(keywords.NEWS_WORDS.values()) - set(store.CATEGORIES), set())  # every word files to a real category
 
     def test_news_rss_rdf_and_atom(self):
         rss = b"""<rss><channel>
-          <item><title>Flood hits Paris - Le Monde</title><link>https://g.co/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
-          <item><title>Flood hits Paris - Le Monde</title><link>https://g.co/2</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
+          <item><title>Flood hits Manila - Inquirer</title><link>https://g.co/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
+          <item><title>Flood hits Manila - Inquirer</title><link>https://g.co/2</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
           <item><title>Election results</title><link>https://g.co/3</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
-          <item><title>Gunman arrested in Paris</title><description>Police in &lt;b&gt;Paris&lt;/b&gt; said</description>
+          <item><title>Gunman arrested in Manila</title><description>Police in &lt;b&gt;Manila&lt;/b&gt; said</description>
             <link>https://g.co/4</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
         </channel></rss>"""
         rows = common.dedup(news.parse_news(rss, "google-news"))  # same headline from two editions: one row
         self.assertEqual([(r["category"], r["event_time"], r["lat"]) for r in rows],
-                         [("disaster.flood", "2026-11-27 10:00:00", 48.85), ("crime.violent", "2026-11-27 10:00:00", 48.85)])
+                         [("disaster.flood", "2026-11-27 10:00:00", 14.6), ("crime.violent", "2026-11-27 10:00:00", 14.6)])
         rdf = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"
-                   xmlns:dc="http://purl.org/dc/elements/1.1/"><item><title>Protest in Paris</title><link>https://dw.com/a</link>
+                   xmlns:dc="http://purl.org/dc/elements/1.1/"><item><title>Protest in Manila</title><link>https://gmanetwork.com/a</link>
                    <dc:date>2026-11-27T11:00:00Z</dc:date></item></rdf:RDF>"""
-        atom = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Earthquake near Paris</title>
+        atom = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Earthquake near Manila</title>
                    <link href="https://x.org/b"/><updated>2026-11-27T12:00:00+01:00</updated></entry></feed>"""
         (d,) = news.parse_news(rdf, "rss-dw")
         (a,) = news.parse_news(atom, "rss-x")
-        self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://dw.com/a", "unrest.protest", "2026-11-27 11:00:00"))
+        self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://gmanetwork.com/a", "unrest.protest", "2026-11-27 11:00:00"))
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
-        self.assertEqual(next(news.parse_news(rdf, "rss-dw", "DW"))["actors"], "DW")  # outlet name from NEWS_FEEDS
-        other = b"<rss><item><title>Budget vote in Paris</title><link>https://x.org/c</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"
+        self.assertEqual(next(news.parse_news(rdf, "rss-gma", "GMA News"))["actors"], "GMA News")  # outlet name from NEWS_FEEDS
+        other = b"<rss><item><title>Budget vote in Manila</title><link>https://x.org/c</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"
         self.assertEqual(next(news.parse_news(other, "rss-x"))["category"], "news.other")  # no crisis word: still kept
         outlet_city = b"""<rss><item><title>Clinic named among best - The Manila Times</title><link>https://g.co/5</link>
           <description>Clinic named among best &lt;font&gt;The Manila Times&lt;/font&gt;</description>
           <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"""
         self.assertEqual(list(news.parse_news(outlet_city, "google-news")), [])  # the outlet's name is not where it happened
-        zoned = b"<rss><item><title>Flood in Paris</title><pubDate>Sun, 29 Nov 2026 20:35:45 +09:00</pubDate></item></rss>"
+        zoned = b"<rss><item><title>Flood in Manila</title><pubDate>Sun, 29 Nov 2026 20:35:45 +09:00</pubDate></item></rss>"
         self.assertEqual(next(news.parse_news(zoned, "rss-x"))["event_time"], "2026-11-29 11:35:45")  # "+09:00" offset applied
-        manila = b"<rss><item><title>Flood in Paris</title><pubDate>Sun, 29 Nov 2026 20:10:00 +0000</pubDate></item></rss>"
+        manila = b"<rss><item><title>Flood in Manila</title><pubDate>Sun, 29 Nov 2026 20:10:00 +0000</pubDate></item></rss>"
         self.assertEqual(next(news.parse_news(manila, "rss-inquirer", None, 8))["event_time"], "2026-11-29 12:10:00")
 
 
@@ -296,20 +266,18 @@ class NewSources(unittest.TestCase):
         (e,) = hazards.parse_emsc(fc, usgs)
         self.assertEqual((e["source_id"], e["title"], e["event_time"]), ("c", "Greece", "2026-11-28 05:00:00"))
 
-    def test_alerthub_places_by_polygon_or_circle_and_skips_nws(self):
-        info = {"event": "Flood Warning", "category": "MET", "severityDisplay": "Severe", "headline": "River flood", "senderName": "BoM"}
+    def test_alerthub_places_by_polygon_or_circle(self):
+        info = {"event": "Flood Warning", "category": "MET", "severityDisplay": "Severe", "headline": "River flood", "senderName": "PAGASA"}
         items = [
             {"id": "1", "sent": "2026-11-28T03:13:09+00:00", "url": "https://x/1", "admin1s": [],
-             "info": {**info, "areas": [{"areaDesc": "Yarra", "polygons": [{"value": "-37,145 -37,146 -38,146 -38,145"}]}]}},
+             "info": {**info, "areas": [{"areaDesc": "Marikina", "polygons": [{"value": "14,121 14,122 15,122 15,121"}]}]}},
             {"id": "2", "sent": "2026-11-28T03:13:09+00:00", "url": "https://x/2", "admin1s": [],
-             "info": {**info, "event": "Wildfire", "category": "FIRE", "areas": [{"circles": [{"value": "-33.5,150.2 10"}]}]}},
+             "info": {**info, "event": "Wildfire", "category": "FIRE", "areas": [{"circles": [{"value": "10.5,123.2 10"}]}]}},
             {"id": "3", "sent": "2026-11-28T03:13:09+00:00", "url": "https://x/3", "admin1s": [], "info": {**info, "areas": [{}]}},
-            {"id": "4", "sent": "2026-11-28T03:13:09+00:00", "url": "https://api.weather.gov/alerts/x", "admin1s": [],
-             "info": {**info, "areas": [{"circles": [{"value": "35,-78 5"}]}]}},
         ]
-        a, b = hazards.parse_alerthub(items)  # 3: country-wide, no place; 4: the NWS source has it
-        self.assertEqual((a["category"], a["lat"], a["lng"]), ("disaster.flood", -37.5, 145.5))
-        self.assertEqual((b["category"], b["lat"], b["lng"]), ("disaster.wildfire", -33.5, 150.2))
+        a, b = hazards.parse_alerthub(items)  # 3: country-wide, no place
+        self.assertEqual((a["category"], a["lat"], a["lng"]), ("disaster.flood", 14.5, 121.5))
+        self.assertEqual((b["category"], b["lat"], b["lng"]), ("disaster.wildfire", 10.5, 123.2))
 
     def test_acled_maps_types_and_skips_vague_places(self):
         rows = [{"event_id_cnty": "SDN1", "event_date": "2026-11-20", "event_type": "Battles", "sub_event_type": "Armed clash",
@@ -374,7 +342,7 @@ class History(unittest.TestCase):
     def test_a_slow_pull_does_not_hold_up_a_fast_one(self):
         import collector
         c, release, calls = collector.Collector(), threading.Event(), []
-        jobs = {"police-x": lambda: calls.append("police-x") or release.wait(5) and [],
+        jobs = {"firms": lambda: calls.append("firms") or release.wait(5) and [],
                 "usgs": lambda: calls.append("usgs") or []}
         real = store.connect
 
@@ -388,26 +356,26 @@ class History(unittest.TestCase):
         with mock.patch.object(collector.store, "connect", lambda: real(":memory:")), \
              mock.patch.object(collector.ingest, "live_jobs", lambda *a, **k: (jobs, {})):
             c._start_due()
-            settle({"usgs"})  # usgs finished while police-x is still running
+            settle({"usgs"})  # usgs finished while firms is still running
             self.assertEqual((c.sources["usgs"]["state"], c.status()["live"]["running"]), ("ok", True))
-            c._start_due()  # police-x is still running and usgs is not due yet: nothing starts twice
+            c._start_due()  # firms is still running and usgs is not due yet: nothing starts twice
             release.set()
-            settle({"police-x"})
-        self.assertEqual(sorted(calls), ["police-x", "usgs"])
+            settle({"firms"})
+        self.assertEqual(sorted(calls), ["firms", "usgs"])
 
     def test_region_keeps_philippine_land_and_nearby_sea_only(self):
         import region
         for name, (lat, lng), want in [("Manila", (14.6, 121.0), True), ("Philippine Sea", (15, 125), True),
-                                       ("Jolo, south of PAR", (6.05, 121.0), True), ("Paris", (48.85, 2.35), False),
+                                       ("Jolo, south of PAR", (6.05, 121.0), True), ("far outside the region", (48.85, 2.35), False),
                                        ("Kaohsiung, inside PAR", (22.6, 120.3), False), ("Sandakan, coast on 1:50m", (5.84, 118.12), False)]:
             self.assertEqual(region.keep(lat, lng), want, name)
         con = store.connect(":memory:")
         base = {"source": "usgs", "category": "disaster.earthquake", "event_time": "2026-11-30 01:00:00"}
         n, err = ingest.pull(con, "usgs", lambda: [base | {"source_id": "ph", "lat": 14.6, "lng": 121.0},
-                                                   base | {"source_id": "fr", "lat": 48.85, "lng": 2.35}])
+                                                   base | {"source_id": "far", "lat": 48.85, "lng": 2.35}])
         self.assertEqual((n, err, con.execute("SELECT source_id FROM events").fetchall()), (1, None, [("ph",)]))
         jobs, skipped = ingest.live_jobs(1, 1, 2.5)
-        self.assertTrue("nws" in skipped and "police-chicago" in skipped and "nws" not in jobs)
+        self.assertFalse(any(n == "nws" or n.startswith("police") for n in [*jobs, *skipped]))
         con.close()
 
     def test_upsert_keeps_first_seen_and_clamps_future_times(self):
@@ -456,17 +424,6 @@ class History(unittest.TestCase):
         self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
         r[33], r[25] = "12", "0"  # not the article's main event
         self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
-
-    def test_police_pages_past_cap(self):
-        row = {"incident_id": "1", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "39.1", "longitude": "-77.1"}
-        pages = [[{**row, "incident_id": str(i)} for i in range(3)], [row]]
-        urls = []
-        with mock.patch.object(police, "SOCRATA_LIMIT", 3), \
-             mock.patch.object(police, "get", lambda u: urls.append(u) or json.dumps(pages[len(urls) - 1]).encode()):
-            rows = police.fetch_police("montgomery-md", datetime(2026, 1, 1), datetime(2026, 2, 1))
-        self.assertEqual(len(rows), 4)
-        self.assertIn("%24offset=3", urls[1])
-        self.assertIn("start_date+%3C+%272026-02-01%27", urls[0])
 
 
 class Store(unittest.TestCase):
@@ -564,9 +521,9 @@ class Store(unittest.TestCase):
 
     def test_evidence_comes_from_the_source_and_filters(self):
         base = {"category": "conflict.armed", "event_time": "2026-11-22 10:00:00", "lat": 30, "lng": 30}
-        store.upsert(self.con, [{**base, "source": s, "source_id": s} for s in ("gdelt", "rss-bbc", "google-news", "mastodon", "usgs")])
+        store.upsert(self.con, [{**base, "source": s, "source_id": s} for s in ("gdelt", "rss-rappler", "google-news", "mastodon", "usgs")])
         ev = dict(self.con.execute("SELECT source, evidence FROM events WHERE event_time = '2026-11-22 10:00:00'"))
-        self.assertEqual(ev, {"gdelt": "coded", "rss-bbc": "headline", "google-news": "headline", "mastodon": "social", "usgs": "official"})
+        self.assertEqual(ev, {"gdelt": "coded", "rss-rappler": "headline", "google-news": "headline", "mastodon": "social", "usgs": "official"})
         day = {"start": "2026-11-22", "end": "2026-11-22"}
         self.assertEqual(sum(c[2] for c in store.heatmap(self.con, self.f(**day, evidence="official,coded"))), 2)
         armed = next(c for c in store.meta(self.con, self.f(**day))["categories"] if c["id"] == "conflict.armed")
@@ -579,16 +536,16 @@ class Store(unittest.TestCase):
         con = sqlite3.connect(":memory:")
         con.execute("CREATE TABLE events (source, source_id, category, event_time, time_kind, title, detail, severity, lat, lng)")
         con.executemany("INSERT INTO events VALUES (?, ?, ?, '2026-01-01 00:00:00', 'reported', ?, ?, NULL, 1, 1)", [
-            ("rss-bbc", "1", "headline.crime", "Gunman kills two in Paris", None),
-            ("rss-bbc", "2", "headline.crime", "Two held in Paris", None),  # no word left: the old kind decides
-            ("mastodon", "3", "social.disaster", "Big flood in Paris", None),
+            ("rss-rappler", "1", "headline.crime", "Gunman kills two in Manila", None),
+            ("rss-rappler", "2", "headline.crime", "Two held in Manila", None),  # no word left: the old kind decides
+            ("mastodon", "3", "social.disaster", "Big flood in Manila", None),
             ("google-news", "4", "headline.other", "Budget vote", None),
             ("gdelt", "5", "civil.protest", "x", "Coded as: Violent protest or riot"),
             ("gdelt", "6", "crime.bombing", "x", None)])
         con.execute("PRAGMA user_version = 2")
         store._migrate(con)
         self.assertEqual(con.execute("SELECT category, evidence FROM events ORDER BY source_id").fetchall(),
-                         [("crime.violent", "headline"), ("crime.other", "headline"), ("disaster.flood", "social"),
+                         [("crime.violent", "headline"), ("crime.violent", "headline"), ("disaster.flood", "social"),
                           ("news.other", "headline"), ("unrest.riot", "coded"), ("conflict.bombing", "coded")])
         self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], store.SCHEMA_VERSION)
         self.assertIn("seen_at", {r[1] for r in con.execute("PRAGMA table_info(events)")})

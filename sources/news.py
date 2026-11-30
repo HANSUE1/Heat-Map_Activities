@@ -11,114 +11,23 @@ from .common import dedup, get, strip_html, ts
 from .keywords import NEWS_WORDS, word_category
 from .places import locate
 
-# Google News search aggregates thousands of outlets. One query per kind (disasters, unrest and conflict, crime)
-# and edition, ~100 newest items each.
-# shortcut: English editions only, since the search words and the city matching are English; add editions as needed.
-GNEWS_EDITIONS = ("US", "GB", "IN", "AU", "CA", "PH", "NG", "ZA", "KE", "SG")
+# Google News search, Philippines edition: one query per kind (disasters, unrest and conflict, crime), ~100 newest items
+# each, limited to stories that mention the Philippines.
+GNEWS_EDITIONS = ("PH",)
 
 
-# Outlet feeds read directly: key (stored as source "rss-<key>") -> (outlet name, URL).
+# Philippine outlet feeds read directly: key (stored as source "rss-<key>") -> (outlet name, URL).
 # Each stands alone: a dead URL is logged, the rest still load. Add any RSS/Atom feed here.
-# "outlet/section" keys are one outlet's sections, stored as source "rss-<outlet>": a story in two sections is one row.
 NEWS_FEEDS = {
-    # world desks
-    "bbc": ("BBC", "https://feeds.bbci.co.uk/news/world/rss.xml"),
-    **{f"bbc/{s}": ("BBC", f"https://feeds.bbci.co.uk/news/{s}/rss.xml") for s in (
-        "world/asia", "world/africa", "world/middle_east", "world/europe", "world/latin_america", "world/us_and_canada",
-        "world/australia", "uk", "england", "scotland", "wales", "northern_ireland", "science_and_environment",
-        "business", "politics", "health", "technology")},
-    "bbc/top": ("BBC", "https://feeds.bbci.co.uk/news/rss.xml"),
-    "aljazeera": ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
-    "guardian": ("The Guardian", "https://www.theguardian.com/world/rss"),
-    "nyt": ("New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
-    "npr": ("NPR", "https://feeds.npr.org/1004/rss.xml"),
-    "dw": ("DW", "https://rss.dw.com/rdf/rss-en-all"),
-    "france24": ("France 24", "https://www.france24.com/en/rss"),
-    "un-news": ("UN News", "https://news.un.org/feed/subscribe/en/news/all/rss.xml"),
-    "abc-au": ("ABC Australia", "https://www.abc.net.au/news/feed/51120/rss.xml"),
-    "cbc": ("CBC", "https://www.cbc.ca/webfeed/rss/rss-world"),
-    "sky": ("Sky News", "https://feeds.skynews.com/feeds/rss/world.xml"),
-    "euronews": ("Euronews", "https://www.euronews.com/rss?level=theme&name=news"),
-    "irishtimes": ("Irish Times", "https://www.irishtimes.com/arc/outboundfeeds/feed-world/?outputType=xml"),
-    "elpais-en": ("El País", "https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada"),
-    "meduza": ("Meduza", "https://meduza.io/rss/en/all"),
-    "globalvoices": ("Global Voices", "https://globalvoices.org/feed/"),
-    # United States
-    "cbs": ("CBS News", "https://www.cbsnews.com/latest/rss/world"),
-    "abc-us": ("ABC News", "https://abcnews.go.com/abcnews/internationalheadlines"),
-    "nbc": ("NBC News", "https://feeds.nbcnews.com/nbcnews/public/world"),
-    "fox": ("Fox News", "https://moxie.foxnews.com/google-publisher/world.xml"),
-    "washpost": ("Washington Post", "https://feeds.washingtonpost.com/rss/world"),
-    "latimes": ("LA Times", "https://www.latimes.com/world-nation/rss2.0.xml"),
-    # Asia and the Pacific
-    "toi": ("Times of India", "https://timesofindia.indiatimes.com/rssfeeds/296589292.cms"),
-    "hindu": ("The Hindu", "https://www.thehindu.com/news/international/feeder/default.rss"),
-    "ndtv": ("NDTV", "https://feeds.feedburner.com/ndtvnews-world-news"),
-    "dawn": ("Dawn", "https://www.dawn.com/feeds/home"),
-    "scmp": ("South China Morning Post", "https://www.scmp.com/rss/91/feed"),
-    "japantimes": ("Japan Times", "https://www.japantimes.co.jp/feed/"),
-    "yonhap": ("Yonhap", "https://en.yna.co.kr/RSS/news.xml"),
-    "cna": ("CNA", "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml"),
-    "straitstimes": ("Straits Times", "https://www.straitstimes.com/news/world/rss.xml"),
-    "bangkokpost": ("Bangkok Post", "https://www.bangkokpost.com/rss/data/topstories.xml"),
     "rappler": ("Rappler", "https://www.rappler.com/feed/"),
     "inquirer": ("Inquirer", "https://newsinfo.inquirer.net/feed"),
+    "inquirer-regions": ("Inquirer Regions", "https://newsinfo.inquirer.net/category/inquirer-headlines/regions/feed"),
     "gma": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/feed.xml"),
     "philstar": ("Philstar", "https://www.philstar.com/rss/headlines"),
-    "inquirer-regions": ("Inquirer Regions", "https://newsinfo.inquirer.net/category/inquirer-headlines/regions/feed"),
     "manilatimes": ("Manila Times", "https://www.manilatimes.net/news/feed/"),
     "mindanews": ("MindaNews", "https://www.mindanews.com/feed/"),
     "interaksyon": ("Interaksyon", "https://interaksyon.philstar.com/feed/"),
     "bomboradyo": ("Bombo Radyo", "https://www.bomboradyo.com/feed/"),
-    "koreaherald": ("Korea Herald", "https://www.koreaherald.com/rss/newsAll"),
-    "koreatimes": ("Korea Times", "https://www.koreatimes.co.kr/www/rss/nation.xml"),
-    "taipeitimes": ("Taipei Times", "https://www.taipeitimes.com/xml/index.rss"),
-    "vnexpress": ("VnExpress", "https://e.vnexpress.net/rss/news.rss"),
-    "malaymail": ("Malay Mail", "https://www.malaymail.com/feed/rss/malaysia"),
-    "antara": ("Antara", "https://en.antaranews.com/rss/news.xml"),
-    "hindustantimes": ("Hindustan Times", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml"),
-    "indianexpress": ("Indian Express", "https://indianexpress.com/section/india/feed/"),
-    "tribune-pk": ("Express Tribune", "https://tribune.com.pk/feed/latest"),
-    "abc-au-justin": ("ABC Australia", "https://www.abc.net.au/news/feed/45910/rss.xml"),
-    "smh": ("Sydney Morning Herald", "https://www.smh.com.au/rss/feed.xml"),
-    "nzherald": ("NZ Herald", "https://www.nzherald.co.nz/arc/outboundfeeds/rss/curated/78/?outputType=xml&_website=nzh"),
-    "rnz": ("RNZ", "https://www.rnz.co.nz/rss/national.xml"),
-    # Europe's east and the Middle East
-    "kyivindependent": ("Kyiv Independent", "https://kyivindependent.com/news-archive/rss/"),
-    "timesofisrael": ("Times of Israel", "https://www.timesofisrael.com/feed/"),
-    "haaretz": ("Haaretz", "https://www.haaretz.com/srv/haaretz-latest-headlines"),
-    "arabnews": ("Arab News", "https://www.arabnews.com/rss.xml"),
-    "thenational": ("The National", "https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml"),
-    "middleeasteye": ("Middle East Eye", "https://www.middleeasteye.net/rss"),
-    "iranintl": ("Iran International", "https://www.iranintl.com/en/feed"),
-    "dailysabah": ("Daily Sabah", "https://www.dailysabah.com/rss/turkiye"),
-    "hurriyet": ("Hurriyet Daily News", "https://www.hurriyetdailynews.com/rss/turkey"),
-    "pravda-ua": ("Ukrainska Pravda", "https://www.pravda.com.ua/eng/rss/"),
-    "ukrinform": ("Ukrinform", "https://www.ukrinform.net/rss/block-lastnews"),
-    # Europe
-    "ansa": ("ANSA", "https://www.ansa.it/english/news/english_nr_rss.xml"),
-    "rfi": ("RFI", "https://www.rfi.fr/en/rss"),
-    "politico-eu": ("Politico Europe", "https://www.politico.eu/feed/"),
-    "thelocal": ("The Local", "https://www.thelocal.com/feeds/rss.php"),
-    # Africa
-    "africanews": ("Africanews", "https://www.africanews.com/feed/rss"),
-    "allafrica": ("AllAfrica", "https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf"),
-    "premiumtimes": ("Premium Times", "https://www.premiumtimesng.com/feed"),
-    "punch": ("Punch", "https://punchng.com/feed/"),
-    "vanguard": ("Vanguard", "https://www.vanguardngr.com/feed/"),
-    "nation-ke": ("Daily Nation", "https://nation.africa/kenya/rss.xml"),
-    "standard-ke": ("The Standard", "https://www.standardmedia.co.ke/rss/headlines.php"),
-    "theeastafrican": ("The EastAfrican", "https://www.theeastafrican.co.ke/rss.xml"),
-    # Latin America
-    "mercopress": ("MercoPress", "https://en.mercopress.com/rss/"),
-    "batimes": ("Buenos Aires Times", "https://www.batimes.com.ar/feed"),
-    "baherald": ("Buenos Aires Herald", "https://www.buenosairesherald.com/feed"),
-    "mexiconews": ("Mexico News Daily", "https://mexiconewsdaily.com/feed/"),
-    "colombiareports": ("Colombia Reports", "https://colombiareports.com/feed/"),
-    "riotimes": ("Rio Times", "https://www.riotimesonline.com/feed/"),
-    "gleaner": ("Jamaica Gleaner", "https://jamaica-gleaner.com/feed/rss.xml"),
-    # humanitarian reports: ReliefWeb's disaster pages (its general updates name only a country, so none can be placed)
-    "reliefweb-disasters": ("ReliefWeb", "https://reliefweb.int/disasters/rss.xml"),
 }
 
 # Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
@@ -167,18 +76,18 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
 
 def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False):
     """when: a Google date operator, 'when:7d' or 'after:2005-01-01 before:2005-02-01'.
-    top: also read each edition's top stories, world and national sections (all news, live only: they have no dates)."""
+    top: also read the edition's top stories and national section (all news, live only: they have no dates)."""
     urls = []
     query = {"disaster": "disaster", "unrest": "unrest", "conflict": "unrest", "crime": "crime"}  # topic -> search
     for kind in ("disaster", "unrest", "crime"):
-        q = " OR ".join(w for w, c in NEWS_WORDS.items() if query[c.split(".")[0]] == kind) + " " + when
+        q = f"({' OR '.join(w for w, c in NEWS_WORDS.items() if query[c.split('.')[0]] == kind)}) Philippines {when}"
         urls += [f"https://news.google.com/rss/search?{urlencode({'q': q, 'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
                  for ed in editions]
     if top:
-        for path in ("rss", "rss/headlines/section/topic/WORLD", "rss/headlines/section/topic/NATION"):
+        for path in ("rss", "rss/headlines/section/topic/NATION"):
             urls += [f"https://news.google.com/{path}?{urlencode({'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
                      for ed in editions]
-    def page(url):  # one throttled or failed edition must not drop the other 29 queries
+    def page(url):  # one throttled or failed query must not drop the others
         try:
             return get(url)
         except Exception as e:
@@ -199,5 +108,5 @@ def fetch_news_feeds():
         except Exception as e:
             print(f"news-feeds: {name} failed, {type(e).__name__}: {e}", file=sys.stderr)
             return []
-    with ThreadPoolExecutor(8) as pool:  # 103 feeds one by one would hold the 5-minute pull for ages if a few stall
+    with ThreadPoolExecutor(8) as pool:  # in parallel: one stalled feed must not hold the others
         return dedup(r for rows in pool.map(feed, NEWS_FEEDS.items()) for r in rows)

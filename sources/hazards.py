@@ -1,5 +1,5 @@
-"""Natural hazards: USGS and EMSC earthquakes, NASA EONET, GDACS, NASA FIRMS hotspots, Smithsonian GVP volcanoes,
-NWS alerts, and severe official warnings worldwide from the IFRC Alert Hub."""
+"""Natural hazards in and around the Philippines: USGS and EMSC earthquakes, NASA EONET, GDACS, NASA FIRMS hotspots,
+Smithsonian GVP volcanoes, and severe official warnings from the IFRC Alert Hub (PAGASA's among them)."""
 import csv
 import io
 import json
@@ -7,9 +7,14 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
+
+from region import LAT_BOX, LNG_BOX
 
 from .common import centroid, get, iso, strip_html, timed, ts
+
+# earthquake searches ask only for the Philippine area (region.py's box); region.keep trims the rest
+BOX = {"minlatitude": LAT_BOX[0], "maxlatitude": LAT_BOX[1], "minlongitude": LNG_BOX[0], "maxlongitude": LNG_BOX[1]}
 
 EONET_CATS = {
     "wildfires": "disaster.wildfire",
@@ -64,7 +69,7 @@ def fetch_usgs(start, end, min_mag):
     while start < end:  # 30-day chunks keep each query under USGS's 20k-result cap
         stop = min(start + timedelta(days=30), end)
         url = ("https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson"
-               f"&starttime={start:%Y-%m-%dT%H:%M:%S}&endtime={stop:%Y-%m-%dT%H:%M:%S}&minmagnitude={min_mag}")
+               f"&starttime={start:%Y-%m-%dT%H:%M:%S}&endtime={stop:%Y-%m-%dT%H:%M:%S}&minmagnitude={min_mag}&{urlencode(BOX)}")
         out += parse_usgs(json.loads(get(url)))
         start = stop
     return out
@@ -153,7 +158,7 @@ def fetch_gdacs():
 # ---- NASA FIRMS ------------------------------------------------------------------
 
 # Public keyless files. The area API needs a MAP_KEY. Only 24h / 48h / 7d windows exist.
-FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_{}.csv"
+FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_SouthEast_Asia_{}.csv"
 
 
 def parse_firms(text, min_conf=80):
@@ -199,43 +204,23 @@ def parse_gvp_rss(xml):
         }
 
 
-# ---- US National Weather Service ---------------------------------------------------
+# ---- alert wording -> category (CAP alerts name their event in words) ----------------
 
-NWS_URL = "https://api.weather.gov/alerts/active?status=actual&severity=Severe,Extreme"
-NWS_STORM_WORDS = ("tornado", "thunderstorm", "hurricane", "tropical", "storm", "wind", "blizzard", "surge")
+ALERT_STORM_WORDS = ("tornado", "thunderstorm", "typhoon", "tropical", "storm", "wind", "surge", "monsoon")
 
 
-def nws_category(event):
+def alert_category(event):
     e = event.lower()
     if "flood" in e:
         return "disaster.flood"
     if "fire" in e:
         return "disaster.wildfire"
-    return "disaster.storm" if any(w in e for w in NWS_STORM_WORDS) else "disaster.other"
-
-
-def parse_nws(fc):
-    for f in fc["features"]:
-        g, p = f["geometry"], f["properties"]
-        # shortcut: zone-only alerts (most watches/advisories) have no shape; each zone needs its own request.
-        if not g:
-            continue
-        lng, lat = centroid(g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"][0][0])
-        until = p.get("ends") or p.get("expires")
-        yield {
-            "source": "nws", "source_id": p["id"], "category": nws_category(p["event"]),
-            "event_time": iso(p["sent"]), "time_kind": "issued", "lat": lat, "lng": lng, "located": "area",
-            "title": p.get("headline") or p["event"], "place": p.get("areaDesc"), "country": "United States",
-            "severity": join(p["event"], p.get("severity"), p.get("certainty")),
-            "detail": join(f"Until {ts(datetime.fromisoformat(until))} UTC" if until else None,
-                           (p.get("description") or "").replace("\n", " ")[:600]),
-            "actors": p.get("senderName"), "url": f.get("id"),
-        }
+    return "disaster.storm" if any(w in e for w in ALERT_STORM_WORDS) else "disaster.other"
 
 
 # ---- EMSC (European-Mediterranean Seismological Centre) ----------------------------
 
-EMSC_URL = "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=20000&start={}&end={}&minmag={}"
+EMSC_URL = "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=20000&start={}&end={}&minmag={}&{}"
 
 
 def parse_emsc(fc, usgs_rows=()):
@@ -261,11 +246,11 @@ def parse_emsc(fc, usgs_rows=()):
 
 
 def fetch_emsc(start, end, min_mag):
-    fc = json.loads(get(EMSC_URL.format(f"{start:%Y-%m-%dT%H:%M:%S}", f"{end:%Y-%m-%dT%H:%M:%S}", min_mag)))
+    fc = json.loads(get(EMSC_URL.format(f"{start:%Y-%m-%dT%H:%M:%S}", f"{end:%Y-%m-%dT%H:%M:%S}", min_mag, urlencode(BOX))))
     return list(parse_emsc(fc, fetch_usgs(start, end, min_mag)))
 
 
-# ---- IFRC Alert Hub (official CAP warnings from national agencies worldwide) -------
+# ---- IFRC Alert Hub (official CAP warnings from national agencies, PAGASA's among them) -------
 
 ALERTHUB_URL = "https://alerthub-api.ifrc.org/graphql/"
 ALERTHUB_QUERY = """query ($offset: Int!) { public { alerts(pagination: {limit: 100, offset: $offset},
@@ -301,10 +286,10 @@ def parse_alerthub(items):
         info = english_first(a.get("infos") or ([a["info"]] if a.get("info") else []))
         areas = info.get("areas") or [{}]
         pt = cap_point(areas[0], a.get("admin1s") or [])
-        if not pt or (a.get("url") or "").startswith("https://api.weather.gov/"):  # US alerts come from the NWS source
+        if not pt:
             continue
         event = info.get("event") or ""
-        cat = nws_category(event) if nws_category(event) != "disaster.other" else ALERTHUB_CATS.get(info.get("category"), "disaster.other")
+        cat = alert_category(event) if alert_category(event) != "disaster.other" else ALERTHUB_CATS.get(info.get("category"), "disaster.other")
         country = a.get("country") or {}
         yield {
             "source": "alerthub", "source_id": a["id"], "category": cat, "event_time": iso(a["sent"]), "time_kind": "issued",

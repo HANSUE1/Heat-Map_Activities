@@ -1,6 +1,6 @@
 """The area this map keeps: the Philippines' land, plus the sea inside the Philippine Area of Responsibility (PAR),
 where PAGASA tracks typhoons and offshore earthquakes are felt. Reports on other countries' land are dropped, even
-inside PAR (southern Taiwan, northern Sabah). Set REGION = None to keep the whole world again."""
+inside PAR (southern Taiwan, northern Sabah)."""
 import json
 import os
 
@@ -51,8 +51,6 @@ def country_at(lat, lng):
 
 def keep(lat, lng):
     """True when a report at (lat, lng) belongs to the region: on Philippine land, or at sea inside PAR."""
-    if REGION is None:
-        return True
     if not (LAT_BOX[0] <= lat <= LAT_BOX[1] and LNG_BOX[0] <= lng <= LNG_BOX[1]):
         return False  # most of the world stops here, before any polygon test
     land = country_at(lat, lng)

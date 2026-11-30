@@ -53,7 +53,7 @@ def fetch_acled(email, password, start, end):
     auth = {"Authorization": f"Bearer {acled_token(email, password)}"}
     rows, cursor = [], 0
     while cursor is not None:  # cursor paging: next_cursor is null on the last page
-        q = urlencode({"_format": "json", "event_date": f"{start:%Y-%m-%d}|{end:%Y-%m-%d}", "event_date_where": "BETWEEN",
+        q = urlencode({"_format": "json", "country": "Philippines", "event_date": f"{start:%Y-%m-%d}|{end:%Y-%m-%d}", "event_date_where": "BETWEEN",
                        "limit": 5000, "cursor": cursor})
         page = json.loads(get(f"{ACLED_READ}?{q}", headers=auth))
         rows += parse_acled(page.get("data") or [])

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0d0a09">
-<title>Event Heat Map: every event, every source, and how sure we are</title>
-<meta name="description" content="Earthquakes, storms, fires, conflict, crime and the news about them on one live globe. Every report says where it came from and how it was found.">
+<title>Event Heat Map Philippines: every event, every source, and how sure we are</title>
+<meta name="description" content="Earthquakes, typhoons, floods, fires, conflict, crime and the news about them on one live map of the Philippines. Every report says where it came from and how it was found.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%230d0a09'/%3E%3Ccircle cx='10' cy='10' r='6' fill='none' stroke='%23948376' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='2.6' fill='%23ff5a3c'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/AtkinsonHyperlegibleNext.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -16,7 +16,6 @@
 </head>
 <body class="landing">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
 </svg>
 
@@ -24,29 +23,20 @@
   <a class="wordmark" href="/" aria-current="page"><span class="mark" aria-hidden="true"></span>Event Heat Map</a>
   <nav class="nav" aria-label="Pages">
     <a href="/map.html">Live map</a>
-    <a href="/countries.html">Globe</a>
   </nav>
   <label class="dimmer masthead-dim">Night level <input type="range" min="0.4" max="1" step="0.05" value="1"></label>
-  <a class="btn primary masthead-cta" href="/countries.html">Enter the globe <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  <a class="btn primary masthead-cta" href="/map.html">Open the live map <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
 </header>
 
 <main>
   <section class="front" aria-labelledby="front-title">
     <canvas id="field" class="field" aria-hidden="true"></canvas>
     <div class="front-copy">
-      <h1 id="front-title">Every event, every source, and <span class="lit">how sure we&nbsp;are.</span></h1>
-      <p class="lede">Earthquakes, storms, fires, conflict, crime and the news about them, on one live map of the world.
-        Every report names its source and how it was found.</p>
+      <h1 id="front-title">Every event in the Philippines, every source, and <span class="lit">how sure we&nbsp;are.</span></h1>
+      <p class="lede">Earthquakes, typhoons, floods, fires, conflict, crime and the news about them, on one live map of the
+        Philippines and its waters. Every report names its source and how it was found.</p>
       <div class="cta">
-        <a class="btn primary big" href="/countries.html">Enter the globe <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        <form class="find front-find" role="search" id="hero-find" action="/map.html">
-          <label class="sr" for="q">Search a country</label>
-          <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
-                 autocomplete="off" spellcheck="false" placeholder="Or find a country…">
-          <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
-          <button type="submit" class="btn">Find</button>
-        </form>
+        <a class="btn primary big" href="/map.html">Open the live map <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
       <p class="live-line" role="status"><span class="led live-dot" aria-hidden="true"></span><b class="num" id="total">…</b> reports in the last 7 days, and counting</p>
     </div>
@@ -68,7 +58,7 @@
       <p>Every report carries one of four sourcing levels. Choose one to see only its reports light up.</p>
     </div>
     <figure class="strip">
-      <div id="stage" aria-label="World heat map of the chosen sourcing level, last 7 days" role="img"></div>
+      <div id="stage" aria-label="Heat map of the Philippines for the chosen sourcing level, last 7 days" role="img"></div>
       <figcaption><span id="strip-caption">All sourcing</span> · last 7 days · brighter is more</figcaption>
     </figure>
     <div class="levels" role="group" aria-label="Sourcing levels">
@@ -78,19 +68,19 @@
       </button>
       <button type="button" class="level" data-step="official" aria-pressed="false">
         <span class="level-name"><span class="ev" data-ev="official"></span>Official and measured</span><b class="num" data-count="official">…</b>
-        <span class="level-what">Seismographs, satellites, weather and disaster agencies, city police.</span>
+        <span class="level-what">Seismographs, satellites, volcano reports, and weather and disaster warnings, PAGASA's among them.</span>
       </button>
       <button type="button" class="level" data-step="headline" aria-pressed="false">
         <span class="level-name"><span class="ev" data-ev="headline"></span>News headlines</span><b class="num" data-count="headline">…</b>
-        <span class="level-what">103 outlet feeds and Google News in 10 editions, placed by the city named.</span>
+        <span class="level-what">Rappler, Inquirer, GMA, Philstar and other Philippine outlets, and Google News Philippines, placed by the town named.</span>
       </button>
       <button type="button" class="level" data-step="coded" aria-pressed="false">
         <span class="level-name"><span class="ev" data-ev="coded"></span>Machine-coded news</span><b class="num" data-count="coded">…</b>
-        <span class="level-what">GDELT reads world news in 65 languages and codes the events. Expect noise.</span>
+        <span class="level-what">GDELT reads the news and codes the events. Expect noise.</span>
       </button>
       <button type="button" class="level" data-step="social" aria-pressed="false">
         <span class="level-name"><span class="ev" data-ev="social"></span>Social posts</span><b class="num" data-count="social">…</b>
-        <span class="level-what">Public posts from Mastodon and, when set up, Bluesky, Reddit, Telegram, Facebook, Instagram. A lead, not a fact.</span>
+        <span class="level-what">Public posts from Mastodon and Bluesky, and, when set up, Reddit, Telegram and Facebook pages. A lead, not a fact.</span>
       </button>
     </div>
   </section>
@@ -98,8 +88,7 @@
   <section class="close" aria-labelledby="close-title">
     <h2 id="close-title">Pick a place. Read what happened there.</h2>
     <div class="actions">
-      <a class="btn primary" href="/countries.html">Enter the globe <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      <a class="btn" href="/map.html">Open the live map</a>
+      <a class="btn primary" href="/map.html">Open the live map <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
   </section>
 </main>
