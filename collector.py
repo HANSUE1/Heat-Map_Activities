@@ -1,7 +1,8 @@
 """Background data collection for server.py, so the map fills itself:
 
-- live: on start, catch up from the newest stored event, then pull every few minutes. Slow-changing feeds
-  (police portals, GVP, FIRMS) are pulled less often.
+- live: on start, catch up from the newest stored event, then pull every few minutes. Each feed runs on its own
+  thread and schedule: earthquakes and US alerts more often, slow-changing feeds (police portals, GVP, FIRMS) less,
+  and a slow pull never holds up the others.
 - history: when the map asks for dates older than the live window, fetch those months (USGS, EONET,
   Google News), newest month first. Months already stored are skipped, so this runs once per month.
 
@@ -19,7 +20,10 @@ import store
 
 AUTO_HISTORY = ("usgs", "eonet", "google-news")  # light enough to fetch on demand; gdelt and police stay CLI-only
 LIVE_WINDOW_DAYS = 30
-SLOW = {"police-": 3600, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900, "alerthub": 900, "acled": 6 * 3600}  # name prefix -> min seconds between pulls
+# name prefix -> seconds between pulls; others every `every_min`. USGS/EMSC/NWS update within minutes of an event.
+EVERY_S = {"usgs": 120, "emsc": 120, "nws": 120,
+           "police-": 3600, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900, "alerthub": 900, "acled": 6 * 3600}
+TICK_S = 30  # how often the live thread starts the pulls that are due
 RETRY_S = 900  # a history month that failed is tried again at most this often
 
 
@@ -48,56 +52,68 @@ class Collector:
         self.every, self.min_mag = every_min * 60, min_mag
         self.lock = threading.Lock()
         self.sources = {}     # name -> {"state", "rows", "error", "at"}
-        self.last_try = {}    # name -> monotonic time of the last attempt, for SLOW feeds
+        self.due = {}         # name -> monotonic time its next pull may start
+        self.running = set()  # names being pulled now
         self.queue = collections.deque()
         self.history = {"since": None, "done": 0, "total": 0, "failed": 0, "current": None}
         # (source, 'YYYY-MM') -> monotonic time it may be fetched again. The current month is never marked covered (it keeps
         # growing), so without this every map request re-queued it, and each finished month made the map ask again: a loop.
         self.retry_at = {}
         self.wake = threading.Event()
-        self.live_cycle = {"running": False, "next_at": None}
 
     def start(self):
         threading.Thread(target=self._live, name="live", daemon=True).start()
         threading.Thread(target=self._history, name="history", daemon=True).start()
 
-    def report(self, name, state, rows=None, error=None):
+    def report(self, name, state, rows=None, error=None, delay_min=None):
         with self.lock:
             prev = self.sources.get(name, {})
             self.sources[name] = {"state": state, "error": error, "at": utc_now().strftime("%Y-%m-%d %H:%M:%S"),
                                   # while running, keep showing the last result
-                                  "rows": prev.get("rows") if state == "running" else rows}
+                                  "rows": prev.get("rows") if state == "running" else rows,
+                                  # a pull with no new rows says nothing about delay: keep the last known one
+                                  "delay_min": prev.get("delay_min") if delay_min is None else delay_min}
 
     # ---- live
     def _live(self):
         while True:
             try:
-                self._live_once()
+                self._start_due()
                 with self.lock:
                     self.sources.pop("collector", None)  # a past failure is over: stop showing it
             except Exception as e:  # never let the thread die; the Sources tab shows the error
                 self.report("collector", "failed", None, f"{type(e).__name__}: {e}")
-            with self.lock:
-                self.live_cycle = {"running": False, "next_at": (utc_now() + timedelta(seconds=self.every)).strftime("%Y-%m-%d %H:%M:%S")}
-            time.sleep(self.every)
+            time.sleep(TICK_S)
 
-    def _live_once(self):
-        with self.lock:
-            self.live_cycle = {"running": True, "next_at": None}
+    def _start_due(self):
         con = store.connect()
         try:
             days, hours = catch_up(con, utc_now())
-            jobs, skipped = ingest.live_jobs(days, hours, self.min_mag, police_days=max(days, 14))  # police lags ~1 week
-            for name, why in skipped.items():
-                self.report(name, "off", None, why)
-            for name, job in jobs.items():
-                gap = next((s for p, s in SLOW.items() if name.startswith(p)), 0)
-                if time.monotonic() - self.last_try.get(name, -1e9) < gap:
-                    continue
-                self.last_try[name] = time.monotonic()
-                ingest.pull(con, name, job, self.report)
         finally:
             con.close()
+        jobs, skipped = ingest.live_jobs(days, hours, self.min_mag, police_days=max(days, 14))  # police lags ~1 week
+        for name, why in skipped.items():
+            self.report(name, "off", None, why)
+        for name, job in jobs.items():
+            with self.lock:
+                if name in self.running or time.monotonic() < self.due.get(name, 0):
+                    continue
+                self.running.add(name)
+                self.due[name] = time.monotonic() + next((s for p, s in EVERY_S.items() if name.startswith(p)), self.every)
+            threading.Thread(target=self._pull, args=(name, job), name=f"pull {name}", daemon=True).start()
+
+    def _pull(self, name, job):
+        try:
+            con = store.connect()  # one connection per thread: sqlite3 connections are not shared across threads
+            try:
+                ingest.pull(con, name, job, self.report)
+            finally:
+                con.close()
+        except Exception as e:  # pull reports fetch errors itself; this is the store failing to open
+            self.report(name, "failed", None, f"{type(e).__name__}: {e}")
+        finally:
+            with self.lock:
+                self.running.discard(name)
 
     # ---- history
     def request_history(self, since):
@@ -150,6 +166,9 @@ class Collector:
         with self.lock:
             h = dict(self.history)
             h["since"] = h["since"].isoformat() if isinstance(h["since"], date) else None
-            return {"collecting": True, "every_min": self.every / 60, "live": dict(self.live_cycle),
+            waiting = [t for n, t in self.due.items() if n not in self.running]
+            next_at = utc_now() + timedelta(seconds=max(0, min(waiting) - time.monotonic())) if waiting else None
+            live = {"running": bool(self.running), "next_at": next_at and next_at.strftime("%Y-%m-%d %H:%M:%S")}
+            return {"collecting": True, "every_min": self.every / 60, "live": live,
                     "sources": {k: dict(v) for k, v in self.sources.items()}, "history": h,
                     "history_sources": list(history_sources())}

@@ -1,6 +1,7 @@
 """SQLite event store: schema, shared category taxonomy, filter parsing and heatmap queries."""
 import os
 import sqlite3
+import statistics
 import time as time_module  # `time` is the datetime class here
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -66,7 +67,7 @@ def evidence_of(source):
     return "social" if source in SOCIAL_SOURCES else "official"
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     source         TEXT NOT NULL,
@@ -88,10 +89,12 @@ CREATE TABLE IF NOT EXISTS events (
     deaths         INTEGER,
     actors         TEXT,           -- who was involved, when the source says
     url            TEXT,
+    seen_at        TEXT,           -- UTC, when this store first got it (to the microsecond), NULL for rows stored before v4
     PRIMARY KEY (source, source_id)
 );
 CREATE INDEX IF NOT EXISTS events_cat_ev_time ON events (category, evidence, event_time);
 CREATE INDEX IF NOT EXISTS events_time ON events (event_time);  -- MIN/MAX and newest-first without a full scan
+CREATE INDEX IF NOT EXISTS events_seen ON events (seen_at);  -- the rows one pull added, for its delay
 -- history months already fetched per source ('2005-01'), so a backfill never downloads a month twice
 CREATE TABLE IF NOT EXISTS coverage (source TEXT NOT NULL, month TEXT NOT NULL, PRIMARY KEY (source, month));
 """
@@ -104,6 +107,7 @@ def _migrate(con):
     """v1 (one time field, title/detail only) -> v2. The old rows are kept as events_v1 and the data is collected
     again in the new shape: history months are forgotten so they are fetched anew.
     v2 -> v3: adds the evidence column and moves categories to topic.subtype, in place (_refile); nothing is fetched again.
+    v3 -> v4: adds seen_at, in place; older rows keep NULL (their arrival time is unknown).
     The server opens several connections at once, so the check and the upgrade run under one write lock: a second
     connection waits, then sees the new version. (Without it, two upgrades in a row emptied the backup.)"""
     if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
@@ -123,6 +127,8 @@ def _migrate(con):
             elif "events" in tables and "evidence" not in cols:  # v2: the new index below needs the column first
                 con.execute("ALTER TABLE events ADD COLUMN evidence TEXT NOT NULL DEFAULT 'official'")
                 con.execute("DROP INDEX IF EXISTS events_cat_time")
+            if "events" in tables and "time_kind" in cols and "seen_at" not in cols:  # v2 or v3; v1 was renamed above
+                con.execute("ALTER TABLE events ADD COLUMN seen_at TEXT")
             for stmt in SCHEMA.split(";"):
                 if stmt.strip():
                     con.execute(stmt)
@@ -184,13 +190,34 @@ def connect(path=None):
         raise
 
 
-def upsert(con, rows):
+def stamp():
+    """Now, as a seen_at value."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
+
+
+def upsert(con, rows, seen=None):
     """rows: dicts with any of COLUMNS (source, source_id, category, event_time, lat, lng required).
-    Re-ingesting the same source event replaces it."""
-    con.executemany(f"INSERT OR REPLACE INTO events ({', '.join(COLUMNS)}) VALUES ({', '.join(':' + c for c in COLUMNS)})",
-                    [DEFAULTS | r | {"evidence": evidence_of(r["source"])} for r in rows])
+    Re-ingesting the same source event replaces its fields; seen_at keeps the first time it was stored."""
+    seen = seen or stamp()
+
+    def row(r):
+        r = DEFAULTS | r | {"evidence": evidence_of(r["source"]), "seen_at": seen}
+        if r["time_precision"] == "exact":  # nothing happened after we got it: GDELT stamps a slot's end, some feeds post-date
+            r["event_time"] = min(r["event_time"], seen[:19])
+        return r
+    con.executemany(f"INSERT INTO events ({', '.join(COLUMNS)}, seen_at) VALUES ({', '.join(':' + c for c in COLUMNS)}, :seen_at) "
+                    f"ON CONFLICT (source, source_id) DO UPDATE SET {', '.join(f'{c} = excluded.{c}' for c in COLUMNS[2:])}",
+                    [row(r) for r in rows])
     con.commit()
     return len(rows)
+
+
+def delay_min(con, seen, sources):
+    """Median minutes from event_time to arrival, over the exact-time rows of these sources first stored at `seen`."""
+    d = [r[0] for r in con.execute(
+        f"SELECT (julianday(seen_at) - julianday(event_time)) * 1440 FROM events WHERE seen_at = ? "
+        f"AND time_precision = 'exact' AND source IN ({','.join('?' * len(sources))})", (seen, *sources))]
+    return round(statistics.median(d)) if d else None
 
 
 def covered(con):

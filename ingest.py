@@ -80,14 +80,15 @@ def live_jobs(days, gdelt_hours, min_mag, police_days=None):
 
 def pull(con, label, job, report=None):
     """Run one fetch and store it. Returns (rows, error); one broken feed must not stop the others.
-    report(label, state, rows, error) is told before and after, for the server's Sources tab."""
+    report(label, state, rows, error, delay_min) is told before and after, for the server's Sources tab."""
     if report:
         report(label, "running")
     try:
-        n = store.upsert(con, job())
+        rows, seen = job(), store.stamp()
+        n = store.upsert(con, rows, seen)
         print(f"{label}: {n} events", flush=True)
         if report:
-            report(label, "ok", n)
+            report(label, "ok", n, None, store.delay_min(con, seen, {r["source"] for r in rows}))
         return n, None
     except Exception as e:
         err = f"{type(e).__name__}: {e}"

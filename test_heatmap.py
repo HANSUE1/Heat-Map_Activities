@@ -1,5 +1,7 @@
 """python -m unittest -v"""
 import json
+import threading
+import time
 import unittest
 from unittest import mock
 from datetime import date, datetime, timezone
@@ -330,6 +332,42 @@ class History(unittest.TestCase):
             c.request_history(date(2020, 1, 1))
             self.assertEqual(list(c.queue), [job])
 
+    def test_a_slow_pull_does_not_hold_up_a_fast_one(self):
+        import collector
+        c, release, calls = collector.Collector(), threading.Event(), []
+        jobs = {"police-x": lambda: calls.append("police-x") or release.wait(5) and [],
+                "usgs": lambda: calls.append("usgs") or []}
+        real = store.connect
+
+        def settle(names):  # wait until none of these is running
+            for _ in range(500):
+                with c.lock:
+                    if not c.running & names:
+                        return
+                time.sleep(0.01)
+            self.fail(f"still running: {c.running}")
+        with mock.patch.object(collector.store, "connect", lambda: real(":memory:")), \
+             mock.patch.object(collector.ingest, "live_jobs", lambda *a, **k: (jobs, {})):
+            c._start_due()
+            settle({"usgs"})  # usgs finished while police-x is still running
+            self.assertEqual((c.sources["usgs"]["state"], c.status()["live"]["running"]), ("ok", True))
+            c._start_due()  # police-x is still running and usgs is not due yet: nothing starts twice
+            release.set()
+            settle({"police-x"})
+        self.assertEqual(sorted(calls), ["police-x", "usgs"])
+
+    def test_upsert_keeps_first_seen_and_clamps_future_times(self):
+        con = store.connect(":memory:")
+        row = {"source": "usgs", "source_id": "a", "category": "disaster.earthquake", "lat": 1, "lng": 1,
+               "event_time": "2026-11-30 04:00:00"}
+        store.upsert(con, [row], "2026-11-30 03:50:00.000001")
+        self.assertEqual(store.delay_min(con, "2026-11-30 03:50:00.000001", {"usgs"}), 0)
+        store.upsert(con, [row | {"event_time": "2026-11-30 03:30:00"}], "2026-11-30 03:55:00.000001")
+        self.assertEqual(con.execute("SELECT event_time, seen_at FROM events").fetchall(),
+                         [("2026-11-30 03:30:00", "2026-11-30 03:50:00.000001")])  # updated, first arrival kept
+        self.assertIsNone(store.delay_min(con, "2026-11-30 03:55:00.000001", {"usgs"}))  # no new rows in that pull
+        con.close()
+
     def test_dedup_keeps_same_id_from_two_sources(self):
         rows = [{"source": "rss-a", "source_id": "Flood"}, {"source": "rss-b", "source_id": "Flood"}, {"source": "rss-a", "source_id": "Flood"}]
         self.assertEqual(len(common.dedup(rows)), 2)
@@ -499,6 +537,7 @@ class Store(unittest.TestCase):
                          [("crime.violent", "headline"), ("crime.other", "headline"), ("disaster.flood", "social"),
                           ("news.other", "headline"), ("unrest.riot", "coded"), ("conflict.bombing", "coded")])
         self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], store.SCHEMA_VERSION)
+        self.assertIn("seen_at", {r[1] for r in con.execute("PRAGMA table_info(events)")})
         con.close()
 
     def test_meta_counts(self):

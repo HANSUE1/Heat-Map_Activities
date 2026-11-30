@@ -364,7 +364,7 @@ function renderSources(st) {
     return;
   }
   const live = st.live.running ? 'Pulling now.' : st.live.next_at ? `Next pull at ${st.live.next_at.slice(11, 16)} UTC.` : '';
-  $('sources-note').textContent = `Every source is pulled every ${st.every_min} min while the server runs (police hourly). ${live}`;
+  $('sources-note').textContent = `Sources are pulled every ${st.every_min} min while the server runs: earthquakes and US alerts every 2 min, police hourly. Delay is the median time from event to map, for each source's newest pull. ${live}`;
   const names = [...new Set([...Object.keys(SOURCES).filter(n => n !== 'collector'), ...Object.keys(st.sources)])]
     .filter(n => n !== 'collector' || st.sources.collector.state === 'failed');
   const on = names.filter(n => (st.sources[n] || {}).state !== 'off');
@@ -385,13 +385,16 @@ function renderSources(st) {
     const [label, what] = sourceInfo(name);
     const n = s.state === 'running' ? 'pulling…' : s.rows != null ? `${s.rows.toLocaleString()} events` : s.state === 'waiting' ? 'waiting' : '';
     const sub = s.state === 'failed' ? el('small', { className: 'err', textContent: s.error })
-      : el('small', { textContent: s.state === 'off' ? `${what}. ${s.error}` : `${what}${s.at ? ` · ${s.at.slice(11, 16)} UTC` : ''}` });
+      : el('small', { textContent: s.state === 'off' ? `${what}. ${s.error}`
+          : `${what}${s.at ? ` · ${s.at.slice(11, 16)} UTC` : ''}${s.delay_min != null ? ` · delay ${delayText(s.delay_min)}` : ''}` });
     const row = el('li', { className: 'src' }, el('span', { className: 'dot' }), el('b', { textContent: label }),
                    el('span', { className: 'n num', textContent: n }), sub);
     row.dataset.state = s.state;
     list.append(row);
   }
 }
+
+const delayText = m => m < 120 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`;
 
 function showHistory() {
   const box = $('history'), start = $('start').value;
