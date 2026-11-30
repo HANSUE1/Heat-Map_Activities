@@ -3,3 +3,4 @@ __pycache__/
 cities15000.txt
 .impeccable/review/
 events-backup-*.db
+.env

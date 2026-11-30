@@ -37,11 +37,28 @@ HISTORY = {  # source -> pull of one past window [start, end)
 }
 
 
+def load_env(path):
+    """KEY=value lines of a .env file into os.environ (as .env.example says). Variables already set win."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                key, sep, value = line.strip().partition("=")
+                if sep and not key.startswith("#"):
+                    os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+    except FileNotFoundError:
+        pass
+
+
+load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
+
 def live_jobs(days, gdelt_hours, min_mag, police_days=None):
-    """(jobs, skipped): name -> fetch for every live source, and name -> why it is off. Slowest last."""
+    """(jobs, skipped): name -> fetch for every live source, and name -> why it is off. Slowest last.
+    Police portals lag about a week, so they look back at least 14 days."""
+    env = os.environ.get
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=days)
-    police_start = end - timedelta(days=police_days or days)
+    police_start = end - timedelta(days=police_days or max(days, 14))
     jobs = {
         "usgs": lambda: fetch_usgs(start, end, min_mag),
         "emsc": lambda: fetch_emsc(start, end, min_mag),
@@ -59,7 +76,6 @@ def live_jobs(days, gdelt_hours, min_mag, police_days=None):
         **{f"police-{n}": (lambda n=n: fetch_police(n, police_start)) for n in POLICE},
         "gdelt": lambda: fetch_gdelt(gdelt_hours),
     }
-    env = os.environ.get
     optional = {  # job -> (env vars it needs, job)
         "reddit": (("REDDIT_CLIENT_ID", "REDDIT_SECRET"), lambda: fetch_reddit(env("REDDIT_CLIENT_ID"), env("REDDIT_SECRET"))),
         "telegram": (("TELEGRAM_CHANNELS",), lambda: fetch_telegram(env("TELEGRAM_CHANNELS").split(","))),
@@ -114,7 +130,9 @@ def months(since, until):
 
 
 def history_jobs(con, since, names):
-    """(name, start, end) for every month from now back to since that is not stored yet, newest first."""
+    """(name, start, end) for every month from now back to since that is not stored yet, newest first.
+    Whole months only: a fetched month is marked covered, so a half month would leave its first days missing for good."""
+    since = since.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     done = store.covered(con)
     return [(n, s, e) for s, e in months(since, datetime.now(timezone.utc)) for n in names if (n, f"{s:%Y-%m}") not in done]
 

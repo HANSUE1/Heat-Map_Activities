@@ -227,7 +227,7 @@ def parse_nws(fc):
             "event_time": iso(p["sent"]), "time_kind": "issued", "lat": lat, "lng": lng, "located": "area",
             "title": p.get("headline") or p["event"], "place": p.get("areaDesc"), "country": "United States",
             "severity": join(p["event"], p.get("severity"), p.get("certainty")),
-            "detail": join(f"Until {ts(datetime.fromisoformat(until))} UTC" if until else None,
+            "detail": join(f"Until {iso(until)} UTC" if until else None,
                            (p.get("description") or "").replace("\n", " ")[:600]),
             "actors": p.get("senderName"), "url": f.get("id"),
         }

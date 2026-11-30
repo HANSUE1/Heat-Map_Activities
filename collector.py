@@ -91,7 +91,7 @@ class Collector:
             days, hours = catch_up(con, utc_now())
         finally:
             con.close()
-        jobs, skipped = ingest.live_jobs(days, hours, self.min_mag, police_days=max(days, 14))  # police lags ~1 week
+        jobs, skipped = ingest.live_jobs(days, hours, self.min_mag)
         for name, why in skipped.items():
             self.report(name, "off", None, why)
         for name, job in jobs.items():
