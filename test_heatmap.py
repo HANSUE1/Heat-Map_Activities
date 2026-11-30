@@ -395,6 +395,21 @@ class History(unittest.TestCase):
             settle({"police-x"})
         self.assertEqual(sorted(calls), ["police-x", "usgs"])
 
+    def test_region_keeps_philippine_land_and_nearby_sea_only(self):
+        import region
+        for name, (lat, lng), want in [("Manila", (14.6, 121.0), True), ("Philippine Sea", (15, 125), True),
+                                       ("Jolo, south of PAR", (6.05, 121.0), True), ("Paris", (48.85, 2.35), False),
+                                       ("Kaohsiung, inside PAR", (22.6, 120.3), False), ("Sandakan, coast on 1:50m", (5.84, 118.12), False)]:
+            self.assertEqual(region.keep(lat, lng), want, name)
+        con = store.connect(":memory:")
+        base = {"source": "usgs", "category": "disaster.earthquake", "event_time": "2026-11-30 01:00:00"}
+        n, err = ingest.pull(con, "usgs", lambda: [base | {"source_id": "ph", "lat": 14.6, "lng": 121.0},
+                                                   base | {"source_id": "fr", "lat": 48.85, "lng": 2.35}])
+        self.assertEqual((n, err, con.execute("SELECT source_id FROM events").fetchall()), (1, None, [("ph",)]))
+        jobs, skipped = ingest.live_jobs(1, 1, 2.5)
+        self.assertTrue("nws" in skipped and "police-chicago" in skipped and "nws" not in jobs)
+        con.close()
+
     def test_upsert_keeps_first_seen_and_clamps_future_times(self):
         con = store.connect(":memory:")
         row = {"source": "usgs", "source_id": "a", "category": "disaster.earthquake", "lat": 1, "lng": 1,

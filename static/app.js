@@ -48,7 +48,7 @@ const map = L.map('map', { zoomControl: false, preferCanvas: true, maxBounds: WO
 const fitWorld = () => map.setMinZoom(Math.ceil(Math.log2(Math.max(map.getSize().x, map.getSize().y) / 256)));
 fitWorld();
 map.on('resize', fitWorld);
-map.setView([20, 0], Math.max(2, map.getMinZoom()));
+map.fitBounds([[4.5, 116.5], [21, 127]]);  // the collector keeps only the Philippines and its waters (region.py)
 L.control.zoom({ position: 'topright' }).addTo(map);
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community';
