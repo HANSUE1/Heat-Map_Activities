@@ -1,143 +1,210 @@
 ---
 name: Event Heat Map
-description: Live world map of hazards, conflict, unrest, crime, headlines and social posts, set as a night console where light means activity.
+description: Live world map of hazards, conflict, unrest, crime, headlines and social posts, kept like a chart on night watch.
 colors:
-  ground: "#04060c"
-  panel: "#0a0f1c"
-  tint: "#111a2e"
-  ink: "#e8eeff"
-  ink-2: "#b4bfdc"
-  ink-3: "#7f8bb0"
-  rule: "#1a2440"
-  rule-strong: "#2c3a63"
-  led-cyan: "#38e8ff"
-  led-green: "#3dff9a"
-  led-magenta: "#ff3da8"
-  led-amber: "#ffb627"
-  danger: "#ff4d5e"
-  band-1-indigo: "#2b1e74"
-  band-2-violet: "#6a2bd6"
-  band-3-magenta: "#c62fc0"
-  band-4-coral: "#ff4f7b"
-  band-5-amber: "#ffa23a"
-  band-6-white-hot: "#fff3b0"
-  topic-hazards: "#ffb627"
-  topic-conflict: "#b18cff"
-  topic-unrest: "#2ee6c8"
-  topic-crime: "#ff5a6e"
-  topic-news: "#9aa7c7"
+  ground: "#0d0a09"
+  chart: "#120d0b"
+  panel: "#17110f"
+  raised: "#201714"
+  ink: "#e6d9c8"
+  ink-2: "#b8a897"
+  ink-3: "#948376"
+  rule: "#2b211d"
+  rule-2: "#3d2f29"
+  lamp: "#ff5a3c"
+  amber: "#f2a641"
+  ok: "#8dbb6c"
+  band-1-maroon: "#3a1512"
+  band-2-oxblood: "#6e1f16"
+  band-3-brick: "#b2341f"
+  band-4-ember: "#e0672c"
+  band-5-amber: "#f2a641"
+  band-6-chart-white: "#f6e3c4"
+  topic-hazards: "#f2a641"
+  topic-conflict: "#e2748f"
+  topic-unrest: "#d3c26a"
+  topic-crime: "#c58fd6"
+  topic-news: "#a39686"
 typography:
   display:
-    fontFamily: "Oxanium (self-hosted, variable 200-800), Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(40px, 5.4vw, 76px)"
-    fontWeight: 700
+    fontFamily: "Atkinson Hyperlegible Next, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(40px, 5.2vw, 76px)"
+    fontWeight: 800
     lineHeight: 1.02
-    letterSpacing: "-0.02em"
-  section:
-    fontFamily: "Oxanium"
-    fontSize: "clamp(32px, 4vw, 56px)"
-    fontWeight: 700
-  label:
-    fontFamily: "Oxanium"
-    fontSize: "11-13px"
-    fontWeight: 700
-    letterSpacing: "0.12-0.2em"
-    textTransform: "uppercase"
+    letterSpacing: "-0.03em"
   headline:
-    fontFamily: "Oxanium"
+    fontFamily: "Atkinson Hyperlegible Next, Segoe UI, system-ui, sans-serif"
+    fontSize: "22px"
+    fontWeight: 800
+    lineHeight: 1.15
+    letterSpacing: "-0.015em"
+  title:
+    fontFamily: "Atkinson Hyperlegible Next, Segoe UI, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.35
   body:
-    fontFamily: "Oxanium"
+    fontFamily: "Atkinson Hyperlegible Next, Segoe UI, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.5
-  time:
-    fontFamily: "ui-monospace, Cascadia Mono, Menlo, Consolas"
+  label:
+    fontFamily: "Atkinson Hyperlegible Next, Segoe UI, system-ui, sans-serif"
     fontSize: "12px"
+    fontWeight: 700
+    letterSpacing: "0.06em"
+  data:
+    fontFamily: "Atkinson Hyperlegible Mono, ui-monospace, Cascadia Mono, Menlo, Consolas, monospace"
+    fontSize: "12px"
+    fontWeight: 400
 rounded:
-  panel: "14px"
-  card: "10px"
-  control: "8px"
+  ctl: "6px"
+  card: "8px"
+  sheet: "8px"
+  pill: "999px"
+spacing:
+  cell: "8px"
+  gap: "16px"
+  section: "24px"
 components:
-  masthead:
-    backgroundColor: "rgba(6, 9, 18, .92)"
-    borderBottom: "1px {colors.rule}, with a cyan hairline glowing along its foot"
-    height: "60px"
   button-primary:
-    backgroundColor: "{colors.led-cyan}"
-    textColor: "#021018"
-    glow: "0 0 22px -6px {colors.led-cyan}"
+    backgroundColor: "{colors.lamp}"
+    textColor: "{colors.ground}"
+    rounded: "{rounded.ctl}"
+    padding: "0 16px"
+    height: "40px"
   button:
     backgroundColor: "{colors.panel}"
-    border: "1px solid {colors.rule-strong}"
-    hover: "cyan text, cyan border, soft glow"
-  selected:
-    textColor: "{colors.led-cyan}"
-    border: "cyan at 40-45%"
-    backgroundColor: "cyan at 7-10%"
-  led:
-    size: "8px"
-    glow: "0 0 6px c, 0 0 16px c at 45%"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.ctl}"
+    padding: "0 16px"
+    height: "40px"
+  button-hover:
+    backgroundColor: "{colors.raised}"
+  filter-row:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.ctl}"
+    padding: "0 8px"
+    height: "32px"
+  search-input:
+    backgroundColor: "{colors.chart}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.ctl}"
+    height: "40px"
+  panel:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.sheet}"
+    padding: "16px"
 ---
 
-# Design System: Event Heat Map, the night console
+# Design System: Event Heat Map, Night Watch
 
 ## Overview
 
-The product is a dark instrument: the world at night, where light means something happened. It was set this way on an explicit brief: dark mode throughout, glowing LED-style indicators for data, status and interaction, an intro sequence on the landing, an interactive 3D globe as the dashboard, and a high-energy dive from the globe into each country's report.
+**Creative North Star: "The chart kept on night watch"**
 
-Three rules carry the world:
-- **Light means something.** Glow is reserved for LEDs (status, live, new, chosen) and for data (heat, hotspots, topic colours). Type and panels never glow for decoration.
-- **Brighter is more.** The heat bands run from dim indigo to white-hot. The globe's land dots, the hotspot spikes, the hero's LED world and the map all read the same way.
-- **Selection is lit.** What is on, current or chosen turns cyan: a cyan outline and text over a faint cyan wash, or a lit bar along its edge.
+The map is a chart read through a long shift in a dim room. The table is warm black, the chart paper is read at night, and one lamp (red, like a chart-room light that spares dark-adapted eyes) lights only what needs the eye: focus, the current page, today, and the place of the report under the pointer. Everything else stays at night level. Density is warm light on the chart, brighter where more was reported.
 
-Replaced the riso atlas (two-ink print), which replaced the wire desk and the first dark floating-panel world (November 2026).
+It replaced the night console (neon LED glow and Oxanium, November 2026), which had become the category's dark dashboard with glowing edges. The working screens read as a standard product of their category: a top bar, a filter rail, the chart, a reports column. The world contributes type, palette, density and one move, the lamp; it never supplies the layout or the controls.
+
+**Key Characteristics:**
+- One light: the lamp red is the only thing that ever looks lit; nothing glows for decoration.
+- Warm black ground, chart-paper ink at three levels, hairline rules, a 15-degree graticule.
+- One type family (Atkinson Hyperlegible Next), its Mono for times, counts and coordinates.
+- Night level: one control darkens every page for rooms kept dark.
+- Calm: no intro, no pulses, no marquee. Motion only answers the user or new data.
 
 ## Colors
 
-- **Grounds:** `ground` behind everything, `panel` for floating panels (at 86-94% over the map or globe), `tint` for hover.
-- **Type:** `ink` for text, `ink-2` secondary, `ink-3` muted (5.3:1 on a panel). `rule` hairlines, `rule-strong` control outlines.
-- **LEDs:** `led-cyan` for interaction, selection and the brand mark; `led-green` for live and healthy; `led-magenta` for new and incoming; `led-amber` and `danger` for warnings and failures. An LED is a small dot of its colour with a two-step glow (`--glow`).
-- **Band ramp** (`band-1-indigo` to `band-6-white-hot`): the only colours that mean density. Six hard stops for the heat, the legend, the globe's land and the hotspots.
-- **Topics** (`topic-*`): one colour per topic, bright enough to read on a panel.
+Warm, low-blue and low-luminance: a palette chosen for a dark-adapted eye, with one red light.
 
-### Named rules
-- **The Band Rule:** density is never a smooth gradient. Six bands, hard edges, same order everywhere; brighter is more.
-- **The One Mark Rule:** a topic has one colour and an evidence level one shape (solid official, ring headline, dashed ring coded news, small ring post), at every size. Colour never encodes evidence.
-- **The Light Rule:** glow only on LEDs and data. Heat and dots on the dark map use the screen blend, so light adds.
+### Primary
+- **Lamp Red** (#ff5a3c): focus rings, the current page and time range (a 2 px underline), today's day column, the primary button, the "New" tag, the lamp's ring on the map and on the landing's busiest place. Also the failed and surging states, always with words.
+
+### Secondary
+- **Watch Amber** (#f2a641): warnings and the Rising status; also the hazards topic and the fifth heat band.
+- **Lamp-Lit Sage** (#8dbb6c): live and healthy: the Live dot, healthy sources, the Steady status.
+
+### Neutral
+- **Table Black** (#0d0a09): the page ground, top bar, rail and reports column.
+- **Night Chart** (#120d0b): the map's own ground and input fields.
+- **Panel** (#17110f) and **Raised** (#201714): floating panels; hover and the selected row.
+- **Chart Ink** (#e6d9c8), **Ink 2** (#b8a897), **Ink 3** (#948376): text at three levels, 13:1, 8:1 and 5:1 on a panel.
+- **Rule** (#2b211d) and **Rule 2** (#3d2f29): hairlines and control outlines.
+
+### Data
+- **Heat bands**, dim to bright: Maroon #3a1512, Oxblood #6e1f16, Brick #b2341f, Ember #e0672c, Amber #f2a641, Chart White #f6e3c4. Six hard stops, the same in the heat, the legends, the globe's land and spikes, and the landing chart.
+- **Topics**, a low-blue night set: Hazards amber #f2a641, Conflict rose #e2748f, Unrest brass #d3c26a, Crime lilac #c58fd6, News warm grey #a39686.
+
+### Named Rules
+**The One Light Rule.** Lamp red is the only light on the page. It marks what needs the eye now and nothing else; no glow, no halo, no second accent.
+
+**The Band Rule.** Density is six hard bands, never a smooth gradient, brighter is more, in the same order everywhere.
+
+**The One Mark Rule.** A topic has one colour and an evidence level one shape (solid official, ring headline, dashed ring coded news, small ring post), at every size. Colour never encodes evidence.
 
 ## Typography
 
-Oxanium (SIL OFL 1.1), self-hosted from `static/fonts/` as one variable file (weight 200 to 800), Latin subset: squared, instrument-like, legible at 12px. Labels, nav and slugs are letter-spaced capitals. Times are set in the system monospace because they are measurements. Nothing below 11px; labels at 11px are capitals with wide tracking.
+**Body and display:** Atkinson Hyperlegible Next (variable 200 to 800, self-hosted, Latin and Latin Extended), with Segoe UI and system-ui as fallbacks.
+**Data:** Atkinson Hyperlegible Mono, for times (06:24Z), counts in rails and lists, coordinates and dates.
+
+**Character:** a face drawn for legibility at low acuity: open, unambiguous letterforms that stay readable at 12 px at three in the morning. Hierarchy comes from size and weight inside one family.
+
+### Hierarchy
+- **Display** (800, clamp(40px, 5.2vw, 76px), 1.02, -0.03em): the landing headline only.
+- **Section** (800, clamp(32px, 4vw, 56px), 1.05, -0.025em): landing section headings.
+- **Headline** (800, 22px, 1.15): panel titles (Reports); 18px for the globe panel and status level.
+- **Title** (600, 15px, 1.35): report headlines, three lines at most.
+- **Body** (400, 14px, 1.5): controls and running text; the lede at 16 to 19px, 34em wide.
+- **Label** (700, 12px, 0.06em, uppercase): rail and list section headings (What happened, How we know, Most active). Never above another heading.
+- **Data** (Mono 400, 12px): times, counts, dates.
+
+### Named Rules
+**The One Family Rule.** Display, labels and captions are one family; Mono appears only where the text is a measurement.
 
 ## Layout
 
-- **Masthead (every page):** the ring-and-core mark and wordmark in spaced capitals, nav (Globe, Live map; the current page lit cyan with an LED), then page tools. A cyan hairline glows along its foot.
-- **Landing (`/`):** the intro (below), then the hero: headline with "how sure we are." lit cyan, lede, Enter the globe and a country search, the live count with a green LED, all over the LED world map that the intro built (a scrim keeps the copy readable). Then the Incoming ticker with a pause button, "How we know" (a large dark map over a strip of five lit sourcing toggles), a closing call and the footer.
-- **Globe (`/countries.html`, every country: Natural Earth 1:50m, 237 countries and territories):** it fades in out of deep space: the stars, then the globe rising, then the masthead and instruments. `?focus=XX` (the landing's search) dives into that country once the globe has arrived. the globe centre stage on a deep-space glow with a sparse star field. Land is drawn as LED dots lit in each country's band; borders are faint lines that light cyan and lift under the pointer; the busiest cells rise as light spikes; the six busiest countries pulse with rings. It turns slowly until touched and starts facing the visitor's own longitude. Global status panel on the left (total, topics with LEDs and lit share bars, scale); search and Most active list on the right (pointing at a row turns the globe to it). Phones: status as a strip on top, the list as a bottom sheet, the globe between.
-- **Country report (`/map.html?country=XX`, and `/map.html` for the world):** the dark map edge to edge with three panels floating on it: filters top left, reports on the right (place line lit cyan, Back to the globe), legend bottom left. Panel corners are ticked in cyan like a bezel. For a country, the reports panel opens with its **status**: an annunciator level (Surging red, Rising amber, Steady green, Easing cyan, Quiet unlit) comparing today with the week's daily average of reports placed inside the border, three rolling counters (last 7 days, today, daily average), the week as LED-segment columns (today in magenta), and topic rows with LEDs and lit share lines. It names itself "Report activity": it measures reporting, not danger.
-- **Phones:** masthead wraps; page nav hides; filters scroll sideways; the reports panel is a bottom sheet at peek, half and full.
+The working pages are a chart table in columns on an 8 px cell: every gap and padding is a multiple of 8.
+- **Top bar** (56 px, every page): mark and name, Live map and Globe, then page tools: country search, time range, Night level, Live, sources.
+- **Map page:** a grid of rail (288 px), chart (fluid) and reports column (400 px). Below 1180 px: 240 / fluid / 340, and the search wraps under the name. On phones the chart fills the screen, the rail becomes one sideways strip over it, and the reports become a bottom sheet (peek, half, full).
+- **Globe page:** the globe centre stage on the warm ground, a status panel top left (304 px), search and Most active right (344 px). Phones: status as a strip, the list as a sheet.
+- **Landing:** the week drawn as a chart behind the headline (equirectangular, land in dots, the graticule, the lamp on the busiest place), then the newest reports in one still row, the sourcing levels under a large night chart, a close and the footer, 1320 px wide at most.
 
-## Motion
+## Elevation & Depth
 
-GSAP (CDN) drives the page transitions, the dive and the counters; the intro is a canvas sequence. Everything collapses to the settled state under reduced motion.
+Flat by default, tonal layers for structure: ground, then panel, then raised. Only what floats over the chart (legend, type editor, popups, phone sheets, globe panels, the sources popover) takes the one shadow.
 
-Two authored moments, each skippable or quick, plus small LED behaviour:
-- **The intro (landing, about 3 s):** a cyan scan line opens; the land assembles in LEDs row by row out from the middle (from the real borders); the week's hotspots flare; the name decodes from noise, then flies apart as the page fades up in order (masthead, headline, lede, actions, count, ticker). Skip, a click or any key ends it; reduced motion shows the settled frame only; a CSS failsafe shows the page after 7 s if scripts fail.
-- **Leaving the landing for the globe:** the page dims, drifts back and blurs (GSAP), and the globe page fades in.
-- **The dive (globe to report, about 2.4 s, one GSAP timeline):** the panels fly off, the globe swings to face the country while pulling back, then plunges in; a shock ring bursts from the centre, light rays streak past, the dark closes in around a bright core, the country's name locks on from a blur, and a cyan-white flash hands over to the report, which surfaces out of the glare.
-- **Numbers:** totals and status counters roll up like LED counters; day columns and topic lines grow in with a short stagger.
-- **LEDs:** Live breathes slowly; a refresh with new reports sends one pulse; running sources breathe; the ticker runs at reading pace and stops on hover, focus or its pause button.
+### Shadow Vocabulary
+- **Lift** (`box-shadow: 0 16px 40px -16px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4)`): anything floating over the chart.
 
-## Shapes and depth
+## Shapes
 
-14px corners on panels, 10px on cards and popups, 8px on controls. Panels float with one deep shadow and a faint inner top highlight. Nothing is glass: panels are solid at 86-94%.
+Square-ish: 6 px on controls, 8 px on panels, popups and sheets, 4 px on tags and badges, round only for dots, marks and the pill hint. Hairline (1 px) rules; the only thicker line is the 2 px lamp underline on the current page, time range and chosen sourcing level.
+
+## Components
+
+- **Buttons:** primary is the lamp itself (red fill, black text); plain is a panel with a Rule 2 hairline that rises a tone on hover. 40 px tall, 52 px on the landing hero.
+- **Filter rows (rail):** a 12 px topic swatch or evidence mark, the full name, the count in Mono. On is a panel row; partly on adds an inset hairline; off dims the swatch.
+- **Segmented time range:** hairline-separated buttons; the pressed one is raised with the lamp underline.
+- **Report row:** dateline in small caps of the source place, the type in its topic colour, the headline, then the time (Mono), sourcing mark and source. Hover or focus puts a lamp dot beside the dateline, lights the place on the map, and dims every other row to 55%.
+- **The lamp (map):** a warm pool of light, 280 px, on the report's place with a 20 px lamp-red ring at its centre, over the heat and under the place names; heat, dots and bubbles dim to 55% while it is on. It follows the pointer on rows and dots and stays on an open popup.
+- **Count bubbles:** dark discs ringed in Ink 2 with the count; the lamp fills the one under the pointer.
+- **Status (country report):** level in its colour (Surging lamp red, Rising amber, Steady sage, Easing Ink 2, Quiet unlit), three counts, the week as solid columns at one scale with today in lamp red, topic rows with thin share lines.
+- **Night level:** a range control (0.4 to 1) in the top bar that sets `--night`; a fixed black layer over the page takes the rest. Kept per browser.
+- **Chart:** Esri's dark grey canvas warmed and darkened by a CSS filter, the graticule every 30 by 15 degrees, heat and dots added with the screen blend.
 
 ## Do's and Don'ts
 
-- Do keep glow for LEDs and data; type stays clean.
-- Do keep the globe usable without WebGL: the list and search open every report, and the stage says why it is empty.
-- Don't add a third motion moment.
-- Don't present machine-coded or keyword-matched reports as verified: their sourcing is always named on the line.
+### Do:
+- **Do** keep the lamp for what needs the eye now: focus, current, today, the report under the pointer.
+- **Do** name every report's source and how it was placed; noisy sources stay labelled as such.
+- **Do** keep counts, times and coordinates in Mono and tabular.
+- **Do** keep the 8 px cell and the three tonal layers.
+
+### Don't:
+- **Don't** add glow, halos, neon edges or a second accent colour.
+- **Don't** add an intro, a pulse, a marquee or any motion that runs without new information.
+- **Don't** put a small label above a heading; section labels are the headings.
+- **Don't** add blue light: new data colours come from the warm, low-blue set.

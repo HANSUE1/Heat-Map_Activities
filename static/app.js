@@ -4,7 +4,6 @@ const REPORTS_SHOWN = 100;  // /api/events returns up to 1000, newest first
 const LIVE_MS = 60e3;       // re-pull the view this often (server.py collects new data every 5 minutes)
 // Every report has a topic (what happened) and an evidence level (how we know); both lists come from /api/meta.
 const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', news: 'News' };
-const EV_CHIP = { official: 'Official', headline: 'Headlines', coded: 'Coded news', social: 'Posts' };
 
 const icon = (name, cls = '') => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -65,6 +64,21 @@ $('scale').querySelector('.scale-bands').append(...BANDS.map(c => { const i = el
 // max 1.2: a typical cell scores ~0.2 of the busiest one; overlaps add up so dense clusters reach the top band.
 const heat = L.heatLayer([], { radius: 16, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient: BAND_GRADIENT }).addTo(map);
 const points = L.layerGroup().addTo(map);
+
+// ---- the graticule: a chart's 15-degree grid, under the heat, so a place keeps its bearings at any zoom
+map.createPane('graticule').style.zIndex = 250;  // over the tiles (200), under the heat (400)
+const meridians = [], parallels = [];
+for (let lng = -180; lng <= 180; lng += 30) meridians.push([[-85, lng], [85, lng]]);
+for (let lat = -75; lat <= 75; lat += 15) parallels.push([[lat, -180], [lat, 180]]);
+L.polyline([...meridians, ...parallels], { pane: 'graticule', interactive: false, color: token('--ink-3'), weight: 1, opacity: .22 }).addTo(map);
+
+// ---- the lamp: the report under the eye lights its place on the chart, and everything else on the map dims a step
+map.createPane('lamp').style.zIndex = 430;  // over the heat, under the place names (450) and the dots and bubbles
+const lamp = L.marker([0, 0], { pane: 'lamp', interactive: false, keyboard: false,
+                                icon: L.divIcon({ className: 'lamp', html: '<i></i>', iconSize: [280, 280] }) });
+const lampOn = at => { lamp.setLatLng(at).addTo(map); document.body.classList.add('lamp-on'); };
+// with a popup open the lamp goes back to the popup's place (lamp.home) instead of out
+const lampOff = () => { if (popupOpen) { lamp.setLatLng(lamp.home); return; } lamp.remove(); document.body.classList.remove('lamp-on'); };
 
 // ---- count bubbles: real event counts per area, so a longer time range shows bigger numbers (the heat is relative)
 const BUBBLE_PX = 90;  // heat cells within the same 90px screen square merge into one bubble
@@ -210,11 +224,11 @@ function popup(e) {
 
 // outlet feeds are stored as "rss-<key>"; the outlet's own name is in actors
 const sourceName = e => e.source.startsWith('rss-') ? e.actors || 'News feed' : sourceInfo(e.source)[0];
-// popups open clear of what floats over the map: the filters and the reports sheet on desktop; the sheet on phones
+// popups open clear of what covers the map: on desktop the rail and the reports sit beside it; on phones the filter
+// strip and the reports sheet float over it
 const popupOpts = () => phone.matches
   ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 110], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
-  : { autoPanPaddingTopLeft: [16, document.querySelector('.filterbar').offsetHeight + 28],
-      autoPanPaddingBottomRight: [$('panel').offsetWidth + 30, 16] };
+  : { autoPanPaddingTopLeft: [24, 24], autoPanPaddingBottomRight: [24, 24] };
 const zulu = e => e.time_precision === 'exact' ? `${e.event_time.slice(11, 16)}Z` : e.event_time.slice(5, 10).replace('-', '/');
 const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
 let shownKeys = new Set(), shownNewest = '';
@@ -242,6 +256,10 @@ function renderReports(all, live) {
     if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
     if (e.located === 'name') line.append(el('span', { className: 'tag', textContent: 'Approx. place', title: LOCATED.name }));
     const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: e.title || labels[e.category] }), line);
+    b.addEventListener('pointerenter', () => lampOn([e.lat, e.lng]));
+    b.addEventListener('focus', () => lampOn([e.lat, e.lng]));
+    b.addEventListener('pointerleave', lampOff);
+    b.addEventListener('blur', lampOff);
     b.addEventListener('click', () => {
       if (phone.matches) setCollapsed(true);
       // open once the flight lands: auto-pan is skipped mid-flight, which left popups under the filter sheet
@@ -301,7 +319,8 @@ async function load(live = false) {
     renderReports(found, live);
     points.clearLayers();
     for (const e of showPoints ? found : []) {
-      L.circleMarker([e.lat, e.lng], dotStyle(e)).bindPopup(() => popup(e), popupOpts()).addTo(points);
+      L.circleMarker([e.lat, e.lng], dotStyle(e)).bindPopup(() => popup(e), popupOpts())
+        .on('mouseover', () => lampOn([e.lat, e.lng])).on('mouseout', lampOff).addTo(points);
     }
     const total = cells.reduce((s, c) => s + c[2], 0);
     setStatus(`${total.toLocaleString()} events in view`);
@@ -499,7 +518,7 @@ function buildLayers(m) {
     const chipDot = el('span', { className: 'dot' });
     chipDot.style.background = token(`--t-${t.id}`);
     const chip = el('button', { type: 'button', className: 'gchip', title: t.label }, chipDot,
-                    el('span', { textContent: TOPIC_CHIP[t.id] || t.label }), el('span', { className: 'n num' }));
+                    el('span', { className: 'label', textContent: t.label }), el('span', { className: 'n num' }));
     chip.dataset.topic = t.id;
     chip.addEventListener('click', () => {  // all on unless already all on, then all off
       const ins = topicInputs(t.id), on = !ins.every(i => i.checked);
@@ -510,7 +529,7 @@ function buildLayers(m) {
   }
   for (const v of evidence) {
     const chip = el('button', { type: 'button', className: 'gchip', title: v.label }, evMark(v.id),
-                    el('span', { textContent: EV_CHIP[v.id] || v.label }), el('span', { className: 'n num' }));
+                    el('span', { className: 'label', textContent: v.label }), el('span', { className: 'n num' }));
     chip.dataset.ev = v.id;
     chip.setAttribute('aria-pressed', 'true');
     chip.addEventListener('click', () => {
@@ -638,7 +657,7 @@ $('edit-layers').addEventListener('click', () => {
   $('cats').hidden = !open;
   $('panel').classList.toggle('editing', open);  // the grid takes the feed's room until Done
   $('edit-layers').setAttribute('aria-expanded', String(open));
-  $('edit-layers').textContent = open ? 'Done' : 'Edit';
+  $('edit-layers').textContent = open ? 'Done' : 'Edit types';
 });
 $('reset').addEventListener('click', () => applyView('all'));
 $('view').addEventListener('change', () => { if ($('view').value) applyView($('view').value); });
@@ -654,11 +673,10 @@ const wantCountry = new URLSearchParams(location.search).get('country');
 if (wantCountry) Places.load().then(fs => {
   const f = fs.find(c => c.properties.iso === wantCountry.toUpperCase());
   if (!f) return;
-  L.geoJSON(f, { interactive: false, style: { color: token('--accent'), weight: 1.5, dashArray: '5 4', fill: false } }).addTo(map);
+  L.geoJSON(f, { interactive: false, style: { color: token('--ink-2'), weight: 1.5, dashArray: '5 4', fill: false } }).addTo(map);
   const panel = $('panel').getBoundingClientRect();
   map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, panel.height + 16] }
-                                                 : { paddingTopLeft: [32, document.querySelector('.filterbar').offsetHeight + 32],
-                                                     paddingBottomRight: [panel.width + 44, 32] });
+                                                 : { padding: [32, 32] });
   $('place-name').textContent = f.properties.name;
   document.title = `${f.properties.name} · Event Heat Map`;
   $('place-change').textContent = 'Back to the globe';
@@ -671,9 +689,9 @@ let popupOpen = false;
 const setLive = () => { $('live').dataset.state = popupOpen || document.hidden ? 'paused' : 'live';
                         $('live').textContent = popupOpen ? 'Paused' : 'Live'; };
 // body.popup-open: on phones the scale strip steps aside so it can't cover the popup
-map.on('popupopen', () => { popupOpen = true; setLive(); document.body.classList.add('popup-open'); })
+map.on('popupopen', ev => { popupOpen = true; setLive(); document.body.classList.add('popup-open'); lamp.home = ev.popup.getLatLng(); lampOn(lamp.home); })
    .on('popupclose', () => {
-     popupOpen = false; setLive(); document.body.classList.remove('popup-open');
+     popupOpen = false; setLive(); document.body.classList.remove('popup-open'); lampOff();
      if (movedUnderPopup) { movedUnderPopup = false; refresh(); }
    });
 document.addEventListener('visibilitychange', setLive);
@@ -723,20 +741,15 @@ async function countryStatus(f) {
     const [level, led, why] = !week ? ['Quiet', 'off', 'No reports placed inside this border in the last 7 days.']
       : ratio >= 2.5 && today >= 10 ? ['Surging', 'danger', `Today has ${ratio.toFixed(1)}× the week's daily average.`]
       : ratio >= 1.4 ? ['Rising', 'amber', "Today is running above the week's daily average."]
-      : ratio <= .5 && avg >= 4 ? ['Easing', 'cyan', "Today is well below the week's daily average."]
-      : ['Steady', 'green', "Today is in line with the week's daily average."];
+      : ratio <= .5 && avg >= 4 ? ['Easing', 'ink-2', "Today is well below the week's daily average."]
+      : ['Steady', 'ok', "Today is in line with the week's daily average."];
     $('status-level').textContent = level;
     $('status-led').classList.toggle('off', led === 'off');
     if (led !== 'off') $('status-led').style.setProperty('--c', `var(--${led})`);
     box.dataset.level = level.toLowerCase();
     $('status-why').textContent = `${why} Counts are reports placed inside the border; today is your calendar day so far.`;
     const fmt = n => Math.round(n).toLocaleString();
-    const tick = (node, n) => {  // LED counters roll up to their value
-      if (calm()) { node.textContent = fmt(n); return; }
-      const o = { n: 0 };
-      gsap.to(o, { n, duration: 1.2, ease: 'power2.out', onUpdate: () => { node.textContent = fmt(o.n); } });
-    };
-    tick($('st-week'), week); tick($('st-today'), today); tick($('st-avg'), avg);
+    $('st-week').textContent = fmt(week); $('st-today').textContent = fmt(today); $('st-avg').textContent = fmt(avg);
     const top = Math.max(1, ...perDay), wd = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
     $('st-days').replaceChildren(...perDay.map((n, i) => {
       const bar = el('i');
@@ -755,10 +768,6 @@ async function countryStatus(f) {
       return el('li', {}, dot, el('span', { textContent: t.label }), el('b', { className: 'num', textContent: perTopic[i].toLocaleString() }),
                 el('span', { className: 'track' }, bar));
     }));
-    if (!calm()) {
-      gsap.from('#st-days i', { scaleY: 0, transformOrigin: 'bottom', duration: .7, ease: 'expo.out', stagger: .05 });
-      gsap.from('#st-topics .track i', { scaleX: 0, transformOrigin: 'left', duration: .8, ease: 'expo.out', stagger: .06, delay: .15 });
-    }
   } catch (err) {
     $('status-level').textContent = 'Status unavailable';
     $('status-why').textContent = `Could not count this country's reports: ${err.message || err}.`;

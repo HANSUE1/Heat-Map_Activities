@@ -1,11 +1,11 @@
 'use strict';
-// Landing: the newest real reports run as a ticker under the LED world, and a strip map that shows one sourcing level
+// Landing: the newest real reports run as a ticker under the chart, and a strip map that shows one sourcing level
 // at a time. Every number is live from the server: the last 7 days, fire hotspots left out as on the map.
 const LEVELS = ['official', 'headline', 'coded', 'social'];
 const NAMES = { all: 'All sourcing', official: 'Official and measured', headline: 'News headlines', coded: 'Machine-coded news', social: 'Social posts' };
 const range = lastWeek();
 
-// ---- the strip map: still and dark, the heat in the six bands adding light
+// ---- the strip map: still and dark, the heat in the six bands adding light over the warm night chart
 const map = L.map('stage', { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
                              keyboard: false, touchZoom: false, zoomSnap: 0, attributionControl: false });
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
@@ -50,9 +50,6 @@ function renderWire(events, labels, colors) {
       el('span', { className: 'line' }, el('span', { className: 'num', textContent: `${e.event_time.slice(11, 16)}Z · ${ago(e)}` }),
          el('span', { className: 'sourcing' }, mark, EV[e.evidence] || e.evidence))));
   }));
-  // printed twice for a seamless lap; the copy is hidden from assistive tech and the keyboard
-  $('wire').append(...[...$('wire').children].map(li => { const c = li.cloneNode(true); c.setAttribute('aria-hidden', 'true');
-                                                         c.querySelector('a').tabIndex = -1; return c; }));
   if (!items.length) $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'No reports yet: the server is still collecting.' }));
 }
 
@@ -67,8 +64,8 @@ getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
   const colors = Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)]));
   const q = { ...range, categories: cats.map(c => c.id).join(','), bbox: '-180,-90,180,90' };
   getJSON(`/api/events?${new URLSearchParams({ ...q, zoom: '2' })}`).then(evs => renderWire(evs, labels, colors));
-  // the hero's LED world lights the same week, on a finer grid than the strip map so the glows fall where things happened
-  getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '5' })}`).then(c => Intro.hot(c));
+  // the hero's chart shows the same week, on a finer grid than the strip map so the glows fall where things happened
+  getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '5' })}`).then(c => Field.hot(c));
   const zoom = String(Math.max(2, Math.round(map.getZoom())));
   const got = await Promise.all(LEVELS.map(ev => getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom, evidence: ev })}`)));
   LEVELS.forEach((ev, i) => { cells[ev] = got[i]; });
@@ -82,19 +79,20 @@ getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
 });
 
 // ---- the primary action: find a country, open its heat map
-// leaving for the globe: the page dims and drifts back, and the globe fades in on the next page
+// leaving for the globe: the page fades (0.3 s) and the globe settles in on the next page
 function leave(href) {
-  if (calm()) { location.href = href; return; }
-  gsap.to('body', { opacity: 0, scale: .97, filter: 'blur(6px)', duration: .55, ease: 'power2.in', onComplete: () => { location.href = href; } });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.href = href; return; }
+  document.body.classList.add('leaving');
+  setTimeout(() => { location.href = href; }, 300);
 }
 document.querySelectorAll('a[href="/countries.html"]').forEach(a => a.addEventListener('click', e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;  // a new tab or window: let the browser have it
   e.preventDefault();
   leave(a.href);
 }));
-addEventListener('pageshow', e => { if (e.persisted && window.gsap) gsap.set('body', { clearProps: 'all' }); });
+addEventListener('pageshow', e => { if (e.persisted) document.body.classList.remove('leaving'); });
 
-// a country found here is opened on the globe, which dives into it
+// a country found here is opened on the globe, which turns to it and opens its report
 const pick = Places.attachSearch($('q'), $('q-list'), f => leave(`/countries.html?focus=${encodeURIComponent(f.properties.iso)}`));
 const msg = el('p', { className: 'find-msg', role: 'status' });
 $('hero-find').after(msg);
@@ -104,9 +102,3 @@ $('hero-find').addEventListener('submit', async e => {
   if (!await pick()) msg.textContent = `No country called "${$('q').value.trim()}". Try its English name, or browse countries.`;
 });
 $('q').addEventListener('input', () => { msg.textContent = ''; });
-
-// the ticker moves on its own, so it gets a real stop (WCAG 2.2.2), not only hover
-$('ticker-pause').addEventListener('click', e => {
-  const on = e.currentTarget.closest('.ticker').classList.toggle('paused');
-  e.currentTarget.setAttribute('aria-pressed', String(on));
-});

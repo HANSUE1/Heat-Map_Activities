@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#04060c">
+<meta name="theme-color" content="#0d0a09">
 <title>Globe · Event Heat Map</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%2304060c'/%3E%3Ccircle cx='10' cy='10' r='6.5' fill='none' stroke='%2338e8ff' stroke-opacity='.6'/%3E%3Ccircle cx='10' cy='10' r='3' fill='%2338e8ff'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/Oxanium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%230d0a09'/%3E%3Ccircle cx='10' cy='10' r='6' fill='none' stroke='%23948376' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='2.6' fill='%23ff5a3c'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/AtkinsonHyperlegibleNext.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="countries.css">
 </head>
@@ -18,22 +18,23 @@
 </svg>
 
 <header class="masthead">
-  <a class="wordmark" href="/"><span class="flash-dot" aria-hidden="true"></span>Event Heat Map</a>
+  <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Event Heat Map</a>
   <nav class="nav" aria-label="Pages">
-    <a href="/countries.html" aria-current="page">Globe</a>
     <a href="/map.html">Live map</a>
+    <a href="/countries.html" aria-current="page">Globe</a>
   </nav>
+  <label class="dimmer masthead-dim">Night level <input type="range" min="0.4" max="1" step="0.05" value="1"></label>
   <a class="btn masthead-cta" href="/map.html">Whole world report <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
 </header>
 
 <main class="stage">
-  <!-- the globe: drag to turn it, scroll to zoom, select a country to dive into its report. The list and search beside it do the same. -->
-  <div id="globe" class="globe" role="img" aria-label="A turning globe. Each country's land is lit in dots, brighter where there were more reports in the last 7 days."></div>
+  <!-- the globe: drag to turn it, scroll to zoom, select a country to open its report. The list and search beside it do the same. -->
+  <div id="globe" class="globe" role="img" aria-label="A turning globe. Each country's land is drawn in dots, brighter where there were more reports in the last 7 days."></div>
 
   <section class="hud hud-left" aria-labelledby="status-title">
-    <h1 id="status-title" class="hud-title">Global status</h1>
+    <h1 id="status-title" class="hud-title">The world, last 7 days</h1>
     <p id="status" class="hud-sub" role="status">Loading the last 7 days…</p>
-    <p class="total"><b id="total" class="num">—</b><span>reports · 7 days</span></p>
+    <p class="total"><b id="total" class="num">—</b><span>reports</span></p>
     <ul id="topics" class="topics" aria-label="Reports by topic"></ul>
     <div class="scale" aria-label="Brightness scale">
       <div class="scale-bands" aria-hidden="true"></div>
@@ -56,16 +57,11 @@
   </aside>
 
   <p class="hint" id="hint">Drag to turn · scroll to zoom · select a country to open its report</p>
-  <!-- the dive: a shock ring, light rays, the country's name, a flash (countries.js drives it with GSAP) -->
-  <div class="warp" aria-hidden="true"><i class="shock"></i><i class="rays"></i><i class="vignette"></i>
-    <span class="warp-name" id="warp-name"></span><span class="warp-sub">Opening the report</span><i class="flash"></i></div>
 </main>
 <p class="sr" id="announce" role="status"></p>
 
 <script src="https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js"
         integrity="sha384-1uolMBZ25k3zJcNwCLEv49+L+m2dZudqAzsoSAJfQTzDCSBxJzrMuZ2dkp/5JKiT" crossorigin=""></script>
-<script src="https://unpkg.com/gsap@3.15.1/dist/gsap.min.js"
-        integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin=""></script>
 <script src="shared.js"></script>
 <script src="places.js"></script>
 <script src="countries.js"></script>

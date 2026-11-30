@@ -1,64 +1,456 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-28T11:10:00Z",
-  "title": "Design System: Event Heat Map",
+  "generatedAt": "2026-11-30T06:33:52Z",
+  "title": "Design System: Event Heat Map, Night Watch",
   "extensions": {
     "colorMeta": {
-      "graphite-ground": { "role": "neutral", "displayName": "Graphite Ground" },
-      "signal-cyan": { "role": "tertiary", "displayName": "Signal Cyan" },
-      "band-1-cobalt": { "role": "primary", "displayName": "Band 1 Cobalt" },
-      "band-6-red": { "role": "primary", "displayName": "Band 6 Red" },
-      "group-hazards": { "role": "secondary", "displayName": "Hazards Mark" }
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "tonalRamp": [
+          "#030202",
+          "#050404",
+          "#080605",
+          "#0a0807",
+          "#0d0a09",
+          "#4a4746",
+          "#868484",
+          "#c2c2c2"
+        ]
+      },
+      "chart": {
+        "role": "neutral",
+        "displayName": "Chart",
+        "tonalRamp": [
+          "#040302",
+          "#070504",
+          "#0b0807",
+          "#0e0a09",
+          "#120d0b",
+          "#4d4a48",
+          "#888685",
+          "#c4c2c2"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "tonalRamp": [
+          "#050303",
+          "#090706",
+          "#0e0a09",
+          "#120e0c",
+          "#17110f",
+          "#514c4b",
+          "#8b8887",
+          "#c5c4c3"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "tonalRamp": [
+          "#060504",
+          "#0d0908",
+          "#130e0c",
+          "#1a1210",
+          "#201714",
+          "#58514f",
+          "#908b8a",
+          "#c7c5c4"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "#2e2b28",
+          "#5c5750",
+          "#8a8278",
+          "#b8aea0",
+          "#e6d9c8",
+          "#ece2d6",
+          "#f2ece4",
+          "#f9f6f1"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "tonalRamp": [
+          "#25221e",
+          "#4a433c",
+          "#6e655b",
+          "#938679",
+          "#b8a897",
+          "#cabeb1",
+          "#dcd4cb",
+          "#ede9e5"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "tonalRamp": [
+          "#1e1a18",
+          "#3b342f",
+          "#594f47",
+          "#76695e",
+          "#948376",
+          "#afa298",
+          "#cac1ba",
+          "#e4e0dd"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "tonalRamp": [
+          "#090706",
+          "#110d0c",
+          "#1a1411",
+          "#221a17",
+          "#2b211d",
+          "#605856",
+          "#95908e",
+          "#cac8c6"
+        ]
+      },
+      "rule-2": {
+        "role": "neutral",
+        "displayName": "Rule 2",
+        "tonalRamp": [
+          "#0c0908",
+          "#181310",
+          "#251c19",
+          "#312621",
+          "#3d2f29",
+          "#6e635e",
+          "#9e9794",
+          "#cecbca"
+        ]
+      },
+      "lamp": {
+        "role": "primary",
+        "displayName": "Lamp Red",
+        "tonalRamp": [
+          "#33120c",
+          "#662418",
+          "#993624",
+          "#cc4830",
+          "#ff5a3c",
+          "#ff836d",
+          "#ffac9e",
+          "#ffd6ce"
+        ]
+      },
+      "amber": {
+        "role": "secondary",
+        "displayName": "Watch Amber",
+        "tonalRamp": [
+          "#30210d",
+          "#61421a",
+          "#916427",
+          "#c28534",
+          "#f2a641",
+          "#f5bc70",
+          "#f8d2a0",
+          "#fce9d0"
+        ]
+      },
+      "ok": {
+        "role": "secondary",
+        "displayName": "Lamp-Lit Sage",
+        "tonalRamp": [
+          "#1c2516",
+          "#384b2b",
+          "#557041",
+          "#719656",
+          "#8dbb6c",
+          "#aacc91",
+          "#c6ddb6",
+          "#e2eeda"
+        ]
+      },
+      "band-1-maroon": {
+        "role": "data",
+        "displayName": "Band 1 Maroon",
+        "tonalRamp": [
+          "#0c0404",
+          "#170807",
+          "#230d0b",
+          "#2e110e",
+          "#3a1512",
+          "#6b504d",
+          "#9c8a88",
+          "#cec4c4"
+        ]
+      },
+      "band-2-oxblood": {
+        "role": "data",
+        "displayName": "Band 2 Oxblood",
+        "tonalRamp": [
+          "#160604",
+          "#2c0c09",
+          "#42130d",
+          "#581912",
+          "#6e1f16",
+          "#925750",
+          "#b68f8a",
+          "#dbc7c5"
+        ]
+      },
+      "band-3-brick": {
+        "role": "data",
+        "displayName": "Band 3 Brick",
+        "tonalRamp": [
+          "#240a06",
+          "#47150c",
+          "#6b1f13",
+          "#8e2a19",
+          "#b2341f",
+          "#c56757",
+          "#d89a8f",
+          "#ecccc7"
+        ]
+      },
+      "band-4-ember": {
+        "role": "data",
+        "displayName": "Band 4 Ember",
+        "tonalRamp": [
+          "#2d1509",
+          "#5a2912",
+          "#863e1a",
+          "#b35223",
+          "#e0672c",
+          "#e88d61",
+          "#f0b396",
+          "#f7d9ca"
+        ]
+      },
+      "band-5-amber": {
+        "role": "data",
+        "displayName": "Band 5 Amber",
+        "tonalRamp": [
+          "#30210d",
+          "#61421a",
+          "#916427",
+          "#c28534",
+          "#f2a641",
+          "#f5bc70",
+          "#f8d2a0",
+          "#fce9d0"
+        ]
+      },
+      "band-6-chart-white": {
+        "role": "data",
+        "displayName": "Band 6 Chart White",
+        "tonalRamp": [
+          "#312d27",
+          "#625b4e",
+          "#948876",
+          "#c5b69d",
+          "#f6e3c4",
+          "#f8ead3",
+          "#faf1e2",
+          "#fdf8f0"
+        ]
+      },
+      "topic-hazards": {
+        "role": "data",
+        "displayName": "Topic Hazards",
+        "tonalRamp": [
+          "#30210d",
+          "#61421a",
+          "#916427",
+          "#c28534",
+          "#f2a641",
+          "#f5bc70",
+          "#f8d2a0",
+          "#fce9d0"
+        ]
+      },
+      "topic-conflict": {
+        "role": "data",
+        "displayName": "Topic Conflict",
+        "tonalRamp": [
+          "#2d171d",
+          "#5a2e39",
+          "#884656",
+          "#b55d72",
+          "#e2748f",
+          "#e997ab",
+          "#f0bac7",
+          "#f8dce3"
+        ]
+      },
+      "topic-unrest": {
+        "role": "data",
+        "displayName": "Topic Unrest",
+        "tonalRamp": [
+          "#2a2715",
+          "#544e2a",
+          "#7f7440",
+          "#a99b55",
+          "#d3c26a",
+          "#ded18f",
+          "#e9e0b4",
+          "#f4f0da"
+        ]
+      },
+      "topic-crime": {
+        "role": "data",
+        "displayName": "Topic Crime",
+        "tonalRamp": [
+          "#271d2b",
+          "#4f3956",
+          "#765680",
+          "#9e72ab",
+          "#c58fd6",
+          "#d4abe0",
+          "#e2c7ea",
+          "#f0e3f5"
+        ]
+      },
+      "topic-news": {
+        "role": "data",
+        "displayName": "Topic News",
+        "tonalRamp": [
+          "#211e1b",
+          "#413c36",
+          "#625a50",
+          "#82786b",
+          "#a39686",
+          "#bab0a4",
+          "#d1cac2",
+          "#e8e5e1"
+        ]
+      }
     },
     "typographyMeta": {
-      "data": { "displayName": "Data", "purpose": "Counts, dates, times and code only." }
+      "display": {
+        "displayName": "Landing headline"
+      },
+      "headline": {
+        "displayName": "Panel title"
+      },
+      "title": {
+        "displayName": "Report headline"
+      },
+      "body": {
+        "displayName": "Body and controls"
+      },
+      "label": {
+        "displayName": "Section label (uppercase)"
+      },
+      "data": {
+        "displayName": "Times, counts, coordinates"
+      }
     },
-    "shadows": [
-      { "name": "panel", "value": "0 16px 40px rgba(0,0,0,.5)", "purpose": "The floating control panel." },
-      { "name": "float", "value": "0 12px 30px rgba(0,0,0,.45)", "purpose": "Scale strip, popups, zoom control." }
-    ],
-    "motion": [
-      { "name": "ease-out", "value": "cubic-bezier(.16, 1, .3, 1)", "purpose": "Tab underline, chevrons, the one-shot Live pulse." },
-      { "name": "arrived", "value": "1.2s ease-out, once", "purpose": "Live chip ring when a refresh brought new reports." }
-    ],
-    "breakpoints": [
-      { "name": "phone", "value": "640px" }
-    ]
+    "shadows": {
+      "lift": "0 16px 40px -16px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4)"
+    },
+    "motion": {
+      "ease": "cubic-bezier(.16, 1, .3, 1)",
+      "hover": ".15s",
+      "lamp-in": ".25s",
+      "page-settle": ".4s",
+      "leave-fade": ".3s",
+      "globe-turn": "700ms"
+    },
+    "breakpoints": {
+      "phone": "640px",
+      "globe-narrow": "1100px",
+      "desk-narrow": "1180px"
+    },
+    "lamp": {
+      "pool": "radial-gradient(circle, rgba(255,226,192,.42) 0, rgba(255,170,120,.2) 20%, rgba(255,120,80,.08) 42%, transparent 66%)",
+      "size": "280px",
+      "ring": "20px, 2px #ff5a3c",
+      "dimRest": "0.55"
+    },
+    "nightLevel": {
+      "property": "--night",
+      "min": 0.4,
+      "max": 1,
+      "overlay": "fixed #000 at (1 - night) * 0.9"
+    }
   },
   "components": [
     {
-      "name": "Segmented range",
-      "kind": "nav",
-      "refersTo": "segment",
-      "description": "Quick time range picker.",
-      "html": "<div class=\"ds-seg\"><button aria-pressed=\"false\">24 h</button><button aria-pressed=\"true\">7 days</button><button aria-pressed=\"false\">30 days</button><button aria-pressed=\"false\">All</button></div>",
-      "css": ".ds-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:2px;background:#07090d;border:1px solid #222a36;border-radius:8px;font:13px system-ui}.ds-seg button{border:0;border-radius:6px;padding:6px 0;background:none;color:#9aa6b8}.ds-seg button[aria-pressed=true]{background:#171c25;color:#e8ecf2;box-shadow:inset 0 0 0 1px #323c4b}"
+      "name": "button-primary",
+      "html": "<button class=\"ds-btn-primary\">Enter the globe</button>",
+      "css": ".ds-btn-primary{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;background:#ff5a3c;color:#1d0a05;border:1px solid #ff5a3c;border-radius:6px;min-height:40px;padding:0 16px;font-weight:600;font-size:14px}.ds-btn-primary:hover{background:#ff7458}"
     },
     {
-      "name": "New tag",
-      "kind": "chip",
-      "refersTo": "tag-new",
-      "description": "Marks a report that arrived since the previous live refresh.",
-      "html": "<span class=\"ds-tag\">New</span>",
-      "css": ".ds-tag{display:inline-flex;font:600 10px ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;padding:1px 5px;border-radius:4px;background:#d9f542;color:#0a0d12}"
+      "name": "button",
+      "html": "<button class=\"ds-btn\">Whole world report</button>",
+      "css": ".ds-btn{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;background:#17110f;color:#e6d9c8;border:1px solid #3d2f29;border-radius:6px;min-height:40px;padding:0 16px;font-weight:600;font-size:14px}.ds-btn:hover{background:#201714;border-color:#948376}"
     },
     {
-      "name": "Density scale",
-      "kind": "custom",
-      "description": "The six intensity bands the heat layer is drawn in.",
-      "html": "<div class=\"ds-scale\"><div><i style=\"background:#2b5cff\"></i><i style=\"background:#00b8ff\"></i><i style=\"background:#2ee6a6\"></i><i style=\"background:#d9f542\"></i><i style=\"background:#ffab2e\"></i><i style=\"background:#ff3b5c\"></i></div><p><span>Fewer</span><span>More</span></p></div>",
-      "css": ".ds-scale{width:320px;padding:10px 12px;background:#0e1219;border:1px solid #222a36;border-radius:10px;font:11px system-ui;color:#9aa6b8}.ds-scale div{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;height:8px}.ds-scale i{border-radius:2px}.ds-scale p{display:flex;justify-content:space-between;margin:5px 0 0}"
+      "name": "filter-row",
+      "html": "<div class=\"ds-rail\"><button class=\"ds-row on\"><i style=\"background:#f2a641\"></i>Natural hazards<span>2.8K</span></button><button class=\"ds-row\"><i style=\"background:#e2748f\"></i>Conflict &amp; security<span>14K</span></button></div>",
+      "css": ".ds-rail{background:#0d0a09;padding:8px;width:272px}.ds-row{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;width:100%;min-height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:#948376;font-size:14px;font-weight:500;text-align:left}.ds-row i{width:12px;height:12px;border-radius:3px}.ds-row span{font:12px 'Atkinson Hyperlegible Mono',monospace}.ds-row.on{background:#17110f;color:#e6d9c8}"
+    },
+    {
+      "name": "search-input",
+      "html": "<input class=\"ds-input\" placeholder=\"Go to a country\">",
+      "css": ".ds-input{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;background:#120d0b;color:#e6d9c8;border:1px solid #3d2f29;border-radius:6px;min-height:40px;padding:0 12px;font-size:14px;caret-color:#ff5a3c}.ds-input:focus{outline:none;border-color:#ff5a3c;box-shadow:0 0 0 3px rgba(255,90,60,.12)}"
+    },
+    {
+      "name": "report-row",
+      "html": "<div class=\"ds-rep\"><b class=\"s\">KATSINA · <em>Kidnapping</em></b><b class=\"h\">Troops rescue five kidnap victims, destroy terrorists' camps</b><span class=\"l\">05:59Z · News headline · Punch</span></div>",
+      "css": ".ds-rep{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;display:grid;gap:4px;padding:12px 16px 12px 24px;background:#17110f;color:#e6d9c8;width:360px;position:relative}.ds-rep:before{content:'';position:absolute;left:10px;top:18px;width:6px;height:6px;border-radius:50%;background:#ff5a3c}.ds-rep .s{font-size:12px;letter-spacing:.04em;color:#948376}.ds-rep em{font-style:normal;color:#c58fd6}.ds-rep .h{font-size:15px;font-weight:600;line-height:1.35}.ds-rep .l{font:12px 'Atkinson Hyperlegible Mono',monospace;color:#948376}"
+    },
+    {
+      "name": "segmented-range",
+      "html": "<div class=\"ds-seg\"><button>24h</button><button class=\"on\">7d</button><button>30d</button><button>All</button></div>",
+      "css": ".ds-seg{display:inline-flex;border:1px solid #3d2f29;border-radius:6px;overflow:hidden}.ds-seg button{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;min-height:34px;padding:0 12px;border:0;border-right:1px solid #2b211d;background:none;color:#b8a897;font-size:13px}.ds-seg button.on{background:#201714;color:#e6d9c8;box-shadow:inset 0 -2px 0 #ff5a3c}"
     }
   ],
   "narrative": {
-    "northStar": "Intensity bands",
-    "overview": "A working map for long monitoring sessions. Density is drawn in six hard-edged bands, like a seismic intensity map, on a graphite ground with hairline rules. Colour does three jobs only: bands for density, group marks for categories, signal cyan for focus.",
-    "keyCharacteristics": ["Six-band density ramp", "One mark per category group", "Tabular monospace data", "Near-opaque panel, no glass"],
-    "rules": [
-      { "name": "The Band Rule", "body": "Density is never a smooth gradient: six bands, hard edges, same order everywhere.", "section": "colors" },
-      { "name": "The One Mark Rule", "body": "A category group has one dot, identical on the map, in Layers and in Reports.", "section": "colors" }
+    "northStar": "The chart kept on night watch",
+    "overview": "The map is a chart read through a long shift in a dim room. The table is warm black, the chart paper is read at night, and one lamp (red, like a chart-room light that spares dark-adapted eyes) lights only what needs the eye: focus, the current page, today, and the place of the report under the pointer. Everything else stays at night level. Density is warm light on the chart, brighter where more was reported.\n\nIt replaced the night console (neon LED glow and Oxanium, November 2026), which had become the category's dark dashboard with glowing edges. The working screens read as a standard product of their category: a top bar, a filter rail, the chart, a reports column. The world contributes type, palette, density and one move, the lamp; it never supplies the layout or the controls.",
+    "keyCharacteristics": [
+      "One light: the lamp red is the only thing that ever looks lit; nothing glows for decoration.",
+      "Warm black ground, chart-paper ink at three levels, hairline rules, a 15-degree graticule.",
+      "One type family (Atkinson Hyperlegible Next), its Mono for times, counts and coordinates.",
+      "Night level: one control darkens every page for rooms kept dark.",
+      "Calm: no intro, no pulses, no marquee. Motion only answers the user or new data."
     ],
-    "dos": ["Build density views from the six band tokens.", "Label inferred data where it is shown.", "Set changing numbers in tabular monospace."],
-    "donts": ["Don't animate continuously.", "Don't use band colours for categories.", "Don't put glass blur behind text."]
+    "rules": [
+      {
+        "section": "Colors",
+        "name": "The One Light Rule",
+        "body": "Lamp red is the only light on the page. It marks what needs the eye now and nothing else; no glow, no halo, no second accent."
+      },
+      {
+        "section": "Colors",
+        "name": "The Band Rule",
+        "body": "Density is six hard bands, never a smooth gradient, brighter is more, in the same order everywhere."
+      },
+      {
+        "section": "Colors",
+        "name": "The One Mark Rule",
+        "body": "A topic has one colour and an evidence level one shape (solid official, ring headline, dashed ring coded news, small ring post), at every size. Colour never encodes evidence."
+      },
+      {
+        "section": "Typography",
+        "name": "The One Family Rule",
+        "body": "Display, labels and captions are one family; Mono appears only where the text is a measurement."
+      }
+    ],
+    "dos": [
+      "**Do** keep the lamp for what needs the eye now: focus, current, today, the report under the pointer.",
+      "**Do** name every report's source and how it was placed; noisy sources stay labelled as such.",
+      "**Do** keep counts, times and coordinates in Mono and tabular.",
+      "**Do** keep the 8 px cell and the three tonal layers."
+    ],
+    "donts": [
+      "**Don't** add glow, halos, neon edges or a second accent colour.",
+      "**Don't** add an intro, a pulse, a marquee or any motion that runs without new information.",
+      "**Don't** put a small label above a heading; section labels are the headings.",
+      "**Don't** add blue light: new data colours come from the warm, low-blue set."
+    ]
   }
 }

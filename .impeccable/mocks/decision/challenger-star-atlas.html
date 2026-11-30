@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Star Atlas: Event Heat Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@1,300;1,400&family=Figtree:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#0a1330;--panel:#0f1a3d;--rule:#22305f;--ink:#eef1f8;--ink-2:#b4bdd6;--ink-3:#8590b3;--red:#ff6a4a;--amber:#f3c35a}
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:var(--ground);color:var(--ink);font:400 14px/1.45 Figtree,system-ui,sans-serif}
+.mono{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+.it{font-family:Spectral,serif;font-style:italic;font-weight:300}
+header{height:56px;border-bottom:1px solid var(--rule);display:flex;align-items:center;padding:0 20px;gap:24px}
+.brand{font-weight:700;font-size:16px}
+nav a{color:var(--ink-3);text-decoration:none;padding:8px 10px}nav a.on{color:var(--ink);border-bottom:2px solid var(--amber)}
+.search{width:280px;height:34px;border:1px solid var(--rule);border-radius:17px;display:flex;align-items:center;padding:0 14px;color:var(--ink-3)}
+.right{margin-left:auto;display:flex;gap:14px;align-items:center;color:var(--ink-2)}
+.seg{display:flex;gap:2px}.seg b{font-weight:500;padding:6px 10px;border-radius:14px;color:var(--ink-3)}.seg b.on{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--rule)}
+main{display:grid;grid-template-columns:270px 1fr 390px;height:844px}
+.rail{border-right:1px solid var(--rule);padding:18px}
+h2{font-size:12px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.grp{margin-bottom:22px}.row{display:grid;grid-template-columns:20px 1fr auto;align-items:center;height:30px;gap:8px;color:var(--ink-2)}.row .n{font-size:12px;color:var(--ink-3)}
+.dot{border-radius:50%;background:var(--ink)}
+.mag{display:flex;align-items:center;gap:10px;margin-top:8px}.mag i{display:block;border-radius:50%;background:var(--ink)}
+.map{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#13204a,var(--ground) 70%)}
+.map svg{position:absolute;inset:0}
+.frame{position:absolute;inset:14px;border:1px solid var(--rule)}
+.tick{position:absolute;font-size:10px;color:var(--ink-3)}
+.lab{position:absolute;color:var(--ink-2);font-size:20px}
+.ann{position:absolute;color:var(--red);font-size:12px}
+.col{border-left:1px solid var(--rule);display:flex;flex-direction:column}
+.sec{padding:18px;border-bottom:1px solid var(--rule)}.sec h1{font-size:28px}.sec p{color:var(--ink-3);font-size:13px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px}.nums small{display:block;color:var(--ink-3);font-size:12px}.nums b{font-size:20px;font-weight:500}
+.item{padding:12px 18px;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:22px 1fr;gap:10px}
+.item h3{font-size:14px;font-weight:500;line-height:1.3}.item .m{font-size:12px;color:var(--ink-3)}.item.sel{box-shadow:inset 2px 0 0 var(--red)}
+</style></head><body>
+<header><div class="brand">Event Heat Map</div><nav><a class="on" href="#">Live map</a><a href="#">Globe</a></nav><div class="search">Go to a country</div>
+<div class="right"><div class="seg"><b>24 h</b><b class="on">7 days</b><b>30 days</b><b>All</b></div><span class="mono" style="font-size:12px">LIVE · 18/18</span></div></header>
+<main>
+<aside class="rail">
+ <div class="grp"><h2>What happened</h2>
+  <div class="row"><span class="dot" style="width:10px;height:10px;background:var(--amber)"></span>Natural hazards<span class="n mono">19,058</span></div>
+  <div class="row"><span class="dot" style="width:10px;height:10px;background:#e98aa6"></span>Conflict &amp; security<span class="n mono">14,992</span></div>
+  <div class="row"><span class="dot" style="width:10px;height:10px;background:#7fd6c8"></span>Civil unrest<span class="n mono">2,318</span></div>
+  <div class="row"><span class="dot" style="width:10px;height:10px;background:#c2a2ff"></span>Crime &amp; policing<span class="n mono">14,604</span></div>
+  <div class="row"><span class="dot" style="width:10px;height:10px;background:#9aa6c4"></span>General news<span class="n mono">3,772</span></div></div>
+ <div class="grp"><h2>How we know</h2>
+  <div class="row"><span class="dot" style="width:10px;height:10px"></span>Official &amp; measured<span class="n mono">20,678</span></div>
+  <div class="row"><span class="dot" style="width:10px;height:10px;background:none;border:1.5px solid var(--ink)"></span>News headline<span class="n mono">5,617</span></div>
+  <div class="row"><span class="dot" style="width:10px;height:10px;background:none;border:1.5px dashed var(--ink)"></span>Machine-coded<span class="n mono">28,108</span></div>
+  <div class="row"><span class="dot" style="width:6px;height:6px;background:none;border:1.5px solid var(--ink)"></span>Social post<span class="n mono">341</span></div></div>
+ <div class="grp"><h2>Magnitude · reports per cell</h2><div class="mag"><i style="width:3px;height:3px"></i><i style="width:5px;height:5px"></i><i style="width:8px;height:8px"></i><i style="width:12px;height:12px"></i><i style="width:17px;height:17px"></i><i style="width:23px;height:23px"></i></div>
+  <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-3);margin-top:6px"><span>1</span><span>10</span><span>100</span><span>1k+</span></div></div>
+</aside>
+<section class="map">
+ <div class="frame"></div>
+ <svg width="780" height="844" viewBox="0 0 780 844">
+  <g stroke="#1c2a58" fill="none"><path d="M14 210H766M14 422H766M14 634H766M200 14V830M390 14V830M580 14V830"/></g>
+  <g stroke="#3a4b85" fill="none" stroke-width="1"><path d="M60 170 L250 120 L330 160 L300 260 L230 300 L210 380 L150 420 L90 360 L50 260Z"/><path d="M430 280 L560 300 L600 380 L580 500 L520 600 L470 560 L440 460 L410 360Z"/><path d="M420 150 L560 120 L700 150 L770 210 L770 330 L640 330 L560 300 L470 260 L430 210Z"/></g>
+  <g fill="#eef1f8"><circle cx="180" cy="250" r="11"/><circle cx="160" cy="230" r="6"/><circle cx="210" cy="280" r="8"/><circle cx="470" cy="190" r="10"/><circle cx="500" cy="200" r="5"/><circle cx="610" cy="230" r="9"/><circle cx="640" cy="250" r="4"/><circle cx="520" cy="340" r="7"/><circle cx="540" cy="360" r="3"/><circle cx="700" cy="270" r="6"/><circle cx="260" cy="520" r="4"/><circle cx="290" cy="600" r="3"/><circle cx="470" cy="470" r="5"/></g>
+  <circle cx="520" cy="340" r="16" fill="none" stroke="#ff6a4a" stroke-width="1.5"/>
+ </svg>
+ <span class="tick mono" style="left:194px;top:18px">60° W</span><span class="tick mono" style="left:384px;top:18px">0°</span><span class="tick mono" style="left:572px;top:18px">60° E</span>
+ <span class="lab it" style="left:120px;top:300px">United States</span><span class="lab it" style="left:470px;top:410px">Nigeria</span><span class="lab it" style="left:560px;top:160px">Russia</span>
+ <span class="ann mono" style="left:544px;top:326px">Katsina · 511 today</span>
+</section>
+<aside class="col">
+ <div class="sec"><h1 class="it">Nigeria</h1><p><span class="mono">2,914</span> reports in 7 days · rising</p>
+  <div class="nums mono"><div><small>7 days</small><b>2,914</b></div><div><small>Today</small><b>511</b></div><div><small>Daily avg</small><b>416</b></div></div></div>
+ <div class="item sel"><span class="dot" style="width:10px;height:10px;background:#c2a2ff;margin-top:5px"></span><div><div class="m mono">05:59 · Katsina</div><h3>Troops rescue five kidnap victims, destroy terrorists' camps</h3><div class="m">Punch · News headline</div></div></div>
+ <div class="item"><span class="dot" style="width:10px;height:10px;background:#e98aa6;margin-top:5px"></span><div><div class="m mono">05:45 · Zamfara</div><h3>Gunmen attack village convoy near Gusau</h3><div class="m">GDELT · Machine-coded news</div></div></div>
+ <div class="item"><span class="dot" style="width:10px;height:10px;background:#7fd6c8;margin-top:5px"></span><div><div class="m mono">05:31 · Lagos</div><h3>Traders march over market relocation</h3><div class="m">Vanguard · News headline</div></div></div>
+ <div class="item"><span class="dot" style="width:10px;height:10px;background:var(--amber);margin-top:5px"></span><div><div class="m mono">04:58 · Kebbi</div><h3>Flood displaces families along the Niger</h3><div class="m">GDACS · Official &amp; measured</div></div></div>
+</aside>
+</main></body></html>

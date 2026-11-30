@@ -8,7 +8,7 @@ If `certifi` is installed, ingest uses it for TLS.
 python server.py     # open http://localhost:8000
 ```
 
-`http://localhost:8000` is the landing page: a short intro lights up the week's busiest places on an LED world map (any click or key skips it; it does not play with reduced motion), then search a country, watch the newest reports run along the ticker, or choose a sourcing level to see only its reports on a world map. `/countries.html` is a 3D globe you can turn, with each country's land lit brighter the more it reported in the last 7 days; selecting a country (or a row in its list, or a search) dives into it and opens its report, which starts with the country's status: today's report activity against the week's average, reports per day and per topic. A country searched on the landing opens on the globe and dives in (`/countries.html?focus=PH`). Borders are Natural Earth 1:50m, so small countries such as Singapore and Malta are there too. `/map.html` is the map itself (`/map.html?country=PH` opens it framed on one country, with its border outlined).
+`http://localhost:8000` is the landing page: the week drawn as a night chart, with the busiest place of the week marked, then search a country, watch the newest reports run along the ticker, or choose a sourcing level to see only its reports on a world map. `/countries.html` is a 3D globe you can turn, with each country's land lit brighter the more it reported in the last 7 days; selecting a country (or a row in its list, or a search) turns the globe to it and opens its report, which starts with the country's status: today's report activity against the week's average, reports per day and per topic. A country searched on the landing opens on the globe, which turns to it (`/countries.html?focus=PH`). Borders are Natural Earth 1:50m, so small countries such as Singapore and Malta are there too. `/map.html` is the map itself (`/map.html?country=PH` opens it framed on one country, with its border outlined). Pointing at a report lights its place on the map. The Night level control in the top bar darkens every page for dim rooms and is remembered per browser.
 
 That is all. The server collects the data itself:
 
@@ -121,15 +121,15 @@ sources/           one module per family of feeds; parse_* functions are pure an
 store.py           SQLite schema (WAL mode), topics, categories and evidence levels, history coverage, filters, queries
 server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status
 collector.py       background threads in server.py: live pulls and history on request
-static/            no build step, Leaflet + leaflet.heat, globe.gl (three.js) and GSAP from a CDN
-  index.html       landing page (landing.css, landing.js, intro.js for the opening sequence)
+static/            no build step, Leaflet + leaflet.heat and globe.gl (three.js) from a CDN
+  index.html       landing page (landing.css, landing.js, field.js draws the week as a chart)
   countries.html   the 3D globe country picker (countries.css, countries.js)
   map.html         the map (app.css, app.js)
-  base.css         design tokens, type and evidence marks shared by all three
+  base.css         design tokens, type, evidence marks and the Night level shared by all three
   shared.js        small helpers shared by all three: DOM, heat bands, dates, fetch (load it first)
   places.js        country search, borders and framing shared by all three
   countries.geojson  Natural Earth 1:50m borders (public domain), trimmed to iso, name and shape
-  fonts/           Oxanium, variable, Latin subset (SIL Open Font License, fonts/OFL.txt)
+  fonts/           Atkinson Hyperlegible Next and Mono, variable, Latin and Latin Extended (SIL Open Font License, fonts/OFL-Atkinson.txt)
 ```
 
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom, so the browser never receives raw points at a global view. The page draws them in six hard-edged density bands.

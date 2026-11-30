@@ -1,103 +1,126 @@
-/* Night console: shared by every page. A near-black ground, deep navy panels, pale type, and light only where
-   something is live, chosen or measured: LED cyan for interaction, green for healthy and live, magenta for new,
-   amber and red for warnings. Colour that means data belongs to the heat bands and topics alone. */
+/* Night Watch: shared by every page. The map is a chart kept on night watch: a warm black ground, chart-paper ink
+   at three levels, and one lamp (red) that lights only what needs the eye: focus, the current page, today, the report
+   under the pointer. Colour that means data belongs to the heat bands and the topics. Nothing else glows. */
 
-/* Oxanium (SIL OFL 1.1, fonts/OFL.txt): one variable file, weight 200-800, Latin subset. Squared, instrument-like. */
-@font-face { font-family: "Oxanium"; src: url("fonts/Oxanium.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+/* Atkinson Hyperlegible Next and Mono (SIL OFL 1.1, fonts/OFL-Atkinson.txt), variable 200-800, Latin and Latin Extended:
+   drawn for legibility at low acuity, which is what a dim room at 3 a.m. asks of type. */
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext.woff2") format("woff2");
+             font-weight: 200 800; font-display: swap;
+             unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext-ext.woff2") format("woff2");
+             font-weight: 200 800; font-display: swap;
+             unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("fonts/AtkinsonHyperlegibleMono.woff2") format("woff2");
+             font-weight: 200 800; font-display: swap;
+             unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("fonts/AtkinsonHyperlegibleMono-ext.woff2") format("woff2");
+             font-weight: 200 800; font-display: swap;
+             unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 :root {
   color-scheme: dark;
-  --ground: #04060c;  --paper: #0a0f1c;  --tint: #111a2e;               /* the night, a panel, a hover wash */
-  --ink: #e8eeff;  --ink-2: #b4bfdc;  --ink-3: #7f8bb0;                /* type: bright, secondary, muted (5.3:1 on a panel) */
-  --rule: #1a2440;  --rule-strong: #2c3a63;                             /* hairlines and control outlines */
-  --cyan: #38e8ff;  --green: #3dff9a;  --magenta: #ff3da8;  --amber: #ffb627;  /* the LEDs */
-  --ok: #3dff9a;  --danger: #ff4d5e;
-  /* density bands, dim to bright: indigo, violet, magenta, coral, amber, white-hot. Brighter is more. */
-  --b1: #2b1e74; --b2: #6a2bd6; --b3: #c62fc0; --b4: #ff4f7b; --b5: #ffa23a; --b6: #fff3b0;
-  /* topics: one colour each, bright enough to read on a panel */
-  --t-disaster: #ffb627; --t-conflict: #b18cff; --t-unrest: #2ee6c8; --t-crime: #ff5a6e; --t-news: #9aa7c7;
-  --sans: "Oxanium", "Segoe UI", system-ui, sans-serif;
-  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --ground: #0d0a09;  --chart: #120d0b;  --panel: #17110f;  --raised: #201714;   /* the table, the chart, a panel, a hover */
+  --ink: #e6d9c8;  --ink-2: #b8a897;  --ink-3: #948376;                       /* chart paper at night: 13:1, 8:1, 5:1 on a panel */
+  --rule: #2b211d;  --rule-2: #3d2f29;                                         /* hairlines and control outlines */
+  --lamp: #ff5a3c;  --lamp-wash: rgba(255, 90, 60, .12);                       /* the one light: focus, current, today, chosen */
+  --amber: #f2a641;  --ok: #8dbb6c;  --danger: #ff5a3c;                        /* warnings, healthy, failed */
+  /* density, dim to bright: maroon to chart-white. Brighter is more. */
+  --b1: #3a1512; --b2: #6e1f16; --b3: #b2341f; --b4: #e0672c; --b5: #f2a641; --b6: #f6e3c4;
+  /* topics, a low-blue night set */
+  --t-disaster: #f2a641; --t-conflict: #e2748f; --t-unrest: #d3c26a; --t-crime: #c58fd6; --t-news: #a39686;
+  --sans: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   --ease: cubic-bezier(.16, 1, .3, 1);
-  --r-sheet: 14px;  --r-card: 10px;  --r-ctl: 8px;  --r-pill: 999px;
-  --lift: 0 1px 0 rgba(140, 180, 255, .06) inset, 0 24px 48px -18px rgba(0, 0, 0, .9);  /* panels that float */
-  --glow: 0 0 6px var(--c, var(--cyan)), 0 0 16px color-mix(in srgb, var(--c, var(--cyan)) 45%, transparent);
-  /* names the scripts and older rules read */
-  --text: var(--ink); --muted: var(--ink-3); --line: var(--rule); --line-strong: var(--rule-strong);
-  --accent: var(--cyan); --panel: var(--paper); --raised: var(--tint); --sunken: var(--ground); --flash: var(--magenta);
+  --cell: 8px;                                                                 /* every gap and padding is a multiple */
+  --r-ctl: 6px;  --r-card: 8px;  --r-sheet: 8px;  --r-pill: 999px;
+  --lift: 0 16px 40px -16px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4);   /* panels that float over the chart */
+  --night: 1;                                                                  /* Night level: 1 full, lower is darker (shared.js) */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ground); }
-body { font: 14px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { font: 400 14px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+       font-feature-settings: "tnum" 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
-a { color: var(--ink); text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--cyan) 60%, transparent); text-underline-offset: 3px; }
-a:hover { color: var(--cyan); text-decoration-color: var(--cyan); }
-:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-::selection { background: color-mix(in srgb, var(--cyan) 35%, transparent); color: #fff; }
-input { caret-color: var(--cyan); }
-* { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+h1, h2, h3 { text-wrap: balance; }
+a { color: var(--ink); text-decoration-thickness: 1px; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--lamp); }
+:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+::selection { background: rgba(255, 90, 60, .35); color: #fff4ea; }
+input { caret-color: var(--lamp); }
+* { scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; }
+::placeholder { color: var(--ink-3); opacity: 1; }
 .num { font-variant-numeric: tabular-nums lining-nums; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* an LED: a lit dot with its own glow. --c sets the colour; .off is unlit */
-.led { --c: var(--cyan); display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c); box-shadow: var(--glow); }
-.led.off { background: var(--rule-strong); box-shadow: none; }
+/* Night level: one custom property lays darkness over the whole page, for rooms kept dark. Nothing is re-rendered. */
+html::after { content: ""; position: fixed; inset: 0; z-index: 99999; pointer-events: none; background: #000;
+              opacity: calc((1 - var(--night)) * .9); }
+
+/* a status dot: --c sets the colour; .off is unlit. Flat: on this chart only the lamp gives light. */
+.led { --c: var(--ink-3); display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c); }
+.led.off { background: var(--rule-2); }
 
 /* evidence marks: solid = official, ring = headline, dashed ring = machine-coded news, small ring = social post.
-   The same four shapes are drawn on the map (dotStyle in app.js). --c is the topic colour, or ink on chips. */
-.ev { --c: var(--ink-3); display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.ev[data-ev="official"] { background: var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 70%, transparent); }
+   The same four shapes are drawn on the map (dotStyle in app.js). --c is the topic colour, or ink on controls. */
+.ev { --c: var(--ink-3); display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ev[data-ev="official"] { background: var(--c); }
 .ev[data-ev="headline"] { border: 2px solid var(--c); }
 .ev[data-ev="coded"] { border: 2px dashed var(--c); }
-.ev[data-ev="social"] { width: 7px; height: 7px; margin: 1px; border: 1.5px solid var(--c); }
+.ev[data-ev="social"] { width: 8px; height: 8px; margin: 1px; border: 1.5px solid var(--c); }
 
-/* the masthead: a dark bar with a cyan hairline glowing along its foot */
-.masthead { position: relative; z-index: 1100; display: flex; align-items: center; gap: 22px; min-height: 60px; padding: 0 20px;
-            background: rgba(6, 9, 18, .92); border-bottom: 1px solid var(--rule); }
-.masthead::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
-                   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cyan) 70%, transparent) 30%, transparent 80%); }
-.wordmark { display: inline-flex; align-items: center; gap: 11px; font-size: 16px; font-weight: 700; letter-spacing: .14em;
-            text-transform: uppercase; color: var(--ink); text-decoration: none; white-space: nowrap; }
+/* ---- the top bar ---- */
+.masthead { position: relative; z-index: 1100; display: flex; align-items: center; gap: 24px; min-height: 56px; padding: 0 16px;
+            background: var(--ground); border-bottom: 1px solid var(--rule); }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; letter-spacing: -.01em;
+            color: var(--ink); text-decoration: none; white-space: nowrap; }
 .wordmark:hover { color: var(--ink); }
-/* the mark: a ring with a lit core, like a radar return */
-.flash-dot { position: relative; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--cyan) 55%, transparent); flex: none; }
-.flash-dot::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--cyan); box-shadow: var(--glow); }
+/* the mark: a chart ring with the lamp at its centre */
+.mark { position: relative; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink-3); flex: none; }
+.mark::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--lamp); }
 .nav { display: flex; gap: 4px; }
-.nav a { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid transparent; border-radius: var(--r-ctl);
-         font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); text-decoration: none; }
-.nav a:hover { color: var(--ink); background: var(--tint); }
-.nav a[aria-current="page"] { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 40%, transparent);
-                              background: color-mix(in srgb, var(--cyan) 8%, transparent); }  /* where you are: lit */
-.nav a[aria-current="page"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: var(--glow); }
+.nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--r-ctl);
+         font-size: 14px; font-weight: 500; color: var(--ink-3); text-decoration: none; }
+.nav a:hover { color: var(--ink); background: var(--panel); }
+.nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 -2px 0 var(--lamp); }  /* where you are */
 
-/* buttons. Primary is a lit cyan bar with dark type; plain is an outlined panel button that lights on hover */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
-       border: 1px solid var(--rule-strong); border-radius: var(--r-ctl); background: var(--paper); color: var(--ink);
-       font: 650 14px var(--sans); letter-spacing: .04em; text-decoration: none; white-space: nowrap; cursor: pointer;
-       transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease); }
-.btn:hover { color: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 14px -4px var(--cyan); }
-.btn.primary, .btn.hot { background: var(--cyan); border-color: var(--cyan); color: #021018; box-shadow: 0 0 22px -6px var(--cyan); }
-.btn.primary:hover, .btn.hot:hover { background: #7df1ff; color: #021018; box-shadow: 0 0 28px -4px var(--cyan); }
+/* buttons. Primary is the lamp itself; plain is a panel with a hairline */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px;
+       border: 1px solid var(--rule-2); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink);
+       font: 600 14px var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer;
+       transition: background-color .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease); }
+.btn:hover { background: var(--raised); border-color: var(--ink-3); color: var(--ink); }
+.btn.primary { background: var(--lamp); border-color: var(--lamp); color: #1d0a05; }
+.btn.primary:hover { background: #ff7458; border-color: #ff7458; color: #1d0a05; }
 .btn.ghost { background: transparent; }
 .btn svg { width: 16px; height: 16px; }
 
 /* country search: a combobox with its list under the field */
 .find { position: relative; display: flex; gap: 8px; }
-.find input { flex: 1; min-width: 0; min-height: 42px; padding: 0 14px 0 40px; font-size: 14px; color: var(--ink);
-              background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-ctl); }
-.find input::placeholder { color: var(--ink-3); }
-.find input:hover { border-color: #3d4f84; }
-.find input:focus-visible { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 22%, transparent); }
-.find-icon { position: absolute; left: 14px; top: 13px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
-.find:focus-within .find-icon { color: var(--cyan); }
-.find [role=listbox] { position: absolute; z-index: 1300; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px;
-                       list-style: none; background: var(--paper); color: var(--ink); border: 1px solid var(--rule-strong);
+.find input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px 0 36px; font-size: 14px; color: var(--ink);
+              background: var(--chart); border: 1px solid var(--rule-2); border-radius: var(--r-ctl); }
+.find input:hover { border-color: var(--ink-3); }
+.find input:focus-visible { outline: none; border-color: var(--lamp); box-shadow: 0 0 0 3px var(--lamp-wash); }
+.find-icon { position: absolute; left: 12px; top: 12px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
+.find [role=listbox] { position: absolute; z-index: 1300; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: 4px;
+                       list-style: none; background: var(--panel); color: var(--ink); border: 1px solid var(--rule-2);
                        border-radius: var(--r-card); box-shadow: var(--lift); }
-.find [role=option] { padding: 8px 12px; border-radius: 6px; cursor: pointer; }
-.find [role=option]:hover { background: var(--tint); }
-.find [role=option][aria-selected="true"] { background: color-mix(in srgb, var(--cyan) 14%, transparent); color: var(--cyan); }
+.find [role=option] { padding: 8px 12px; border-radius: 4px; cursor: pointer; }
+.find [role=option]:hover { background: var(--raised); }
+.find [role=option][aria-selected="true"] { background: var(--lamp-wash); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 90, 60, .45); }
 
+/* the Night level dimmer in the top bar */
+.dimmer { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.dimmer input { width: 96px; height: 24px; margin: 0; background: none; accent-color: var(--ink-2); cursor: pointer;
+                -webkit-appearance: none; appearance: none; }
+.dimmer input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--rule-2); }
+.dimmer input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--rule-2); }
+.dimmer input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+                                      background: var(--ink); border: 0; }
+.dimmer input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); border: 0; }
+.dimmer input:focus-visible { outline-offset: 4px; }
+
+@media (max-width: 640px) { .dimmer { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

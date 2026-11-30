@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#04060c">
+<meta name="theme-color" content="#0d0a09">
 <title>Live map · Event Heat Map</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%2304060c'/%3E%3Ccircle cx='10' cy='10' r='6.5' fill='none' stroke='%2338e8ff' stroke-opacity='.6'/%3E%3Ccircle cx='10' cy='10' r='3' fill='%2338e8ff'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/Oxanium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%230d0a09'/%3E%3Ccircle cx='10' cy='10' r='6' fill='none' stroke='%23948376' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='2.6' fill='%23ff5a3c'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/AtkinsonHyperlegibleNext.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="base.css">
@@ -22,7 +22,7 @@
 </svg>
 
 <header class="masthead">
-  <a class="wordmark" href="/"><span class="flash-dot" aria-hidden="true"></span>Event Heat Map</a>
+  <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Event Heat Map</a>
   <nav class="nav" aria-label="Pages">
     <a href="/map.html" aria-current="page">Live map</a>
     <a href="/countries.html">Globe</a>
@@ -47,6 +47,7 @@
       <label>To <input type="date" id="end"></label>
     </div>
   </div>
+  <label class="dimmer">Night level <input type="range" min="0.4" max="1" step="0.05" value="1"></label>
   <span id="live" class="live" data-state="live">Live</span>
   <button type="button" id="sources-btn" class="health" popovertarget="sources-pop" aria-label="Sources">
     <span class="dot" aria-hidden="true"></span><span id="sources-badge" class="num">…</span><span class="health-label">sources</span>
@@ -56,16 +57,32 @@
 
 
 <main class="desk-body">
-  <section class="filterbar" aria-label="Filters">
-    <div class="axis">
-      <span class="axis-label" id="what-label">Topics</span>
+  <aside class="filterbar" aria-label="Filters">
+    <section class="axis">
+      <h2 class="axis-label" id="what-label">What happened</h2>
       <div class="gchips" id="tchips" role="group" aria-labelledby="what-label"></div>
-    </div>
-    <div class="axis">
-      <span class="axis-label" id="how-label">Sourcing</span>
+    </section>
+    <section class="axis">
+      <h2 class="axis-label" id="how-label">How we know</h2>
       <div class="gchips" id="echips" role="group" aria-labelledby="how-label"></div>
-    </div>
-  </section>
+    </section>
+    <section class="axis views">
+      <h2 class="axis-label" id="view-label">View</h2>
+      <div class="filter-tools">
+        <label class="view"><span class="sr">View</span>
+          <select id="view" aria-labelledby="view-label">
+            <option value="all">All reports</option>
+            <option value="disasters">Disasters, last 24 h</option>
+            <option value="verified">Official sources only</option>
+            <option value="security">Conflict and unrest</option>
+            <option value="" hidden>Custom</option>
+          </select>
+        </label>
+        <button type="button" id="edit-layers" class="tool" aria-controls="cats" aria-expanded="false">Edit types</button>
+        <button type="button" id="reset" class="tool" hidden>Reset</button>
+      </div>
+    </section>
+  </aside>
   <div id="cats" hidden></div>
   <aside id="panel" aria-label="Reports">
     <header class="bar">
@@ -82,19 +99,6 @@
         <p class="place-bar" id="place-bar"><span id="place-name">Whole world</span>
           <a href="/countries.html" id="place-change">Pick on the globe</a></p>
         <p class="summary" id="summary"></p>
-        <div class="filter-tools">
-        <label class="view"><span class="sr">View</span>
-          <select id="view">
-            <option value="all">All reports</option>
-            <option value="disasters">Disasters, last 24 h</option>
-            <option value="verified">Official sources only</option>
-            <option value="security">Conflict and unrest</option>
-            <option value="" hidden>Custom</option>
-          </select>
-        </label>
-        <button type="button" id="edit-layers" class="tool" aria-controls="cats" aria-expanded="false">Edit</button>
-        <button type="button" id="reset" class="tool" hidden>Reset</button>
-        </div>
         <div id="history" class="history" hidden>
           <div class="meter" aria-hidden="true"><i id="history-bar"></i></div>
           <p id="history-text" class="note" role="status"></p>
@@ -103,7 +107,7 @@
       <!-- the chosen country's status: report activity inside its border, last 7 days (app.js countryStatus) -->
       <section class="status" id="country-status" hidden aria-labelledby="status-level">
         <div class="status-head"><span class="led status-led" id="status-led" aria-hidden="true"></span>
-          <h2 class="status-level" id="status-level">Reading…</h2><span class="status-tag">Report activity</span></div>
+          <h2 class="status-level" id="status-level">Reading…</h2><span class="status-tag">report activity</span></div>
         <p class="status-why" id="status-why"></p>
         <dl class="status-stats">
           <div><dt>Last 7 days</dt><dd class="num" id="st-week">—</dd></div>
@@ -143,8 +147,6 @@
         integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"
         integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin=""></script>
-<script src="https://unpkg.com/gsap@3.15.1/dist/gsap.min.js"
-        integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin=""></script>
 <script src="shared.js"></script>
 <script src="places.js"></script>
 <script src="app.js"></script>

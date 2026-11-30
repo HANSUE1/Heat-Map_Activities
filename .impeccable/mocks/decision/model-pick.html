@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sitrep: Event Heat Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700;800&family=Noto+Sans+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#0e1621;--panel:#152030;--panel-2:#1b2a3d;--rule:#25364b;--ink:#dfe7f1;--ink-2:#a9b8ca;--ink-3:#7d8ea4;--blue:#4a9fe8;--amber:#f0b429;--hz:#f0b429;--cf:#e5607a;--ur:#2fc4b2;--cr:#b48cf2;--nw:#8fa0b5}
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:var(--ground);color:var(--ink);font:400 14px/1.45 "Noto Sans",system-ui,sans-serif}
+.mono{font-family:"Noto Sans Mono",monospace;font-variant-numeric:tabular-nums}
+header{height:56px;background:#11406b;display:flex;align-items:center;padding:0 20px;gap:24px}
+.brand{font-weight:800;font-size:16px;display:flex;gap:10px;align-items:center}.brand i{width:18px;height:18px;border-radius:4px;background:#fff;opacity:.9}
+nav a{color:#cfe2f5;text-decoration:none;padding:16px 12px;font-weight:500}nav a.on{color:#fff;box-shadow:inset 0 -3px 0 #fff}
+.search{width:300px;height:34px;background:#0d3356;border-radius:4px;color:#9fc0de;display:flex;align-items:center;padding:0 12px}
+.right{margin-left:auto;display:flex;gap:12px;align-items:center}
+.seg{display:flex;background:#0d3356;border-radius:4px}.seg b{font-weight:500;padding:7px 12px;color:#bcd4ea}.seg b.on{background:#fff;color:#11406b;border-radius:4px}
+.live{color:#d8ecff;font-size:13px}
+main{display:grid;grid-template-columns:280px 1fr 400px;height:844px}
+.rail{background:var(--panel);border-right:1px solid var(--rule);padding:16px}
+h2{font-size:13px;font-weight:700;margin:0 0 8px;color:var(--ink)}
+.grp{margin-bottom:22px}
+.row{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;height:32px;color:var(--ink-2)}
+.row .n{font-size:12px;color:var(--ink-3)}
+.ic{width:20px;height:20px;border-radius:4px;display:grid;place-items:center;color:#0e1621;font-size:11px;font-weight:800}
+.chk{width:16px;height:16px;border:2px solid var(--blue);border-radius:3px;background:var(--blue)}
+.chk.off{background:none;border-color:var(--ink-3)}
+.srcblock{border-top:1px solid var(--rule);padding-top:10px;font-size:11px;color:var(--ink-3);line-height:1.5}
+.map{position:relative;background:#101b28;overflow:hidden}
+.map svg{position:absolute;inset:0}
+.title{position:absolute;left:20px;top:16px;background:var(--panel);border:1px solid var(--rule);padding:10px 14px;border-radius:4px}
+.title b{font-size:18px;font-weight:800;display:block}.title span{color:var(--ink-3);font-size:12px}
+.legend{position:absolute;left:20px;bottom:20px;background:var(--panel);border:1px solid var(--rule);border-radius:4px;width:320px}
+.legend .in{padding:12px 14px}
+.ramp{display:grid;grid-template-columns:repeat(6,1fr);height:10px;margin:8px 0 4px}
+.ramp i:nth-child(1){background:#1d3a5c}.ramp i:nth-child(2){background:#2b6aa3}.ramp i:nth-child(3){background:#4a9fe8}.ramp i:nth-child(4){background:#9fd0f5}.ramp i:nth-child(5){background:#f0b429}.ramp i:nth-child(6){background:#fff1c7}
+.legend .ends{display:flex;justify-content:space-between;color:var(--ink-3);font-size:12px}
+.legend .foot{border-top:1px solid var(--rule);padding:8px 14px;font-size:11px;color:var(--ink-3)}
+.col{background:var(--panel);border-left:1px solid var(--rule);display:flex;flex-direction:column}
+.sec{padding:16px;border-bottom:1px solid var(--rule)}
+.sec h1{font-size:20px;font-weight:800}.sec p{color:var(--ink-3);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.kpi{background:var(--panel-2);border-radius:4px;padding:10px}.kpi small{color:var(--ink-3);font-size:12px;display:block}.kpi b{font-size:22px}
+.badge{display:inline-block;background:var(--amber);color:#1b1300;font-weight:700;font-size:12px;padding:2px 8px;border-radius:3px;margin-top:10px}
+.item{padding:12px 16px;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:24px 1fr;gap:10px}
+.item h3{font-size:14px;font-weight:700;line-height:1.3}.item .m{font-size:12px;color:var(--ink-3)}.item .s{font-size:12px;color:var(--ink-2)}
+</style></head><body>
+<header><div class="brand"><i></i>Event Heat Map</div><nav><a class="on" href="#">Live map</a><a href="#">Globe</a></nav><div class="search">Go to a country</div>
+<div class="right"><div class="seg"><b>24 h</b><b class="on">7 days</b><b>30 days</b><b>All</b><b>Dates</b></div><div class="live">● Live · 18 of 18 sources</div></div></header>
+<main>
+<aside class="rail">
+ <div class="grp"><h2>What happened</h2>
+  <div class="row"><span class="ic" style="background:var(--hz)">H</span>Natural hazards<span class="n mono">19,058</span></div>
+  <div class="row"><span class="ic" style="background:var(--cf)">C</span>Conflict &amp; security<span class="n mono">14,992</span></div>
+  <div class="row"><span class="ic" style="background:var(--ur)">U</span>Civil unrest<span class="n mono">2,318</span></div>
+  <div class="row"><span class="ic" style="background:var(--cr)">P</span>Crime &amp; policing<span class="n mono">14,604</span></div>
+  <div class="row"><span class="ic" style="background:var(--nw)">N</span>General news<span class="n mono">3,772</span></div></div>
+ <div class="grp"><h2>How we know</h2>
+  <div class="row"><span class="chk"></span>Official &amp; measured<span class="n mono">20,678</span></div>
+  <div class="row"><span class="chk"></span>News headline<span class="n mono">5,617</span></div>
+  <div class="row"><span class="chk off"></span>Machine-coded news<span class="n mono">28,108</span></div>
+  <div class="row"><span class="chk"></span>Social post<span class="n mono">341</span></div></div>
+ <div class="srcblock">Sources: USGS, EMSC, NASA EONET and FIRMS, GDACS, NWS, IFRC Alert Hub, city police portals, GDELT, outlet RSS, Google News, Mastodon, Bluesky.<br>Places found from city names can be wrong.</div>
+</aside>
+<section class="map">
+ <svg width="760" height="844" viewBox="0 0 760 844" fill="none">
+  <path d="M60 170 L250 120 L330 160 L300 260 L230 300 L210 380 L150 420 L90 360 L50 260Z" fill="#1a2a3c" stroke="#34506e"/>
+  <path d="M230 440 L300 430 L330 520 L300 640 L260 700 L235 620 L220 520Z" fill="#1a2a3c" stroke="#34506e"/>
+  <path d="M420 150 L560 120 L700 150 L760 210 L760 330 L640 330 L560 300 L470 260 L430 210Z" fill="#1a2a3c" stroke="#34506e"/>
+  <path d="M430 280 L560 300 L600 380 L580 500 L520 600 L470 560 L440 460 L410 360Z" fill="#1a2a3c" stroke="#34506e"/>
+  <circle cx="180" cy="250" r="64" fill="url(#g)"/><circle cx="470" cy="190" r="56" fill="url(#g)"/><circle cx="610" cy="230" r="46" fill="url(#g)"/><circle cx="520" cy="340" r="40" fill="url(#g)"/>
+  <defs><radialGradient id="g"><stop offset="0" stop-color="#fff1c7"/><stop offset=".3" stop-color="#f0b429" stop-opacity=".8"/><stop offset=".6" stop-color="#4a9fe8" stop-opacity=".5"/><stop offset="1" stop-color="#1d3a5c" stop-opacity="0"/></radialGradient></defs>
+ </svg>
+ <div class="title"><b>Nigeria · situation</b><span class="mono">23 Nov – 30 Nov 2026 · 2,914 reports</span></div>
+ <div class="legend"><div class="in"><h2>Reports in view</h2><div class="ramp"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ends"><span>Fewer</span><span>log scale</span><span>More</span></div></div><div class="foot mono">Created 30 Nov 2026 06:00 UTC · Event Heat Map</div></div>
+</section>
+<aside class="col">
+ <div class="sec"><h1>Reports</h1><p><span class="mono">27,560</span> in view · newest 100 listed</p><span class="badge">Rising</span>
+  <div class="kpis mono"><div class="kpi"><small>Last 7 days</small><b>2,914</b></div><div class="kpi"><small>Today</small><b>511</b></div><div class="kpi"><small>Daily avg</small><b>416</b></div></div></div>
+ <div class="item"><span class="ic" style="background:var(--cr)">P</span><div><div class="m mono">05:59 · Katsina</div><h3>Troops rescue five kidnap victims, destroy terrorists' camps</h3><div class="s">Punch · News headline</div></div></div>
+ <div class="item"><span class="ic" style="background:var(--cf)">C</span><div><div class="m mono">05:45 · Zamfara</div><h3>Gunmen attack village convoy near Gusau</h3><div class="s">GDELT · Machine-coded news</div></div></div>
+ <div class="item"><span class="ic" style="background:var(--ur)">U</span><div><div class="m mono">05:31 · Lagos</div><h3>Traders march over market relocation</h3><div class="s">Vanguard · News headline</div></div></div>
+ <div class="item"><span class="ic" style="background:var(--hz)">H</span><div><div class="m mono">04:58 · Kebbi</div><h3>Flood displaces families along the Niger</h3><div class="s">GDACS · Official &amp; measured</div></div></div>
+</aside>
+</main></body></html>
