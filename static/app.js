@@ -1,13 +1,11 @@
 'use strict';
 const POINTS_ZOOM = 6;      // at or above this zoom, also draw individual events
 const REPORTS_SHOWN = 100;  // /api/events returns up to 1000, newest first
-const LIVE_MS = 60e3;       // re-pull the view this often; run `python ingest.py --every 5` to keep the data fresh
+const LIVE_MS = 60e3;       // re-pull the view this often (server.py collects new data every 5 minutes)
 // Every report has a topic (what happened) and an evidence level (how we know); both lists come from /api/meta.
 const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', news: 'News' };
 const EV_CHIP = { official: 'Official', headline: 'Headlines', coded: 'Coded news', social: 'Posts' };
 
-const $ = id => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const icon = (name, cls = '') => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls);
@@ -15,8 +13,6 @@ const icon = (name, cls = '') => {
   u.setAttribute('href', `#i-${name}`); s.append(u);
   return s;
 };
-const css = getComputedStyle(document.documentElement);
-const token = name => css.getPropertyValue(name).trim();
 const topicOf = id => id.split('.')[0];
 const color = id => token(`--t-${topicOf(id)}`);
 const phone = matchMedia('(max-width: 640px)');
@@ -64,13 +60,10 @@ map.createPane('labels').style.zIndex = 450;  // above the heat canvas (overlay 
 L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Dark_Gray_Reference', pane: 'labels' }).addTo(map);
 
 // The heat is drawn in six hard-edged bands, the same six as the scale strip.
-const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));
-const gradient = {};
-BANDS.forEach((c, i) => { gradient[i / BANDS.length + 0.001] = c; gradient[(i + 1) / BANDS.length] = c; });
 $('scale').querySelector('.scale-bands').append(...BANDS.map(c => { const i = el('i'); i.style.background = c; return i; }));
 // maxZoom 0 turns off leaflet.heat's zoom scaling: the server already aggregates per zoom.
 // max 1.2: a typical cell scores ~0.2 of the busiest one; overlaps add up so dense clusters reach the top band.
-const heat = L.heatLayer([], { radius: 16, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient }).addTo(map);
+const heat = L.heatLayer([], { radius: 16, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient: BAND_GRADIENT }).addTo(map);
 const points = L.layerGroup().addTo(map);
 
 // ---- count bubbles: real event counts per area, so a longer time range shows bigger numbers (the heat is relative)
@@ -90,10 +83,17 @@ function drawBubbles(cells) {
   }
   // only the busiest areas get a number; the rest are small marks with the count on hover, so place names stay readable
   // areas under the desktop panel don't take one of the labels
+  const box = map.getContainer().getBoundingClientRect(), panel = phone.matches ? null : $('panel').getBoundingClientRect();
+  const hidden = at => {
+    if (!panel) return false;
+    const p = map.latLngToContainerPoint(at), x = box.left + p.x, y = box.top + p.y;
+    return x >= panel.left && x <= panel.right && y >= panel.top && y <= panel.bottom;
+  };
   let labelled = 0;
   [...bins.values()].sort((a, b) => b.n - a.n).forEach(b => {
     const at = map.unproject([b.x / b.n, b.y / b.n], z);
-    const top = labelled < BUBBLES_LABELLED && ++labelled > 0;
+    const top = labelled < BUBBLES_LABELLED && !hidden(at);
+    if (top) labelled++;
     const size = top ? Math.round(22 + 5 * Math.log10(b.n)) : 12;
     L.marker(at, { title: `${b.n.toLocaleString()} events. Select to zoom in.`, alt: `${b.n} events`, zIndexOffset: top ? 1000 : 0,
                    icon: L.divIcon({ className: top ? 'bubble num' : 'bubble minor', html: top ? compact.format(b.n) : '', iconSize: [size, size] }) })
@@ -132,9 +132,14 @@ $('feed-title').addEventListener('click', () => { if (phone.matches && sheet() =
 new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', `${$('panel').offsetHeight}px`)).observe($('panel'));
 
 // ---- time range. The date inputs are days in this browser's time zone; the server is told the offset.
-// days: 1, 7, 30, 'all', or 'custom' (the date inputs show only for custom)
-const day = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);  // local calendar day
-const tzParam = () => String(new Date().getTimezoneOffset());
+// days: 1, 7, 30, 'all', or 'custom' (the date inputs show only for custom).
+// 1 is the last 24 hours: yesterday and today, cut to 24 h by the server (hours=24), so it is never "since midnight".
+const startFor = (days, end) => day(new Date(end - Math.max(1, days - 1) * 864e5));
+const rangeParams = () => {
+  const q = { start: $('start').value, end: $('end').value, tz: tzParam() };
+  const quick = document.querySelector('[data-days][aria-pressed="true"]');
+  return quick && quick.dataset.days === '1' ? { ...q, hours: '24' } : q;
+};
 function syncDates(days) {
   $('end').min = $('start').value;
   $('start').max = $('end').value;
@@ -145,12 +150,11 @@ function syncDates(days) {
 function setRange(days) {
   const end = new Date();
   $('end').value = day(end);
-  $('start').value = days !== 'all' ? day(new Date(end - (days - 1) * 864e5)) : dataFirst ? day(utc(dataFirst)) : day(end);
+  $('start').value = days !== 'all' ? startFor(days, end) : dataFirst ? day(utc(dataFirst)) : day(end);
   syncDates(days);
 }
 
 // ---- times: stored in UTC, shown in local time at the precision the source has
-const utc = t => new Date(t.replace(' ', 'T') + 'Z');
 const fmtExact = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const fmtDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const KIND = { occurred: 'Happened', observed: 'Last observed', detected: 'Detected', issued: 'Issued',
@@ -206,18 +210,11 @@ function popup(e) {
 
 // outlet feeds are stored as "rss-<key>"; the outlet's own name is in actors
 const sourceName = e => e.source.startsWith('rss-') ? e.actors || 'News feed' : sourceInfo(e.source)[0];
-const short = (s, max = 60) => s && s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;  // alerts can name 20 provinces
 // popups open clear of what floats over the map: the filters and the reports sheet on desktop; the sheet on phones
 const popupOpts = () => phone.matches
   ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 110], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
   : { autoPanPaddingTopLeft: [16, document.querySelector('.filterbar').offsetHeight + 28],
       autoPanPaddingBottomRight: [$('panel').offsetWidth + 30, 16] };
-// a wire dateline: the place in capitals (its first part only, alerts can name 20 provinces), else the country
-const dateline = e => {
-  const first = (e.place || '').split(/[,;]| - /)[0].trim();
-  const usable = first && first.length <= 32 && !first.includes(':');  // an alert's area list is not a dateline
-  return short(usable ? first : e.country || first || 'Location withheld', 40).toUpperCase();
-};
 const zulu = e => e.time_precision === 'exact' ? `${e.event_time.slice(11, 16)}Z` : e.event_time.slice(5, 10).replace('-', '/');
 const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
 let shownKeys = new Set(), shownNewest = '';
@@ -230,7 +227,8 @@ function renderReports(all, live) {
   let arrived = false;
   list.replaceChildren();
   const n = Math.min(evs.length, REPORTS_SHOWN);
-  $('reports-badge').textContent = evs.length ? (evs.length >= 1000 ? '1k+' : evs.length.toLocaleString()) : '';
+  // the server sends at most 1000 (before the article dedup above): a full answer means there are more
+  $('reports-badge').textContent = evs.length ? (all.length >= 1000 ? '1k+' : evs.length.toLocaleString()) : '';
   $('reports-count').textContent = evs.length > n ? `Showing the newest ${n}.` : '';
   if (!evs.length) list.append(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
   for (const e of evs.slice(0, n)) {
@@ -263,13 +261,11 @@ function renderReports(all, live) {
 let seq = 0, timer;
 function refresh() { clearTimeout(timer); timer = setTimeout(load, 250); }  // debounce pans and clicks
 const setStatus = (text, error = false) => { $('status').textContent = text; $('status').classList.toggle('error', error); };
-const getJSON = url => fetch(url).then(r => r.ok ? r.json() : r.json().then(b => Promise.reject(b.error || r.statusText),
-                                                                         () => Promise.reject(r.statusText)));
 
 // Layer counts follow the selected dates. Re-fetched when the range changes, and on every live tick.
 let countsFor = '';
 function updateCounts(force) {
-  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, tz: tzParam() });
+  const q = new URLSearchParams(rangeParams());
   if (!force && String(q) === countsFor) return;
   countsFor = String(q);
   getJSON('/api/meta?' + q).then(m => {
@@ -292,7 +288,7 @@ async function load(live = false) {
     renderReports([], false);
     return;
   }
-  const q = new URLSearchParams({ start: $('start').value, end: $('end').value, tz: tzParam(), categories: cats.join(','), evidence: evs.join(','),
+  const q = new URLSearchParams({ ...rangeParams(), categories: cats.join(','), evidence: evs.join(','),
                                   bbox: map.getBounds().toBBoxString(), zoom: Math.round(map.getZoom()) });  // mid-flight zooms are fractional; the server wants a whole level
   const showPoints = map.getZoom() >= POINTS_ZOOM;
   $('panel').classList.add('loading');
@@ -312,7 +308,7 @@ async function load(live = false) {
     $('hint').textContent = showPoints ? `${found.length.toLocaleString()} newest drawn as dots: solid official, ring headline, dashed coded, small post.`
                                        : 'Numbers count events in the busiest areas; hover a small mark for its count. Zoom in to see single events.';
   } catch (err) {
-    if (id === seq) setStatus(`Could not load data: ${err}. Is server.py running?`, true);
+    if (id === seq) setStatus(`Could not load data: ${err.message || err}. Is server.py running?`, true);
   } finally {
     if (id === seq) $('panel').classList.remove('loading');
   }
@@ -623,7 +619,7 @@ getJSON('/api/meta').then(m => {
   if (!m.last) { setStatus('No data yet: the server is collecting it now (see Sources).'); applyView('all'); return; }
   showUpdated(m);
   applyView('all');
-}).catch(err => setStatus(`Could not load data: ${err}. Is server.py running?`, true))
+}).catch(err => setStatus(`Could not load data: ${err.message || err}. Is server.py running?`, true))
   .finally(pollStatus);
 
 $('cats').addEventListener('change', refresh);
@@ -643,7 +639,12 @@ $('edit-layers').addEventListener('click', () => {
 });
 $('reset').addEventListener('click', () => applyView('all'));
 $('view').addEventListener('change', () => { if ($('view').value) applyView($('view').value); });
-map.on('moveend', refresh);
+// Escape closes the Edit grid, as Done does
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cats').hidden) { $('edit-layers').click(); $('edit-layers').focus(); } });
+// A dot's popup pans the map clear of the panels; reloading then would redraw the dots and close that popup.
+// So a move with a popup open reloads once the popup closes.
+let movedUnderPopup = false;
+map.on('moveend', () => { if (popupOpen) movedUnderPopup = true; else refresh(); });
 
 // ---- ?country=PH (from the landing or the country picker): outline that country and frame it clear of the panel
 const wantCountry = new URLSearchParams(location.search).get('country');
@@ -668,7 +669,10 @@ const setLive = () => { $('live').dataset.state = popupOpen || document.hidden ?
                         $('live').textContent = popupOpen ? 'Paused' : 'Live'; };
 // body.popup-open: on phones the scale strip steps aside so it can't cover the popup
 map.on('popupopen', () => { popupOpen = true; setLive(); document.body.classList.add('popup-open'); })
-   .on('popupclose', () => { popupOpen = false; setLive(); document.body.classList.remove('popup-open'); });
+   .on('popupclose', () => {
+     popupOpen = false; setLive(); document.body.classList.remove('popup-open');
+     if (movedUnderPopup) { movedUnderPopup = false; refresh(); }
+   });
 document.addEventListener('visibilitychange', setLive);
 setInterval(() => {
   if (document.hidden || popupOpen || !$('start').value) return;  // redrawing dots would close the popup being read
@@ -676,7 +680,7 @@ setInterval(() => {
   if (quick && !['all', 'custom'].includes(quick.dataset.days)) {  // a quick range keeps following the clock past midnight
     const end = new Date();
     $('end').value = day(end);
-    $('start').value = day(new Date(end - (quick.dataset.days - 1) * 864e5));
+    $('start').value = startFor(+quick.dataset.days, end);
   }
   clearTimeout(timer);
   load(true);
@@ -693,7 +697,6 @@ $('q').addEventListener('input', () => $('q').setCustomValidity(''));
 // ---- the chosen country's status: how much is being reported inside its border, the last 7 days, day by day and by topic.
 // Heat cells over the country's box at a fine zoom, kept only if they fall inside the border. Fire hotspots left out, as on
 // the globe. The level compares today with the week's daily average: it measures reporting, not danger, and says so.
-const still = () => typeof gsap === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 async function countryStatus(f) {
   const box = $('country-status');
   box.hidden = false;
@@ -702,7 +705,10 @@ async function countryStatus(f) {
     const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot');
     const bbox = [f.box.w, f.box.s, f.box.e, f.box.n].join(','), now = new Date();
     const days = [...Array(7)].map((_, i) => day(new Date(now - (6 - i) * 864e5)));
-    const inside = cells => cells.reduce((s, [lat, lng, n]) => s + (Places.contains(f, lng, lat) ? n : 0), 0);
+    // the 12 answers repeat most cells, and a border test walks every ring: test each cell once
+    const known = new Map();
+    const within = (lat, lng) => { const k = `${lat},${lng}`; if (!known.has(k)) known.set(k, Places.contains(f, lng, lat)); return known.get(k); };
+    const inside = cells => cells.reduce((s, [lat, lng, n]) => s + (within(lat, lng) ? n : 0), 0);
     const ask = (start, end, ids) => ids.length
       ? getJSON(`/api/heatmap?${new URLSearchParams({ start, end, tz: tzParam(), categories: ids.join(','), bbox, zoom: '9' })}`).then(inside)
       : 0;
@@ -723,7 +729,7 @@ async function countryStatus(f) {
     $('status-why').textContent = `${why} Counts are reports placed inside the border; today is your calendar day so far.`;
     const fmt = n => Math.round(n).toLocaleString();
     const tick = (node, n) => {  // LED counters roll up to their value
-      if (still()) { node.textContent = fmt(n); return; }
+      if (calm()) { node.textContent = fmt(n); return; }
       const o = { n: 0 };
       gsap.to(o, { n, duration: 1.2, ease: 'power2.out', onUpdate: () => { node.textContent = fmt(o.n); } });
     };
@@ -746,7 +752,7 @@ async function countryStatus(f) {
       return el('li', {}, dot, el('span', { textContent: t.label }), el('b', { className: 'num', textContent: perTopic[i].toLocaleString() }),
                 el('span', { className: 'track' }, bar));
     }));
-    if (!still()) {
+    if (!calm()) {
       gsap.from('#st-days i', { scaleY: 0, transformOrigin: 'bottom', duration: .7, ease: 'expo.out', stagger: .05 });
       gsap.from('#st-topics .track i', { scaleX: 0, transformOrigin: 'left', duration: .8, ease: 'expo.out', stagger: .06, delay: .15 });
     }

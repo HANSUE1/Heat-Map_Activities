@@ -277,7 +277,7 @@ class Times(unittest.TestCase):
         def boom(*a, **k):
             calls.append(1)
             raise common.urllib.error.URLError("reset")
-        with mock.patch.object(common.urllib.request, "urlopen", boom):
+        with mock.patch.object(common.urllib.request, "urlopen", boom), mock.patch.object(common.time, "sleep"):
             with self.assertRaises(common.urllib.error.URLError):
                 common.get("https://example.invalid", tries=3)
         self.assertEqual(len(calls), 3)
@@ -294,6 +294,27 @@ class History(unittest.TestCase):
                            {**base, "source": "gdelt", "source_id": "b", "event_time": "2026-11-28 09:30:00"}])
         self.assertEqual(collector.catch_up(con, now), (3, 4))
         con.close()
+
+    def test_history_month_is_fetched_once_per_run(self):
+        import collector
+        c = collector.Collector()
+        s = datetime(2026, 11, 1, tzinfo=timezone.utc)
+        job = ("usgs", s, datetime(2026, 11, 28, tzinfo=timezone.utc))  # the current month: never marked covered
+        real = store.connect
+        with mock.patch.object(collector.store, "connect", lambda: real(":memory:")), \
+             mock.patch.object(collector.ingest, "history_jobs", lambda *a: [job]):
+            c.request_history(date(2020, 1, 1))
+            self.assertEqual(list(c.queue), [job])
+            c.request_history(date(2019, 1, 1))  # queued already: not twice
+            self.assertEqual(list(c.queue), [job])
+            c.queue.clear()
+            c.retry_at[("usgs", "2026-11")] = 0  # as after a failure, once RETRY_S has passed
+            c.request_history(date(2020, 1, 1))
+            self.assertEqual(list(c.queue), [job])
+
+    def test_dedup_keeps_same_id_from_two_sources(self):
+        rows = [{"source": "rss-a", "source_id": "Flood"}, {"source": "rss-b", "source_id": "Flood"}, {"source": "rss-a", "source_id": "Flood"}]
+        self.assertEqual(len(common.dedup(rows)), 2)
 
     def test_history_jobs_skip_stored_months(self):
         con = store.connect(":memory:")
@@ -363,6 +384,15 @@ class Store(unittest.TestCase):
         self.assertEqual(sum(c[2] for c in cells), 2)  # 23:59:59 and 00:00:00 UTC are both Nov 21 in UTC+8
         with self.assertRaises(ValueError):
             self.f(tz="9999")
+
+    def test_hours_limits_the_range_to_the_last_hours(self):
+        now = datetime(2026, 11, 21, 6, tzinfo=timezone.utc)
+        with mock.patch.object(store, "datetime", wraps=datetime) as dt:
+            dt.now.return_value = now
+            lo, hi = store.utc_bounds(self.f(start="2026-11-20", end="2026-11-21", hours="24"))
+        self.assertEqual((lo, hi), ("2026-11-20 06:00:00", "2026-11-22 00:00:00"))  # not 2026-11-20 00:00
+        with self.assertRaises(ValueError):
+            self.f(hours="-1")
 
     def test_old_table_is_kept_and_new_columns_default(self):
         import sqlite3

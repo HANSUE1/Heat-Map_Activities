@@ -2,7 +2,7 @@
 python server.py [port] [--no-collect]  ->  http://localhost:8000
 
 GET /api/meta[?start=&end=]                    categories with counts (in the range, if given), first/last event time
-GET /api/heatmap?start=&end=&categories=&bbox=w,s,e,n&zoom=   [[lat, lng, count], ...]
+GET /api/heatmap?start=&end=&categories=&evidence=&bbox=w,s,e,n&zoom=[&hours=]   [[lat, lng, count], ...]
 GET /api/events  (same params)                 raw points, newest first, max 1000
 GET /api/status                                every feed's last pull, and history progress
 """

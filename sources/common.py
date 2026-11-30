@@ -2,6 +2,7 @@
 import html
 import re
 import ssl
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -28,6 +29,7 @@ def get(url, tries=3, headers=None, data=None):
         except (urllib.error.URLError, TimeoutError, ConnectionError):  # urlopen wraps DNS/reset/timeout in URLError
             if i == tries - 1:
                 raise
+        time.sleep(2 ** i)  # back off: an instant retry after a 429 or an overload is refused again
 
 
 def ts(dt):
@@ -50,7 +52,8 @@ def strip_html(s):
 
 
 def dedup(rows):
-    return list({r["source_id"]: r for r in rows if r}.values())  # one post can match several search words
+    # one post can match several search words. Keyed like the store: two outlets with the same headline are two rows.
+    return list({(r["source"], r["source_id"]): r for r in rows if r}.values())
 
 
 def noon(d):

@@ -8,8 +8,7 @@ const Intro = (() => {
   const root = document.documentElement, canvas = document.getElementById('field'), ctx = canvas.getContext('2d');
   const playing = root.classList.contains('intro');
   const STEP = 10, NAME_AT = 1250, END = 2900;  // px between LEDs; when the name shows; when the page takes over (ms)
-  const css = getComputedStyle(root), token = n => css.getPropertyValue(n).trim();
-  const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`)), CYAN = token('--cyan');
+  const CYAN = token('--cyan');  // token and BANDS: shared.js
   let W = 0, H = 0, s = 1, ox = 0, oy = 0, dots = [], cells = [], hot = [], features = null, base = null, lastDot = 0;
   let t0 = performance.now(), ended = !playing;
   const now = () => (playing ? performance.now() - t0 : 1e7);

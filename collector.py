@@ -18,13 +18,14 @@ import ingest
 import store
 
 AUTO_HISTORY = ("usgs", "eonet", "google-news")  # light enough to fetch on demand; gdelt and police stay CLI-only
+LIVE_WINDOW_DAYS = 30
+SLOW = {"police-": 3600, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900, "alerthub": 900, "acled": 6 * 3600}  # name prefix -> min seconds between pulls
+RETRY_S = 900  # a history month that failed is tried again at most this often
 
 
 def history_sources():
     """ACLED joins the on-demand history when an account is set: one request a month."""
     return AUTO_HISTORY + (("acled",) if os.environ.get("ACLED_EMAIL") and os.environ.get("ACLED_PASSWORD") else ())
-LIVE_WINDOW_DAYS = 30
-SLOW = {"police-": 3600, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900, "alerthub": 900, "acled": 6 * 3600}  # name prefix -> min seconds between pulls
 
 
 def utc_now():
@@ -50,6 +51,9 @@ class Collector:
         self.last_try = {}    # name -> monotonic time of the last attempt, for SLOW feeds
         self.queue = collections.deque()
         self.history = {"since": None, "done": 0, "total": 0, "failed": 0, "current": None}
+        # (source, 'YYYY-MM') -> monotonic time it may be fetched again. The current month is never marked covered (it keeps
+        # growing), so without this every map request re-queued it, and each finished month made the map ask again: a loop.
+        self.retry_at = {}
         self.wake = threading.Event()
         self.live_cycle = {"running": False, "next_at": None}
 
@@ -69,6 +73,8 @@ class Collector:
         while True:
             try:
                 self._live_once()
+                with self.lock:
+                    self.sources.pop("collector", None)  # a past failure is over: stop showing it
             except Exception as e:  # never let the thread die; the Sources tab shows the error
                 self.report("collector", "failed", None, f"{type(e).__name__}: {e}")
             with self.lock:
@@ -107,8 +113,16 @@ class Collector:
         finally:
             con.close()
         with self.lock:
-            self.queue = collections.deque(jobs)
-            self.history.update(since=since, done=0, total=len(jobs), failed=0)
+            jobs = [j for j in jobs if time.monotonic() >= self.retry_at.get((j[0], f"{j[1]:%Y-%m}"), 0)]
+            if not jobs:
+                return
+            for name, s, _ in jobs:  # queued or running: not again until it ends
+                self.retry_at[(name, f"{s:%Y-%m}")] = math.inf
+            if self.queue:  # still working: the older months join the end, newest first is kept
+                self.history.update(since=min(since, self.history["since"]), total=self.history["total"] + len(jobs))
+            else:
+                self.history.update(since=since, done=0, total=len(jobs), failed=0)
+            self.queue.extend(jobs)
         self.wake.set()
 
     def _history(self):
@@ -129,6 +143,8 @@ class Collector:
             with self.lock:
                 self.history["done"] += 1
                 self.history["failed"] += bool(err)
+                # fetched: not again this run (the live pulls keep the current month fresh); failed: retry later
+                self.retry_at[(name, f"{s:%Y-%m}")] = time.monotonic() + RETRY_S if err else math.inf
 
     def status(self):
         with self.lock:

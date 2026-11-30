@@ -126,8 +126,9 @@ static/            no build step, Leaflet + leaflet.heat, globe.gl (three.js) an
   countries.html   the 3D globe country picker (countries.css, countries.js)
   map.html         the map (app.css, app.js)
   base.css         design tokens, type and evidence marks shared by all three
+  shared.js        small helpers shared by all three: DOM, heat bands, dates, fetch (load it first)
   places.js        country search, borders and framing shared by all three
-  countries.geojson  Natural Earth 1:110m borders (public domain), trimmed to iso, name and shape
+  countries.geojson  Natural Earth 1:50m borders (public domain), trimmed to iso, name and shape
   fonts/           Oxanium, variable, Latin subset (SIL Open Font License, fonts/OFL.txt)
 ```
 
@@ -136,6 +137,7 @@ static/            no build step, Leaflet + leaflet.heat, globe.gl (three.js) an
 - The map page is the country report, dark: the map fills the window and three panels float on it: filters top left (topics and sourcing toggles), the reports on the right (newest 100 in view, each with place and type, the headline, time in UTC and its sourcing; view, Edit and Reset under the summary) and the legend bottom left. The masthead holds search, time range, Live and Sources. On phones the reports panel is a bottom sheet: swipe its header or use the chevron to go between peek, half and full height.
 - Count bubbles label only the 10 busiest areas in view; smaller rings show their count on hover. From zoom 6 the map draws events as dots instead of bubbles. In live mode, reports that arrived since the last refresh are marked New.
 - Chip and grid counts follow the selected date range.
+- `24h` is the last 24 hours (the API's `hours=24`), not the calendar day so far.
 - The design system is recorded in `DESIGN.md`.
 - After you change `store.py` or pull new code, restart `server.py`: it loads the category list once at start.
 

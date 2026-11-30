@@ -2,18 +2,11 @@
 // The globe: every country's land lit in dots, brighter where there were more reports in the last 7 days, with the
 // busiest places rising as light spikes and pulsing rings. Selecting a country (on the globe, in the list or by search)
 // swings the globe round to face it, dives in, and opens /map.html?country=<ISO>, its report.
-const $ = id => document.getElementById(id);
-const css = getComputedStyle(document.documentElement);
-const token = name => css.getPropertyValue(name).trim();
-const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));
 const CYAN = token('--cyan');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = matchMedia('(max-width: 640px)');
-const day = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const now = new Date();
-const range = { start: day(new Date(now - 6 * 864e5)), end: day(now), tz: String(now.getTimezoneOffset()) };
-const getJSON = url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.statusText)));
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const range = lastWeek();
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 document.querySelector('.scale-bands').append(...BANDS.map(c => { const i = el('i'); i.style.background = c; i.style.color = c; return i; }));
@@ -43,7 +36,7 @@ const shape = f => onGlobe.get(f.properties.iso) || f;
 const centre = f => { const [[s, w], [n, e]] = Places.bounds(f); return { lat: (s + n) / 2, lng: (w + e) / 2, span: Math.max(n - s, (e - w) * Math.cos((s + n) * Math.PI / 360)) }; };
 
 // ---- arriving: the page fades in out of deep space, the stars first, then the globe, then the instruments
-if (window.gsap && !reduced) {
+if (!calm()) {
   gsap.timeline({ defaults: { ease: 'expo.out' } })
     .from('.stage', { opacity: 0, duration: 1.4, ease: 'power2.out' })
     .from('.globe', { scale: .7, opacity: 0, duration: 2.2, clearProps: 'transform,opacity' }, .2)
@@ -106,7 +99,7 @@ function dive(f) {
   diving = true;
   const { iso, name } = f.properties;
   $('announce').textContent = `Opening the report for ${name}`;
-  if (!world || reduced || !window.gsap) return Places.go(iso);
+  if (!world || calm()) return Places.go(iso);
   const { lat, lng, span } = centre(f);
   hover = shape(f); repaint();
   world.controls().autoRotate = false;
@@ -160,7 +153,7 @@ Promise.all([Places.load(), getJSON(`/api/meta?${new URLSearchParams(range)}`)])
   peak = Math.max(1, ...counts.values());
   const total = [...counts.values()].reduce((s, n) => s + n, 0);
   $('status').textContent = `${counts.size} countries reporting · fire hotspots left out`;
-  if (window.gsap && !reduced) {  // the total rolls up like an LED counter
+  if (!calm()) {  // the total rolls up like an LED counter
     const o = { n: 0 };
     gsap.to(o, { n: total, duration: 1.6, ease: 'power3.out', onUpdate: () => { $('total').textContent = Math.round(o.n).toLocaleString(); } });
   } else $('total').textContent = total.toLocaleString();
@@ -206,7 +199,7 @@ Promise.all([Places.load(), getJSON(`/api/meta?${new URLSearchParams(range)}`)])
   }));
   const focus = features.find(f => f.properties.iso === (new URLSearchParams(location.search).get('focus') || '').toUpperCase());
   if (focus) setTimeout(() => dive(focus), reduced ? 0 : 1600);  // let the globe arrive, then dive
-  if (window.gsap && !reduced) gsap.from('#busiest li, #topics li', { opacity: 0, x: 14, duration: .5, ease: 'power2.out', stagger: .035, clearProps: 'all' });
+  if (!calm()) gsap.from('#busiest li, #topics li', { opacity: 0, x: 14, duration: .5, ease: 'power2.out', stagger: .035, clearProps: 'all' });
 }).catch(err => {
   $('status').textContent = `Could not load the counts: ${err.message}. Is server.py running?`;
   $('status').classList.add('error');

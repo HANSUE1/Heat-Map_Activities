@@ -153,8 +153,14 @@ def _refile(con):
                      for i, c, t, d in rows])
 
 
+_ready = set()  # files already in WAL mode with the current schema: later connections skip the setup
+
+
 def connect(path=None):
-    con = sqlite3.connect(path or DB_PATH, timeout=30)
+    path = path or DB_PATH
+    con = sqlite3.connect(path, timeout=30)
+    if path in _ready:  # the server connects once per request; WAL mode and the schema stay with the file
+        return con
     try:
         # WAL: the map server keeps reading while the collector writes, instead of failing with "database is locked".
         # Switching to it needs the file to itself and SQLite does not wait for that, so retry briefly (first start only).
@@ -170,6 +176,8 @@ def connect(path=None):
             con.commit()
         _migrate(con)
         con.executescript(SCHEMA)  # no-op once the tables exist
+        if path != ":memory:":  # every in-memory connection is a new, empty database
+            _ready.add(path)
         return con
     except BaseException:
         con.close()
@@ -226,14 +234,20 @@ def parse_filters(qs):
     w, s, e, n = (float(v) for v in one("bbox", "-180,-90,180,90").split(","))
     bbox = (max(w, -180.0), max(s, -90.0), min(e, 180.0), min(n, 90.0))
     zoom = min(max(int(one("zoom", "2")), 0), 20)
-    return {"start": start, "end": end, "tz": tz, "cats": cats, "evidence": evidence, "bbox": bbox, "zoom": zoom}
+    hours = int(one("hours", "0"))  # 24: only the last 24 hours of the days asked for, not "today since midnight"
+    if not 0 <= hours <= 24 * 366:
+        raise ValueError("hours out of range")
+    return {"start": start, "end": end, "tz": tz, "cats": cats, "evidence": evidence, "bbox": bbox, "zoom": zoom, "hours": hours}
 
 
 def utc_bounds(f):
-    """The viewer's local days [start 00:00, end+1 00:00) as UTC store times."""
+    """The viewer's local days [start 00:00, end+1 00:00) as UTC store times, starting no earlier than `hours` ago if given."""
     def at(d):
         return (datetime.combine(d, time()) + timedelta(minutes=f["tz"])).strftime("%Y-%m-%d %H:%M:%S")
-    return at(f["start"]), at(f["end"] + timedelta(days=1))
+    lo = at(f["start"])
+    if f.get("hours"):
+        lo = max(lo, (datetime.now(timezone.utc) - timedelta(hours=f["hours"])).strftime("%Y-%m-%d %H:%M:%S"))
+    return lo, at(f["end"] + timedelta(days=1))
 
 
 def _where(f):
