@@ -79,7 +79,8 @@ def parse_police(name, rows):
         except ValueError:  # Seattle writes REDACTED for sensitive offenses
             continue
         cat = crime_category(r.get(c["type"]))
-        if not cat or not lat or not lng or not r.get(c["time"]) or not r.get(c["id"]):  # 0,0 = not geocoded
+        # every city here is north of the equator and west of Greenwich: 0,0 and Seattle's -1,-1 mean not geocoded
+        if not cat or lat <= 0 or lng >= 0 or not r.get(c["time"]) or not r.get(c["id"]):
             continue
         local = datetime.fromisoformat(r[c["time"]][:19])
         if c.get("clock") and r.get(c["clock"]):

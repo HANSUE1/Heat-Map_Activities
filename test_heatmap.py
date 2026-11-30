@@ -54,7 +54,8 @@ class Parsers(unittest.TestCase):
     def test_police_converts_local_time_and_skips_ungeocoded(self):
         rows = [{"incident_id": "1", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "39.1", "longitude": "-77.1"},
                 {"incident_id": "2", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "0.0", "longitude": "0.0"},
-                {"incident_id": "3", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Rape", "latitude": "REDACTED", "longitude": "REDACTED"}]
+                {"incident_id": "3", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Rape", "latitude": "REDACTED", "longitude": "REDACTED"},
+                {"incident_id": "4", "start_date": "2026-11-26T18:12:00.000", "crimename2": "Robbery", "latitude": "-1.0", "longitude": "-1.0"}]
         (e,) = police.parse_police("montgomery-md", rows)
         self.assertEqual((e["source"], e["category"], e["event_time"]), ("police-montgomery-md", "crime.robbery", "2026-11-26 23:12:00"))
         dallas = {"servnumid": "9", "date1": "2026-07-26 00:00:00.0000000", "nibrs_crime_category": "ROBBERY",
@@ -137,6 +138,23 @@ class Social(unittest.TestCase):
         self.assertEqual(places.locate("Riot near Paris Hills and New York City"), (40.71, -74.0, "name", "New York City"))
         self.assertIsNone(places.locate("protest in paris today"))  # lowercase names are not matched
         self.assertIsNone(places.locate("Big earthquake", "geo:95.0,10.0"))  # out-of-range coords ignored
+
+    def test_locate_skips_a_name_inside_a_longer_one(self):
+        places._gazetteer["mexico"] = places._gazetteer["hermosa"] = (30_000, 15.0, 120.7, "Mexico")
+        self.assertIsNone(places.locate("Storm hits New Mexico"))
+        self.assertIsNone(places.locate("Quake near Hermosa Beach"))
+
+    def test_gazetteer_keeps_a_region_name_only_in_its_country(self):
+        row = lambda name, cc: "\t".join(["1", name, name, "", "1.0", "2.0", "", "", cc] + [""] * 5 + ["30000"]) + "\n"
+        import os, tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+            f.write(row("Albania", "CO") + row("Singapore", "SG") + row("Lebanon", "US") + row("Washington", "US"))
+        try:
+            with mock.patch.object(places, "GEONAMES_FILE", f.name):
+                gaz = places._load_gazetteer()
+        finally:
+            os.remove(f.name)
+        self.assertEqual(sorted(gaz), ["singapore", "washington"])  # Albania (Colombia), Lebanon (Tennessee) dropped
 
     def test_mastodon_strips_html_and_drops_unplaced(self):
         statuses = [{"uri": "u1", "url": "https://m.s/@a/1", "created_at": "2026-11-27T10:00:00.000Z",
