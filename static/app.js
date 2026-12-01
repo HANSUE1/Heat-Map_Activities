@@ -132,6 +132,8 @@ function setCollapsed(c) {
 $('toggle').addEventListener('click', () =>
   setCollapsed(phone.matches ? sheet() !== 'peek' : !$('panel').classList.contains('collapsed')));
 setCollapsed(phone.matches);
+// crossing the phone width (a rotated tablet, a resized window): drop the other layout's fold, which would hide the feed
+phone.addEventListener('change', () => { $('panel').classList.remove('collapsed'); setCollapsed(phone.matches); });
 // swipe the sheet's header up or down to change its height; a short touch is left to the buttons in it
 let dragFrom = null;
 $('panel').querySelector('.bar').addEventListener('pointerdown', e => { if (phone.matches) dragFrom = e.clientY; });

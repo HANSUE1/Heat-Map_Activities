@@ -215,7 +215,30 @@ def alert_category(event):
         return "disaster.flood"
     if "fire" in e:
         return "disaster.wildfire"
+<<<<<<< HEAD
+    return "disaster.storm" if any(w in e for w in NWS_STORM_WORDS) else "disaster.other"
+
+
+def parse_nws(fc):
+    for f in fc["features"]:
+        g, p = f["geometry"], f["properties"]
+        # shortcut: zone-only alerts (most watches/advisories) have no shape; each zone needs its own request.
+        if not g:
+            continue
+        lng, lat = centroid(g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"][0][0])
+        until = p.get("ends") or p.get("expires")
+        yield {
+            "source": "nws", "source_id": p["id"], "category": nws_category(p["event"]),
+            "event_time": iso(p["sent"]), "time_kind": "issued", "lat": lat, "lng": lng, "located": "area",
+            "title": p.get("headline") or p["event"], "place": p.get("areaDesc"), "country": "United States",
+            "severity": join(p["event"], p.get("severity"), p.get("certainty")),
+            "detail": join(f"Until {iso(until)} UTC" if until else None,
+                           (p.get("description") or "").replace("\n", " ")[:600]),
+            "actors": p.get("senderName"), "url": f.get("id"),
+        }
+=======
     return "disaster.storm" if any(w in e for w in ALERT_STORM_WORDS) else "disaster.other"
+>>>>>>> c5415a7017457ce62640f238e928f7d860cb2249
 
 
 # ---- EMSC (European-Mediterranean Seismological Centre) ----------------------------

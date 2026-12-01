@@ -403,6 +403,26 @@ class History(unittest.TestCase):
         self.assertIn(("eonet", "2026-10"), months)
         self.assertNotIn(("usgs", "2026-10"), months)
 
+    def test_history_jobs_fetch_whole_months(self):
+        # a mid-month start must not fetch half a month and then mark the whole month covered
+        con = store.connect(":memory:")
+        jobs = ingest.history_jobs(con, datetime(2026, 8, 15, tzinfo=timezone.utc), ["usgs"])
+        con.close()
+        self.assertEqual(jobs[-1][1], datetime(2026, 8, 1, tzinfo=timezone.utc))
+
+    def test_env_file_fills_unset_variables_only(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, ".env")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("# comment\nHM_TEST_A=one\nHM_TEST_B = 'two'\n\nHM_TEST_C=three\n")
+            with mock.patch.dict(os.environ, {"HM_TEST_C": "set"}):
+                ingest.load_env(path)
+                self.assertEqual((os.environ["HM_TEST_A"], os.environ["HM_TEST_B"], os.environ["HM_TEST_C"]),
+                                 ("one", "two", "set"))
+            ingest.load_env(os.path.join(d, "missing"))  # no file: nothing happens
+
     def test_months_newest_first_clipped_to_since(self):
         utc = timezone.utc
         w = list(ingest.months(datetime(2025, 12, 15, tzinfo=utc), datetime(2026, 2, 10, 12, tzinfo=utc)))

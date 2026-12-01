@@ -2,4 +2,10 @@ events.db*
 __pycache__/
 places-ph.txt
 .impeccable/review/
+<<<<<<< HEAD
+.env
+=======
 events-backup-*.db
+>>>>>>> d3561d495392b3e4d3e7f458bbd50e6807ee178e
+
+*.db

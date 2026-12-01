@@ -17,15 +17,19 @@ addEventListener('resize', frame);
 
 const cells = {};
 let peak = 1, shown = 'all';
+// 'lat,lng' -> count over these levels' heat cells
+function sumCells(levels) {
+  const sum = new Map();
+  for (const ev of levels) for (const [lat, lng, n] of cells[ev]) { const k = `${lat},${lng}`; sum.set(k, (sum.get(k) || 0) + n); }
+  return sum;
+}
 function show(step) {
   shown = step;
   for (const b of document.querySelectorAll('.level')) b.setAttribute('aria-pressed', String(b.dataset.step === step));
   $('strip-caption').textContent = NAMES[step];
   if (!cells.official) return;
-  const sum = new Map();
-  for (const ev of step === 'all' ? LEVELS : [step]) for (const [lat, lng, n] of cells[ev]) { const k = `${lat},${lng}`; sum.set(k, (sum.get(k) || 0) + n); }
   // scaled to the busiest cell with every level on, so a thin level looks as thin as it is
-  heat.setLatLngs([...sum].map(([k, n]) => [...k.split(',').map(Number), Math.log1p(n) / peak]));
+  heat.setLatLngs([...sumCells(step === 'all' ? LEVELS : [step])].map(([k, n]) => [...k.split(',').map(Number), Math.log1p(n) / peak]));
 }
 document.querySelectorAll('.level').forEach(b => b.addEventListener('click', () => show(b.dataset.step)));
 
@@ -69,9 +73,7 @@ getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
   const zoom = String(Math.max(2, Math.round(map.getZoom())));
   const got = await Promise.all(LEVELS.map(ev => getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom, evidence: ev })}`)));
   LEVELS.forEach((ev, i) => { cells[ev] = got[i]; });
-  const all = new Map();
-  for (const ev of LEVELS) for (const [lat, lng, n] of cells[ev]) { const k = `${lat},${lng}`; all.set(k, (all.get(k) || 0) + n); }
-  peak = Math.log1p(Math.max(1, ...all.values()));
+  peak = Math.log1p(Math.max(1, ...sumCells(LEVELS).values()));
   show(shown);
 }).catch(() => {
   $('total').textContent = 'No';
