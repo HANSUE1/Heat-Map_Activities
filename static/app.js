@@ -76,6 +76,7 @@ L.polyline([...meridians, ...parallels], { pane: 'graticule', interactive: false
 map.createPane('lamp').style.zIndex = 430;  // over the heat, under the place names (450) and the dots and bubbles
 const lamp = L.marker([0, 0], { pane: 'lamp', interactive: false, keyboard: false,
                                 icon: L.divIcon({ className: 'lamp', html: '<i></i>', iconSize: [280, 280] }) });
+let popupOpen = false;  // set by the popupopen/popupclose handlers below
 const lampOn = at => { lamp.setLatLng(at).addTo(map); document.body.classList.add('lamp-on'); };
 // with a popup open the lamp goes back to the popup's place (lamp.home) instead of out
 const lampOff = () => { if (popupOpen) { lamp.setLatLng(lamp.home); return; } lamp.remove(); document.body.classList.remove('lamp-on'); };
@@ -297,6 +298,8 @@ function updateCounts(force) {
 }
 
 async function load(live = false) {
+  // the border's fitBounds can fire moveend before /api/meta built the layers: loading then flashed "No topics selected"
+  if (!document.querySelector('#cats input')) return;
   const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value), evs = evidenceOn();
   updateSummary();
   const id = ++seq;
@@ -457,20 +460,13 @@ async function pollStatus() {
 }
 
 // ---- layers: topic chips (what happened), evidence chips (how we know), and the full grid under "Edit"
-// The evidence mark: solid official, ring headline, dashed ring coded news, small ring social post.
-function evMark(ev, c) {
-  const m = el('span', { className: 'ev' });
-  m.dataset.ev = ev;
-  if (c) m.style.setProperty('--c', c);
-  return m;
-}
 function dotStyle(e) {
   const c = color(e.category), ground = token('--ground');
-  return { official: { radius: 5, weight: 1.5, color: ground, fillColor: c, fillOpacity: .95 },
-           headline: { radius: 5, weight: 2, color: c, fillColor: ground, fillOpacity: .7 },
-           coded: { radius: 5, weight: 2, color: c, dashArray: '3 2', fillColor: c, fillOpacity: .15 },
-           social: { radius: 3.5, weight: 1.5, color: c, fillColor: ground, fillOpacity: .5 } }[e.evidence]
-         || { radius: 5, weight: 1.5, color: ground, fillColor: c, fillOpacity: .95 };
+  const styles = { official: { radius: 5, weight: 1.5, color: ground, fillColor: c, fillOpacity: .95 },
+                   headline: { radius: 5, weight: 2, color: c, fillColor: ground, fillOpacity: .7 },
+                   coded: { radius: 5, weight: 2, color: c, dashArray: '3 2', fillColor: c, fillOpacity: .15 },
+                   social: { radius: 3.5, weight: 1.5, color: c, fillColor: ground, fillOpacity: .5 } };
+  return styles[e.evidence] || styles.official;
 }
 const numCell = ev => { const n = el('span', { className: 'n num' }); n.dataset.ev = ev; return n; };  // dataset is read-only, so not via el()
 const topicInputs = t => [...document.querySelectorAll(`#cats .group[data-topic="${t}"] input`)];
@@ -674,10 +670,11 @@ Places.load().then(f => {
   map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, panel.height + 16] }
                                                  : { padding: [32, 32] });
   countryStatus(f);
+  // counted once, "Today" went stale on a page left open (and wrong after midnight): recount every 5 minutes
+  setInterval(() => { if (!document.hidden) countryStatus(f); }, 5 * LIVE_MS);
 });
 
 // ---- live: re-pull the view and the layer counts on a timer
-let popupOpen = false;
 const setLive = () => { $('live').dataset.state = popupOpen || document.hidden ? 'paused' : 'live';
                         $('live').textContent = popupOpen ? 'Paused' : 'Live'; };
 // body.popup-open: on phones the scale strip steps aside so it can't cover the popup

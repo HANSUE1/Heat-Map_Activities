@@ -35,6 +35,14 @@ const lastWeek = () => { const now = new Date(); return { start: day(new Date(no
 const getJSON = url => fetch(url).then(r => r.ok ? r.json()
   : r.json().then(b => b.error || r.statusText, () => r.statusText).then(msg => Promise.reject(new Error(msg))));
 
+// The evidence mark: solid official, ring headline, dashed ring coded news, small ring social post (base.css .ev).
+function evMark(ev, c) {
+  const m = el('span', { className: 'ev' });
+  m.dataset.ev = ev;
+  if (c) m.style.setProperty('--c', c);
+  return m;
+}
+
 // a wire dateline: the place in capitals (its first part only: alerts can name 20 provinces), else the country
 function dateline(e) {
   const first = (e.place || '').split(/[,;]| - /)[0].trim();

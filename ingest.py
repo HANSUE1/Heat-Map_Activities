@@ -33,7 +33,6 @@ HISTORY = {  # source -> pull of one past window [start, end)
 }
 
 
-<<<<<<< HEAD
 def load_env(path):
     """KEY=value lines of a .env file into os.environ (as .env.example says). Variables already set win."""
     try:
@@ -49,19 +48,11 @@ def load_env(path):
 load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 
-def live_jobs(days, gdelt_hours, min_mag, police_days=None):
-    """(jobs, skipped): name -> fetch for every live source, and name -> why it is off. Slowest last.
-    Police portals lag about a week, so they look back at least 14 days."""
+def live_jobs(days, gdelt_hours, min_mag):
+    """(jobs, skipped): name -> fetch for every live source, and name -> why it is off. Slowest last."""
     env = os.environ.get
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=days)
-    police_start = end - timedelta(days=police_days or max(days, 14))
-=======
-def live_jobs(days, gdelt_hours, min_mag):
-    """(jobs, skipped): name -> fetch for every live source, and name -> why it is off. Slowest last."""
-    end = datetime.now(timezone.utc)
-    start = end - timedelta(days=days)
->>>>>>> c5415a7017457ce62640f238e928f7d860cb2249
     jobs = {
         "usgs": lambda: fetch_usgs(start, end, min_mag),
         "emsc": lambda: fetch_emsc(start, end, min_mag),

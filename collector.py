@@ -141,7 +141,6 @@ class Collector:
         self.wake.set()
 
     def _history(self):
-        con = store.connect()
         while True:
             with self.lock:
                 job = self.queue.popleft() if self.queue else None
@@ -151,8 +150,12 @@ class Collector:
                 self.wake.clear()
                 continue
             name, s, e = job
-            try:
-                err = ingest.fetch_month(con, name, s, e, self.min_mag)
+            try:  # a connection per month: a store that fails to open must not end this thread for good
+                con = store.connect()
+                try:
+                    err = ingest.fetch_month(con, name, s, e, self.min_mag)
+                finally:
+                    con.close()
             except Exception as ex:
                 err = str(ex)
             with self.lock:

@@ -45,9 +45,7 @@ function renderWire(events, labels, colors) {
   $('wire').replaceChildren(...items.map(e => {
     const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
     kind.style.color = colors[e.category.split('.')[0]];
-    const mark = el('span', { className: 'ev' });
-    mark.dataset.ev = e.evidence;
-    mark.style.setProperty('--c', colors[e.category.split('.')[0]]);
+    const mark = evMark(e.evidence, colors[e.category.split('.')[0]]);
     return el('li', {}, el('a', { href: `/map.html`, className: 'wire-item' },
       el('span', { className: 'slug' }, `${dateline(e)} · `, kind),
       el('span', { className: 'headline', textContent: e.title || labels[e.category] }),
