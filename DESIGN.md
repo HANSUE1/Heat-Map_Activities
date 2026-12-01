@@ -108,7 +108,7 @@ components:
 
 **Creative North Star: "The chart kept on night watch"**
 
-The map is a chart read through a long shift in a dim room. The table is warm black, the chart paper is read at night, and one lamp (red, like a chart-room light that spares dark-adapted eyes) lights only what needs the eye: focus, the current page, today, and the place of the report under the pointer. Everything else stays at night level. Density is warm light on the chart, brighter where more was reported.
+The map is a chart read through a long shift in a dim room. The table is warm black, the chart paper is read at night, and one lamp (red, like a chart-room light that spares dark-adapted eyes) lights only what needs the eye: focus, the current page, today, and the place of the report under the pointer. Everything else stays dim. Density is warm light on the chart, brighter where more was reported.
 
 It replaced the night console (neon LED glow and Oxanium, November 2026), which had become the category's dark dashboard with glowing edges. The working screens read as a standard product of their category: a top bar, a filter rail, the chart, a reports column. The world contributes type, palette, density and one move, the lamp; it never supplies the layout or the controls.
 
@@ -116,7 +116,6 @@ It replaced the night console (neon LED glow and Oxanium, November 2026), which 
 - One light: the lamp red is the only thing that ever looks lit; nothing glows for decoration.
 - Warm black ground, chart-paper ink at three levels, hairline rules, a 15-degree graticule.
 - One type family (Atkinson Hyperlegible Next), its Mono for times, counts and coordinates.
-- Night level: one control darkens every page for rooms kept dark.
 - Calm: no intro, no pulses, no marquee. Motion only answers the user or new data.
 
 ## Colors
@@ -170,7 +169,7 @@ Warm, low-blue and low-luminance: a palette chosen for a dark-adapted eye, with 
 ## Layout
 
 The working pages are a chart table in columns on an 8 px cell: every gap and padding is a multiple of 8.
-- **Top bar** (56 px, both pages): mark and name, Live map, then page tools: time range, Night level, Live, sources.
+- **Top bar** (56 px, both pages): mark and name, Live map, then page tools: time range, Live, sources.
 - **Map page:** a grid of rail (288 px), chart (fluid) and reports column (400 px). Below 1180 px: 240 / fluid / 340. On phones the chart fills the screen, the rail becomes one sideways strip over it, and the reports become a bottom sheet (peek, half, full).
 - **Landing:** the week drawn as a chart of the Philippines behind the headline (equirectangular, land in dots, a 5-degree graticule, the lamp on the busiest place), then the newest reports in one still row, the sourcing levels under a large night chart, a close and the footer, 1320 px wide at most.
 
@@ -194,7 +193,6 @@ Square-ish: 6 px on controls, 8 px on panels, popups and sheets, 4 px on tags an
 - **The lamp (map):** a warm pool of light, 280 px, on the report's place with a 20 px lamp-red ring at its centre, over the heat and under the place names; heat, dots and bubbles dim to 55% while it is on. It follows the pointer on rows and dots and stays on an open popup.
 - **Count bubbles:** dark discs ringed in Ink 2 with the count; the lamp fills the one under the pointer.
 - **Status (country report):** level in its colour (Surging lamp red, Rising amber, Steady sage, Easing Ink 2, Quiet unlit), three counts, the week as solid columns at one scale with today in lamp red, topic rows with thin share lines.
-- **Night level:** a range control (0.4 to 1) in the top bar that sets `--night`; a fixed black layer over the page takes the rest. Kept per browser.
 - **Chart:** Esri's dark grey canvas warmed and darkened by a CSS filter, the graticule every 30 by 15 degrees, heat and dots added with the screen blend.
 
 ## Do's and Don'ts

@@ -35,7 +35,6 @@
   --cell: 8px;                                                                 /* every gap and padding is a multiple */
   --r-ctl: 6px;  --r-card: 8px;  --r-sheet: 8px;  --r-pill: 999px;
   --lift: 0 16px 40px -16px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4);   /* panels that float over the chart */
-  --night: 1;                                                                  /* Night level: 1 full, lower is darker (shared.js) */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ground); }
@@ -53,10 +52,6 @@ input { caret-color: var(--lamp); }
 ::placeholder { color: var(--ink-3); opacity: 1; }
 .num { font-variant-numeric: tabular-nums lining-nums; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* Night level: one custom property lays darkness over the whole page, for rooms kept dark. Nothing is re-rendered. */
-html::after { content: ""; position: fixed; inset: 0; z-index: 99999; pointer-events: none; background: #000;
-              opacity: calc((1 - var(--night)) * .9); }
 
 /* a status dot: --c sets the colour; .off is unlit. Flat: on this chart only the lamp gives light. */
 .led { --c: var(--ink-3); display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c); }
@@ -96,18 +91,6 @@ html::after { content: ""; position: fixed; inset: 0; z-index: 99999; pointer-ev
 .btn.ghost { background: transparent; }
 .btn svg { width: 16px; height: 16px; }
 
-/* the Night level dimmer in the top bar */
-.dimmer { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
-.dimmer input { width: 96px; height: 24px; margin: 0; background: none; accent-color: var(--ink-2); cursor: pointer;
-                -webkit-appearance: none; appearance: none; }
-.dimmer input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--rule-2); }
-.dimmer input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--rule-2); }
-.dimmer input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
-                                      background: var(--ink); border: 0; }
-.dimmer input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); border: 0; }
-.dimmer input:focus-visible { outline-offset: 4px; }
-
-@media (max-width: 640px) { .dimmer { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

@@ -368,7 +368,7 @@ const jobEvidence = n => n === 'gdelt' ? 'coded' : ['google-news', 'news-feeds']
   : SOCIAL_JOBS.includes(n) ? 'social' : 'official';
 const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines', acled: 'ACLED conflict events' };
 let acledCredited = false;  // ACLED's terms ask for a credit on the map itself
-let status = null, historyDone = -1, lastHistoryRefresh = 0;
+let status = null, historyDone = -1, lastHistoryRefresh = 0, wasPulling = false;
 
 function renderSources(st) {
   if (!acledCredited && ((st.sources || {}).acled || {}).state === 'ok') {  // no sources when not collecting
@@ -455,6 +455,10 @@ async function pollStatus() {
       load();
     }
     historyDone = h.done;
+    // a live pull just ended (the server pulls every feed on start): show its reports now, not at the next 60 s tick
+    const pulling = Boolean(status.live && status.live.running);
+    if (wasPulling && !pulling && !popupOpen && !document.hidden) { clearTimeout(timer); load(true); }
+    wasPulling = pulling;
   } catch { /* keep the last status on screen */ }
   const busy = status && status.collecting && (status.live.running || (status.history.total && status.history.done < status.history.total));
   setTimeout(pollStatus, busy ? 3000 : 15000);

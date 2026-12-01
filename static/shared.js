@@ -16,21 +16,6 @@ const utc = t => new Date(t.replace(' ', 'T') + 'Z');
 const tzParam = () => String(new Date().getTimezoneOffset());
 const lastWeek = () => { const now = new Date(); return { start: day(new Date(now - 6 * 864e5)), end: day(now), tz: tzParam() }; };
 
-// Night level: one custom property darkens the whole page (base.css html::after), for rooms kept dark. Kept per browser.
-(() => {
-  let saved = 1;
-  try { saved = Math.min(1, Math.max(.4, parseFloat(localStorage.getItem('night')) || 1)); } catch (e) { /* storage off: full level */ }
-  document.documentElement.style.setProperty('--night', saved);
-  for (const input of document.querySelectorAll('.dimmer input')) {
-    input.value = saved;
-    input.addEventListener('input', () => {
-      document.documentElement.style.setProperty('--night', input.value);
-      try { localStorage.setItem('night', input.value); } catch (e) { /* not kept, still applied */ }
-    });
-  }
-})();
-
-
 // the API answers errors as {"error": "..."}: reject with that message, else the HTTP status text
 const getJSON = url => fetch(url).then(r => r.ok ? r.json()
   : r.json().then(b => b.error || r.statusText, () => r.statusText).then(msg => Promise.reject(new Error(msg))));

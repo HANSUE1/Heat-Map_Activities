@@ -4,7 +4,7 @@
 html, body.desk { height: 100%; }
 body.desk { display: flex; flex-direction: column; overflow: hidden; }
 
-/* ---- top bar extras: search, time range, Night level, live, sources ---- */
+/* ---- top bar extras: search, time range, live, sources ---- */
 .when { position: relative; margin-left: auto; }
 .seg { display: flex; border: 1px solid var(--rule-2); border-radius: var(--r-ctl); overflow: hidden; }
 .seg button { min-height: 34px; padding: 0 12px; border: 0; border-right: 1px solid var(--rule); background: none; color: var(--ink-2);

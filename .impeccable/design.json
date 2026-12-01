@@ -365,12 +365,6 @@
       "size": "280px",
       "ring": "20px, 2px #ff5a3c",
       "dimRest": "0.55"
-    },
-    "nightLevel": {
-      "property": "--night",
-      "min": 0.4,
-      "max": 1,
-      "overlay": "fixed #000 at (1 - night) * 0.9"
     }
   },
   "components": [
@@ -407,12 +401,11 @@
   ],
   "narrative": {
     "northStar": "The chart kept on night watch",
-    "overview": "The map is a chart read through a long shift in a dim room. The table is warm black, the chart paper is read at night, and one lamp (red, like a chart-room light that spares dark-adapted eyes) lights only what needs the eye: focus, the current page, today, and the place of the report under the pointer. Everything else stays at night level. Density is warm light on the chart, brighter where more was reported.\n\nIt replaced the night console (neon LED glow and Oxanium, November 2026), which had become the category's dark dashboard with glowing edges. The working screens read as a standard product of their category: a top bar, a filter rail, the chart, a reports column. The world contributes type, palette, density and one move, the lamp; it never supplies the layout or the controls.",
+    "overview": "The map is a chart read through a long shift in a dim room. The table is warm black, the chart paper is read at night, and one lamp (red, like a chart-room light that spares dark-adapted eyes) lights only what needs the eye: focus, the current page, today, and the place of the report under the pointer. Everything else stays dim. Density is warm light on the chart, brighter where more was reported.\n\nIt replaced the night console (neon LED glow and Oxanium, November 2026), which had become the category's dark dashboard with glowing edges. The working screens read as a standard product of their category: a top bar, a filter rail, the chart, a reports column. The world contributes type, palette, density and one move, the lamp; it never supplies the layout or the controls.",
     "keyCharacteristics": [
       "One light: the lamp red is the only thing that ever looks lit; nothing glows for decoration.",
       "Warm black ground, chart-paper ink at three levels, hairline rules, a 15-degree graticule.",
       "One type family (Atkinson Hyperlegible Next), its Mono for times, counts and coordinates.",
-      "Night level: one control darkens every page for rooms kept dark.",
       "Calm: no intro, no pulses, no marquee. Motion only answers the user or new data."
     ],
     "rules": [

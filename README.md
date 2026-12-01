@@ -13,7 +13,7 @@ python server.py     # open http://localhost:8000
   reports in a row, and a strip map of each sourcing level.
 - `/map.html` is the map, framed on the Philippines with its border outlined. The reports column opens with the
   status of the country: today's report activity against the week's average, reports per day and per topic. Pointing
-  at a report lights its place on the map. The Night level control in the top bar darkens the page for dim rooms.
+  at a report lights its place on the map.
 
 The area kept is set in `region.py`: Philippine land, plus the sea inside PAGASA's Philippine Area of Responsibility
 (PAR), without other countries' land (southern Taiwan and northern Sabah fall inside PAR). Every pull drops reports
@@ -112,7 +112,7 @@ collector.py       background threads in server.py: live pulls and history on re
 static/            no build step, Leaflet + leaflet.heat from a CDN
   index.html       landing page (landing.css, landing.js; field.js draws the week as a chart)
   map.html         the map (app.css, app.js)
-  base.css         design tokens, type, evidence marks and the Night level
+  base.css         design tokens, type and evidence marks
   shared.js        small helpers: DOM, heat bands, dates, fetch (load it first)
   places.js        the Philippines' border, for framing, status and the landing chart
   countries.geojson  Natural Earth 1:50m borders (public domain): the Philippines and its neighbours
