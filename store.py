@@ -37,21 +37,13 @@ CATEGORIES = {
     "crime.sexual": "Sexual assault",
     "crime.kidnapping": "Kidnapping / trafficking",
     "crime.robbery": "Robbery",
-    "crime.burglary": "Burglary",
-    "crime.theft": "Theft",
-    "crime.vehicle_theft": "Vehicle theft",
-    "crime.fraud": "Fraud / forgery",
-    "crime.vandalism": "Vandalism / arson",
-    "crime.drugs": "Drugs",
-    "crime.weapons": "Weapons offense",
     "crime.arrest": "Arrest / detention",
-    "crime.other": "Other crime",
     "news.other": "Other news",  # headlines with no crisis word that name a place: politics, business, sport...
 }
 
 # Evidence, most to least reliable -> label. Set from the source on every upsert (evidence_of), never by the source module.
 EVIDENCE = {
-    "official": "Official & measured",  # agencies, sensors, police records, ACLED's curated events
+    "official": "Official & measured",  # agencies, sensors, ACLED's curated events
     "headline": "News headline",        # Google News and outlet feeds, filed by a word in the headline
     "coded": "Machine-coded news",      # GDELT: events a program read out of news articles
     "social": "Social post",            # public posts, filed by a word in the post
@@ -151,7 +143,7 @@ def _refile(con):
     con.execute("UPDATE events SET category = 'unrest.riot' WHERE category = 'unrest.protest' AND "
                 "((source = 'gdelt' AND detail LIKE 'Coded as: Violent protest or riot%') OR "
                 "(source = 'acled' AND severity IN ('Violent demonstration', 'Mob violence')))")
-    fallback = {"disaster": "disaster.other", "unrest": "unrest.protest", "crime": "crime.other"}
+    fallback = {"disaster": "disaster.other", "unrest": "unrest.protest", "crime": "crime.violent"}
     rows = con.execute("SELECT rowid, category, title, detail FROM events "
                        "WHERE category LIKE 'headline.%' OR category LIKE 'social.%'").fetchall()
     con.executemany("UPDATE events SET category = ? WHERE rowid = ?",

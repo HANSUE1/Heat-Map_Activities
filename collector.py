@@ -1,7 +1,7 @@
 """Background data collection for server.py, so the map fills itself:
 
 - live: on start, catch up from the newest stored event, then pull every few minutes. Each feed runs on its own
-  thread and schedule: earthquakes and US alerts more often, slow-changing feeds (police portals, GVP, FIRMS) less,
+  thread and schedule: earthquakes more often, slow-changing feeds (GVP, FIRMS, ACLED) less,
   and a slow pull never holds up the others.
 - history: when the map asks for dates older than the live window, fetch those months (USGS, EONET,
   Google News), newest month first. Months already stored are skipped, so this runs once per month.
@@ -18,11 +18,10 @@ from datetime import date, datetime, timedelta, timezone
 import ingest
 import store
 
-AUTO_HISTORY = ("usgs", "eonet", "google-news")  # light enough to fetch on demand; gdelt and police stay CLI-only
+AUTO_HISTORY = ("usgs", "eonet", "google-news")  # light enough to fetch on demand; gdelt stays CLI-only
 LIVE_WINDOW_DAYS = 30
-# name prefix -> seconds between pulls; others every `every_min`. USGS/EMSC/NWS update within minutes of an event.
-EVERY_S = {"usgs": 120, "emsc": 120, "nws": 120,
-           "police-": 3600, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900, "alerthub": 900, "acled": 6 * 3600}
+# name prefix -> seconds between pulls; others every `every_min`. USGS and EMSC update within minutes of a quake.
+EVERY_S = {"usgs": 120, "emsc": 120, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900, "alerthub": 900, "acled": 6 * 3600}
 TICK_S = 30  # how often the live thread starts the pulls that are due
 RETRY_S = 900  # a history month that failed is tried again at most this often
 
@@ -91,7 +90,7 @@ class Collector:
             days, hours = catch_up(con, utc_now())
         finally:
             con.close()
-        jobs, skipped = ingest.live_jobs(days, hours, self.min_mag, police_days=max(days, 14))  # police lags ~1 week
+        jobs, skipped = ingest.live_jobs(days, hours, self.min_mag)
         for name, why in skipped.items():
             self.report(name, "off", None, why)
         for name, job in jobs.items():

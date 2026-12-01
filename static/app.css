@@ -5,7 +5,6 @@ html, body.desk { height: 100%; }
 body.desk { display: flex; flex-direction: column; overflow: hidden; }
 
 /* ---- top bar extras: search, time range, Night level, live, sources ---- */
-.masthead .find { flex: 0 1 320px; }
 .when { position: relative; margin-left: auto; }
 .seg { display: flex; border: 1px solid var(--rule-2); border-radius: var(--r-ctl); overflow: hidden; }
 .seg button { min-height: 34px; padding: 0 12px; border: 0; border-right: 1px solid var(--rule); background: none; color: var(--ink-2);
@@ -288,7 +287,6 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 /* ---- narrower desktops: thinner columns; the search wraps under the name ---- */
 @media (max-width: 1180px) {
   .masthead { flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px; }
-  .masthead .find { order: 9; flex: 1 1 100%; }
   .desk-body { grid-template-columns: 240px minmax(0, 1fr) 340px; --gap: 12px; }
   #cats { left: calc(240px + var(--gap)); }
   .pop-panel { top: 112px; }
@@ -298,7 +296,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 @media (max-width: 640px) {
   .masthead { gap: 8px; padding: 8px 12px; }
   .wordmark { font-size: 15px; }
-  .health-label, .nav { display: none; }  /* the place line links to the globe */
+  .health-label, .nav { display: none; }  /* the wordmark links to the landing */
   .when { order: 10; flex: 1 1 100%; margin: 0; }
   .seg button { flex: 1; }
   .dates { left: 0; right: 0; width: auto; }
