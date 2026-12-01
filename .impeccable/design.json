@@ -354,13 +354,10 @@
       "ease": "cubic-bezier(.16, 1, .3, 1)",
       "hover": ".15s",
       "lamp-in": ".25s",
-      "page-settle": ".4s",
-      "leave-fade": ".3s",
-      "globe-turn": "700ms"
+      "page-settle": ".4s"
     },
     "breakpoints": {
       "phone": "640px",
-      "globe-narrow": "1100px",
       "desk-narrow": "1180px"
     },
     "lamp": {

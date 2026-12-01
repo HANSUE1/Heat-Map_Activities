@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0d0a09">
-<title>Live map · Event Heat Map</title>
+<title>Live map · Event Heat Map Philippines</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%230d0a09'/%3E%3Ccircle cx='10' cy='10' r='6' fill='none' stroke='%23948376' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='2.6' fill='%23ff5a3c'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/AtkinsonHyperlegibleNext.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -18,22 +18,13 @@
   <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
   <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
   <symbol id="i-external" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
-  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
 </svg>
 
 <header class="masthead">
   <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Event Heat Map</a>
   <nav class="nav" aria-label="Pages">
     <a href="/map.html" aria-current="page">Live map</a>
-    <a href="/countries.html">Globe</a>
   </nav>
-  <form class="find" role="search" id="find">
-    <label class="sr" for="q">Search a country</label>
-    <svg class="find-icon" aria-hidden="true"><use href="#i-search"/></svg>
-    <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"
-           autocomplete="off" spellcheck="false" placeholder="Go to a country">
-    <ul id="q-list" role="listbox" aria-label="Countries" hidden></ul>
-  </form>
   <div class="when">
     <div class="seg" role="group" aria-label="Time range">
       <button type="button" data-days="1" aria-pressed="false">24h</button>
@@ -96,15 +87,14 @@
     </header>
     <div id="body">
       <div class="wire-meta">
-        <p class="place-bar" id="place-bar"><span id="place-name">Whole world</span>
-          <a href="/countries.html" id="place-change">Pick on the globe</a></p>
+        <p class="place-bar" id="place-bar"><span id="place-name">Philippines</span></p>
         <p class="summary" id="summary"></p>
         <div id="history" class="history" hidden>
           <div class="meter" aria-hidden="true"><i id="history-bar"></i></div>
           <p id="history-text" class="note" role="status"></p>
         </div>
       </div>
-      <!-- the chosen country's status: report activity inside its border, last 7 days (app.js countryStatus) -->
+      <!-- the Philippines' status: report activity inside its border, last 7 days (app.js countryStatus) -->
       <section class="status" id="country-status" hidden aria-labelledby="status-level">
         <div class="status-head"><span class="led status-led" id="status-led" aria-hidden="true"></span>
           <h2 class="status-level" id="status-level">Reading…</h2><span class="status-tag">report activity</span></div>

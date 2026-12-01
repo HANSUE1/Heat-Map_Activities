@@ -41,18 +41,18 @@ L.Map.include({
 });
 
 // ---- map: satellite base, heat, then place labels above the heat, then dots
-// One world only: no side-by-side copies, and panning stops at the edges.
-const WORLD = L.latLngBounds([-85, -180], [85, 180]);
-const map = L.map('map', { zoomControl: false, preferCanvas: true, maxBounds: WORLD, maxBoundsViscosity: 1 });
-// never zoom out past the level where the one world still fills the window (a world tile is 256px at zoom 0)
-const fitWorld = () => map.setMinZoom(Math.ceil(Math.log2(Math.max(map.getSize().x, map.getSize().y) / 256)));
-fitWorld();
-map.on('resize', fitWorld);
-map.fitBounds([[4.5, 116.5], [21, 127]]);  // the collector keeps only the Philippines and its waters (region.py)
+// The Philippines and its waters (region.py's area, with a margin): panning stops at the edges, and the map never
+// zooms out past the level where the whole area fits.
+const AREA = L.latLngBounds([0, 110], [28, 140]);
+const map = L.map('map', { zoomControl: false, preferCanvas: true, maxBounds: AREA, maxBoundsViscosity: 1 });
+map.fitBounds([[4.5, 116.5], [21, 127]]);
+const fitArea = () => map.setMinZoom(map.getBoundsZoom(AREA));
+fitArea();
+map.on('resize', fitArea);
 L.control.zoom({ position: 'topright' }).addTo(map);
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community';
-const tiles = { maxZoom: 16, noWrap: true, bounds: WORLD };
+const tiles = { maxZoom: 16, noWrap: true, bounds: AREA };
 // a dark grey canvas: the heat and dots add light over it (screen blend in app.css)
 L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Dark_Gray_Base', attribution }).addTo(map);
 map.createPane('labels').style.zIndex = 450;  // above the heat canvas (overlay pane, 400), below markers (600)
@@ -65,11 +65,11 @@ $('scale').querySelector('.scale-bands').append(...BANDS.map(c => { const i = el
 const heat = L.heatLayer([], { radius: 16, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient: BAND_GRADIENT }).addTo(map);
 const points = L.layerGroup().addTo(map);
 
-// ---- the graticule: a chart's 15-degree grid, under the heat, so a place keeps its bearings at any zoom
+// ---- the graticule: a chart's 5-degree grid, under the heat, so a place keeps its bearings at any zoom
 map.createPane('graticule').style.zIndex = 250;  // over the tiles (200), under the heat (400)
 const meridians = [], parallels = [];
-for (let lng = -180; lng <= 180; lng += 30) meridians.push([[-85, lng], [85, lng]]);
-for (let lat = -75; lat <= 75; lat += 15) parallels.push([[lat, -180], [lat, 180]]);
+for (let lng = 110; lng <= 140; lng += 5) meridians.push([[0, lng], [28, lng]]);
+for (let lat = 0; lat <= 25; lat += 5) parallels.push([[lat, 110], [lat, 140]]);
 L.polyline([...meridians, ...parallels], { pane: 'graticule', interactive: false, color: token('--ink-3'), weight: 1, opacity: .22 }).addTo(map);
 
 // ---- the lamp: the report under the eye lights its place on the chart, and everything else on the map dims a step
@@ -336,18 +336,17 @@ async function load(live = false) {
 
 // ---- sources and history: what the server is collecting, from /api/status
 const SOURCES = {
-  usgs: ['USGS earthquakes', 'Earthquakes M2.5+ worldwide'],
-  emsc: ['EMSC earthquakes', 'Quakes USGS does not list, mostly Europe and the Mediterranean'],
-  alerthub: ['IFRC Alert Hub', 'Severe and extreme official warnings from national agencies worldwide'],
+  usgs: ['USGS earthquakes', 'Earthquakes M2.5+ in and around the Philippines'],
+  emsc: ['EMSC earthquakes', 'Quakes USGS does not list'],
+  alerthub: ['IFRC Alert Hub', 'Severe and extreme official warnings, PAGASA among them'],
   acled: ['ACLED', 'Battles, explosions, violence against civilians, protests, riots (free account)'],
-  eonet: ['NASA EONET', 'Wildfires, storms, floods, volcanoes, drought'],
+  eonet: ['NASA EONET', 'Wildfires, storms, floods, volcanoes'],
   firms: ['NASA FIRMS', 'Satellite fire hotspots, last 24 h'],
-  gdacs: ['GDACS', 'UN/EU disaster alerts: cyclones, floods, volcanoes'],
-  gvp: ['Smithsonian GVP', 'Weekly volcanic activity reports'],
-  nws: ['US Weather Service', 'Severe and extreme warnings with an area'],
-  gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from world news'],
-  'google-news': ['Google News', 'Top stories, world and national news, and crisis searches, in 10 editions'],
-  'news-feeds': ['Outlet RSS', '85 outlets worldwide (BBC in 19 sections, Al Jazeera, SCMP, Rappler, Arab News, Punch…) plus ReliefWeb disasters'],
+  gdacs: ['GDACS', 'UN/EU disaster alerts: typhoons, floods, volcanoes'],
+  gvp: ['Smithsonian GVP', 'Weekly volcanic activity reports: Taal, Mayon, Kanlaon…'],
+  gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from the news'],
+  'google-news': ['Google News', 'Philippines edition: top stories, national news and crisis searches'],
+  'news-feeds': ['Outlet RSS', 'Rappler, Inquirer, GMA, Philstar, Manila Times, MindaNews, Interaksyon, Bombo Radyo'],
   mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
   bluesky: ['Bluesky', 'Post search'],
   reddit: ['Reddit', 'Post search (needs a free app id)'],
@@ -357,9 +356,7 @@ const SOURCES = {
   'instagram-api': ['Instagram (Graph API)', 'Business and creator accounts you list'],
   collector: ['Collector', 'Background collection'],
 };
-const sourceInfo = name => name.startsWith('police-')
-  ? [`${name.slice(7).replace('-md', ' (MD)').replace(/^\w/, c => c.toUpperCase())} police`, 'Official incident reports']
-  : SOURCES[name] || [name, ''];
+const sourceInfo = name => SOURCES[name] || [name, ''];
 const SOCIAL_JOBS = ['mastodon', 'bluesky', 'reddit', 'telegram', 'facebook', 'instagram', 'instagram-api'];
 const jobEvidence = n => n === 'gdelt' ? 'coded' : ['google-news', 'news-feeds'].includes(n) ? 'headline'
   : SOCIAL_JOBS.includes(n) ? 'social' : 'official';
@@ -383,7 +380,7 @@ function renderSources(st) {
     return;
   }
   const live = st.live.running ? 'Pulling now.' : st.live.next_at ? `Next pull at ${st.live.next_at.slice(11, 16)} UTC.` : '';
-  $('sources-note').textContent = `Sources are pulled every ${st.every_min} min while the server runs: earthquakes and US alerts every 2 min, police hourly. Delay is the median time from event to map, for each source's newest pull. ${live}`;
+  $('sources-note').textContent = `Sources are pulled every ${st.every_min} min while the server runs: earthquakes every 2 min, fire hotspots and volcano reports less often. Delay is the median time from event to map, for each source's newest pull. ${live}`;
   const names = [...new Set([...Object.keys(SOURCES).filter(n => n !== 'collector'), ...Object.keys(st.sources)])]
     .filter(n => n !== 'collector' || st.sources.collector.state === 'failed');
   const on = names.filter(n => (st.sources[n] || {}).state !== 'off');
@@ -435,8 +432,8 @@ function showHistory() {
     $('history-bar').style.width = '100%';
     $('history-text').replaceChildren(
       `History of ${what} is stored for this range${h.failed ? ` (${h.failed} months failed; they retry on the next request)` : ''}. `,
-      'News events and police history are large downloads; to add them run ',
-      el('code', { textContent: `python ingest.py --since ${start} --history gdelt,police` }));
+      'News event history is a large download; to add it run ',
+      el('code', { textContent: `python ingest.py --since ${start} --history gdelt` }));
   }
 }
 
@@ -668,20 +665,13 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cats').hidden) 
 let movedUnderPopup = false;
 map.on('moveend', () => { if (popupOpen) movedUnderPopup = true; else refresh(); });
 
-// ---- ?country=PH (from the landing or the country picker): outline that country and frame it clear of the panel
-const wantCountry = new URLSearchParams(location.search).get('country');
-if (wantCountry) Places.load().then(fs => {
-  const f = fs.find(c => c.properties.iso === wantCountry.toUpperCase());
-  if (!f) return;
+// ---- the Philippines: its border outlined and framed clear of the panel, and its status counted
+Places.load().then(f => {
   L.geoJSON(f, { interactive: false, style: { color: token('--ink-2'), weight: 1.5, dashArray: '5 4', fill: false } }).addTo(map);
   const panel = $('panel').getBoundingClientRect();
   map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, panel.height + 16] }
                                                  : { padding: [32, 32] });
-  $('place-name').textContent = f.properties.name;
-  document.title = `${f.properties.name} · Event Heat Map`;
-  $('place-change').textContent = 'Back to the globe';
   countryStatus(f);
-  $('place-bar').append(' · ', el('a', { href: '/map.html', textContent: 'Whole world' }));
 });
 
 // ---- live: re-pull the view and the layer counts on a timer
@@ -707,17 +697,10 @@ setInterval(() => {
   load(true);
 }, LIVE_MS);
 
-// ---- masthead search: Enter or the highlighted name opens that country's view
-const pickCountry = Places.attachSearch($('q'), $('q-list'));
-$('find').addEventListener('submit', async e => {
-  e.preventDefault();
-  if ($('q').value.trim() && !await pickCountry()) $('q').setCustomValidity('No country by that name'), $('q').reportValidity();
-});
-$('q').addEventListener('input', () => $('q').setCustomValidity(''));
 
-// ---- the chosen country's status: how much is being reported inside its border, the last 7 days, day by day and by topic.
-// Heat cells over the country's box at a fine zoom, kept only if they fall inside the border. Fire hotspots left out, as on
-// the globe. The level compares today with the week's daily average: it measures reporting, not danger, and says so.
+// ---- the Philippines' status: how much is being reported inside its border, the last 7 days, day by day and by topic.
+// Heat cells over its box at a fine zoom, kept only if they fall inside the border. Fire hotspots left out, as on
+// the rest of the map. The level compares today with the week's daily average: it measures reporting, not danger, and says so.
 async function countryStatus(f) {
   const box = $('country-status');
   box.hidden = false;
@@ -770,6 +753,6 @@ async function countryStatus(f) {
     }));
   } catch (err) {
     $('status-level').textContent = 'Status unavailable';
-    $('status-why').textContent = `Could not count this country's reports: ${err.message || err}.`;
+    $('status-why').textContent = `Could not count the reports: ${err.message || err}.`;
   }
 }

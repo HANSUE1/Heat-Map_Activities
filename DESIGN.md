@@ -1,6 +1,6 @@
 ---
 name: Event Heat Map
-description: Live world map of hazards, conflict, unrest, crime, headlines and social posts, kept like a chart on night watch.
+description: Live map of hazards, conflict, unrest, crime, headlines and social posts in the Philippines, kept like a chart on night watch.
 colors:
   ground: "#0d0a09"
   chart: "#120d0b"
@@ -135,7 +135,7 @@ Warm, low-blue and low-luminance: a palette chosen for a dark-adapted eye, with 
 - **Rule** (#2b211d) and **Rule 2** (#3d2f29): hairlines and control outlines.
 
 ### Data
-- **Heat bands**, dim to bright: Maroon #3a1512, Oxblood #6e1f16, Brick #b2341f, Ember #e0672c, Amber #f2a641, Chart White #f6e3c4. Six hard stops, the same in the heat, the legends, the globe's land and spikes, and the landing chart.
+- **Heat bands**, dim to bright: Maroon #3a1512, Oxblood #6e1f16, Brick #b2341f, Ember #e0672c, Amber #f2a641, Chart White #f6e3c4. Six hard stops, the same in the heat, the legends and the landing chart.
 - **Topics**, a low-blue night set: Hazards amber #f2a641, Conflict rose #e2748f, Unrest brass #d3c26a, Crime lilac #c58fd6, News warm grey #a39686.
 
 ### Named Rules
@@ -155,7 +155,7 @@ Warm, low-blue and low-luminance: a palette chosen for a dark-adapted eye, with 
 ### Hierarchy
 - **Display** (800, clamp(40px, 5.2vw, 76px), 1.02, -0.03em): the landing headline only.
 - **Section** (800, clamp(32px, 4vw, 56px), 1.05, -0.025em): landing section headings.
-- **Headline** (800, 22px, 1.15): panel titles (Reports); 18px for the globe panel and status level.
+- **Headline** (800, 22px, 1.15): panel titles (Reports); 18px for the status level.
 - **Title** (600, 15px, 1.35): report headlines, three lines at most.
 - **Body** (400, 14px, 1.5): controls and running text; the lede at 16 to 19px, 34em wide.
 - **Label** (700, 12px, 0.06em, uppercase): rail and list section headings (What happened, How we know, Most active). Never above another heading.
@@ -167,14 +167,13 @@ Warm, low-blue and low-luminance: a palette chosen for a dark-adapted eye, with 
 ## Layout
 
 The working pages are a chart table in columns on an 8 px cell: every gap and padding is a multiple of 8.
-- **Top bar** (56 px, every page): mark and name, Live map and Globe, then page tools: country search, time range, Night level, Live, sources.
-- **Map page:** a grid of rail (288 px), chart (fluid) and reports column (400 px). Below 1180 px: 240 / fluid / 340, and the search wraps under the name. On phones the chart fills the screen, the rail becomes one sideways strip over it, and the reports become a bottom sheet (peek, half, full).
-- **Globe page:** the globe centre stage on the warm ground, a status panel top left (304 px), search and Most active right (344 px). Phones: status as a strip, the list as a sheet.
-- **Landing:** the week drawn as a chart behind the headline (equirectangular, land in dots, the graticule, the lamp on the busiest place), then the newest reports in one still row, the sourcing levels under a large night chart, a close and the footer, 1320 px wide at most.
+- **Top bar** (56 px, both pages): mark and name, Live map, then page tools: time range, Night level, Live, sources.
+- **Map page:** a grid of rail (288 px), chart (fluid) and reports column (400 px). Below 1180 px: 240 / fluid / 340. On phones the chart fills the screen, the rail becomes one sideways strip over it, and the reports become a bottom sheet (peek, half, full).
+- **Landing:** the week drawn as a chart of the Philippines behind the headline (equirectangular, land in dots, a 5-degree graticule, the lamp on the busiest place), then the newest reports in one still row, the sourcing levels under a large night chart, a close and the footer, 1320 px wide at most.
 
 ## Elevation & Depth
 
-Flat by default, tonal layers for structure: ground, then panel, then raised. Only what floats over the chart (legend, type editor, popups, phone sheets, globe panels, the sources popover) takes the one shadow.
+Flat by default, tonal layers for structure: ground, then panel, then raised. Only what floats over the chart (legend, type editor, popups, phone sheets, the sources popover) takes the one shadow.
 
 ### Shadow Vocabulary
 - **Lift** (`box-shadow: 0 16px 40px -16px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4)`): anything floating over the chart.

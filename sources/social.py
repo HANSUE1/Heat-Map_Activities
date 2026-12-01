@@ -47,7 +47,7 @@ def social_row(source, sid, cat, when, text, url, raw="", author=None):
 
 def parse_mastodon(statuses, cat):
     for s in statuses:
-        if (s.get("account") or {}).get("bot"):  # feed mirrors (USGS, NWS...): the map has those from the source itself
+        if (s.get("account") or {}).get("bot"):  # feed mirrors (USGS, PHIVOLCS...): the map has seismic data first-hand
             continue
         yield social_row("mastodon", s["uri"], cat, iso(s["created_at"]), strip_html(s["content"]),
                          s.get("url") or s["uri"], s["content"], "@" + (s.get("account") or {}).get("acct", "?"))

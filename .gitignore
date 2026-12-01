@@ -1,5 +1,5 @@
 events.db*
 __pycache__/
-cities15000.txt
+places-ph.txt
 .impeccable/review/
 events-backup-*.db
