@@ -78,9 +78,11 @@ def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False):
     """when: a Google date operator, 'when:7d' or 'after:2005-01-01 before:2005-02-01'.
     top: also read the edition's top stories and national section (all news, live only: they have no dates)."""
     urls = []
-    query = {"disaster": "disaster", "unrest": "unrest", "conflict": "unrest", "crime": "crime"}  # topic -> search
-    for kind in ("disaster", "unrest", "crime"):
-        q = f"({' OR '.join(w for w, c in NEWS_WORDS.items() if query[c.split('.')[0]] == kind)}) Philippines {when}"
+    query = {"disaster": "disaster", "unrest": "unrest", "conflict": "unrest", "crime": "crime",
+             "health": "civic", "politics": "civic", "mobility": "civic"}  # topic -> search
+    for kind in ("disaster", "unrest", "crime", "civic"):
+        words = (f'"{w}"' if " " in w else w for w, c in NEWS_WORDS.items() if query[c.split('.')[0]] == kind)
+        q = f"({' OR '.join(words)}) Philippines {when}"
         urls += [f"https://news.google.com/rss/search?{urlencode({'q': q, 'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
                  for ed in editions]
     if top:

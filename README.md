@@ -56,11 +56,15 @@ the text (approximate).
 
 - **What happened:** Natural hazards (earthquake, wildfire, fire hotspot, storm, flood, volcano, drought, other),
   Conflict & security (armed clashes, mass violence, bombing), Civil unrest (protest, riot), Crime & policing (homicide,
-  assault, sexual assault, kidnapping, robbery, arrest) and General news (headlines that name a place but no crisis word).
+  assault, sexual assault, kidnapping, robbery, arrest), Public health (disease, outbreak), Elections (vote-buying,
+  Comelec, ballots), Traffic & mobility (traffic and road closures, road crashes, transport strikes) and General news
+  (headlines that name a place but no crisis word). The last three come only from headlines and posts.
 - **How we know:** Official & measured (agencies, sensors, ACLED), News headline (Google News and outlet feeds),
   Machine-coded news (GDELT), Social post. On the map: solid dot official, ring headline, dashed ring coded, small ring post.
 
-Headlines and posts take the topic of the word that found them (`NEWS_WORDS` in `sources/keywords.py`). The **View**
+Headlines and posts take the topic of the word that found them (`NEWS_WORDS` in `sources/keywords.py`), in English,
+Filipino and Cebuano (baha, lindol, linog, bagyo, sunog, trapik, pinatay, holdap, tigil-pasada...). Words match their
+longer forms ("flood" finds "flooding") except those in `WHOLE_WORDS` ("baha" must not find "bahay"). The **View**
 menu has four starting points; **Edit types** opens every type against the four evidence levels, with counts.
 
 ## Sources

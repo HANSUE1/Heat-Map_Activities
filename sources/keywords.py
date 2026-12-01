@@ -11,6 +11,10 @@ SOCIAL_WORDS = {
     "hurricane": "disaster.storm", "typhoon": "disaster.storm", "tornado": "disaster.storm",
     "protest": "unrest.protest", "riot": "unrest.riot", "airstrike": "conflict.armed",
     "shooting": "crime.violent", "stabbing": "crime.violent", "bombing": "conflict.bombing",
+    "dengue": "health.disease",
+    # Filipino and Cebuano: one word each, as each is also a Mastodon hashtag and a Bluesky search
+    "lindol": "disaster.earthquake", "linog": "disaster.earthquake", "baha": "disaster.flood", "bagyo": "disaster.storm",
+    "sunog": "disaster.other", "trapik": "mobility.traffic",
 }
 
 
@@ -18,11 +22,26 @@ SOCIAL_WORDS = {
 NEWS_WORDS = {**SOCIAL_WORDS, "tsunami": "disaster.other", "landslide": "disaster.other", "cyclone": "disaster.storm",
               "eruption": "disaster.volcano", "blaze": "disaster.other", "clashes": "conflict.armed",
               "demonstrators": "unrest.protest", "shelling": "conflict.armed", "gunman": "crime.violent",
-              "murder": "crime.homicide", "kidnap": "crime.kidnapping", "explosion": "conflict.bombing",
-              "robbery": "crime.robbery"}
+              "murder": "crime.homicide", "kidnap": "crime.kidnapping", "trafficking": "crime.kidnapping",
+              "explosion": "conflict.bombing", "robbery": "crime.robbery",
+              "outbreak": "health.disease", "cholera": "health.disease", "measles": "health.disease",
+              "leptospirosis": "health.disease", "mpox": "health.disease", "polio": "health.disease",
+              "election": "politics.election", "comelec": "politics.election", "vote-buying": "politics.election",
+              "vote buying": "politics.election", "ballot": "politics.election",
+              "traffic": "mobility.traffic", "road closure": "mobility.traffic", "vehicular": "mobility.crash",
+              "road crash": "mobility.crash", "transport strike": "mobility.strike",
+              # Filipino and Cebuano
+              "binaha": "disaster.flood", "pagbaha": "disaster.flood", "pagguho": "disaster.other",
+              "kilos-protesta": "unrest.protest", "pinatay": "crime.homicide", "barilan": "crime.violent",
+              "holdap": "crime.robbery", "dinukot": "crime.kidnapping", "tigdas": "health.disease",
+              "aksidente": "mobility.crash", "banggaan": "mobility.crash", "tigil-pasada": "mobility.strike"}
 
+# Matched as whole words only: everything else also matches longer forms ("flood" -> "flooding"), but "baha" must not
+# match "bahay" (house) and "traffic" must not match "trafficking".
+WHOLE_WORDS = {"baha", "traffic"}
 
-_WORD_RE = re.compile("|".join(rf"\b({re.escape(w)})" for w in NEWS_WORDS), re.I)  # \b: "riot" must not match "patriot"
+# \b before: "riot" must not match "patriot"
+_WORD_RE = re.compile("|".join(rf"\b({re.escape(w)}){r'\b' if w in WHOLE_WORDS else ''}" for w in NEWS_WORDS), re.I)
 
 
 def word_category(text, words=SOCIAL_WORDS):

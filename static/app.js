@@ -3,7 +3,8 @@ const POINTS_ZOOM = 6;      // at or above this zoom, also draw individual event
 const REPORTS_SHOWN = 100;  // /api/events returns up to 1000, newest first
 const LIVE_MS = 60e3;       // re-pull the view this often (server.py collects new data every 5 minutes)
 // Every report has a topic (what happened) and an evidence level (how we know); both lists come from /api/meta.
-const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', news: 'News' };
+const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', health: 'Health',
+                     politics: 'Elections', mobility: 'Traffic', news: 'News' };
 
 const icon = (name, cls = '') => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

@@ -16,6 +16,9 @@ TOPICS = {
     "conflict": "Conflict & security",
     "unrest": "Civil unrest",
     "crime": "Crime & policing",
+    "health": "Public health",
+    "politics": "Elections",
+    "mobility": "Traffic & mobility",
     "news": "General news",
 }
 CATEGORIES = {
@@ -38,6 +41,11 @@ CATEGORIES = {
     "crime.kidnapping": "Kidnapping / trafficking",
     "crime.robbery": "Robbery",
     "crime.arrest": "Arrest / detention",
+    "health.disease": "Disease / outbreak",
+    "politics.election": "Elections / vote-buying",
+    "mobility.traffic": "Traffic / road closure",
+    "mobility.crash": "Road crash",
+    "mobility.strike": "Transport strike",
     "news.other": "Other news",  # headlines with no crisis word that name a place: politics, business, sport...
 }
 

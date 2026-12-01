@@ -222,6 +222,18 @@ class Social(unittest.TestCase):
         self.assertEqual(keywords.word_category("Gunman held", keywords.NEWS_WORDS), "crime.violent")
         self.assertEqual(set(keywords.NEWS_WORDS.values()) - set(store.CATEGORIES), set())  # every word files to a real category
 
+    def test_word_category_new_domains_and_filipino(self):
+        news = keywords.NEWS_WORDS
+        self.assertEqual(keywords.word_category("Baha sa Marikina", news), "disaster.flood")
+        self.assertIsNone(keywords.word_category("Bahay sa Marikina", news))  # "baha" is whole-word: not "bahay" (house)
+        self.assertEqual(keywords.word_category("Heavy traffic on EDSA", news), "mobility.traffic")
+        self.assertEqual(keywords.word_category("Human trafficking ring busted in Cebu", news), "crime.kidnapping")
+        self.assertEqual(keywords.word_category("Dengue cases rise in Iloilo", news), "health.disease")
+        self.assertEqual(keywords.word_category("Vote-buying reported in Cotabato", news), "politics.election")
+        self.assertEqual(keywords.word_category("Lindol sa Davao"), "disaster.earthquake")  # social words too
+        self.assertTrue(all(" " not in w for w in keywords.SOCIAL_WORDS))  # each is a Mastodon hashtag
+        self.assertEqual({c.split(".")[0] for c in store.CATEGORIES}, set(store.TOPICS))  # every topic has a type
+
     def test_news_rss_rdf_and_atom(self):
         rss = b"""<rss><channel>
           <item><title>Flood hits Manila - Inquirer</title><link>https://g.co/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>

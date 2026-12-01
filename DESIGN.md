@@ -25,6 +25,9 @@ colors:
   topic-unrest: "#d3c26a"
   topic-crime: "#c58fd6"
   topic-news: "#a39686"
+  topic-health: "#63c7a1"
+  topic-politics: "#a49cf0"
+  topic-mobility: "#6fa8dc"
 typography:
   display:
     fontFamily: "Atkinson Hyperlegible Next, Segoe UI, system-ui, sans-serif"
@@ -136,7 +139,7 @@ Warm, low-blue and low-luminance: a palette chosen for a dark-adapted eye, with 
 
 ### Data
 - **Heat bands**, dim to bright: Maroon #3a1512, Oxblood #6e1f16, Brick #b2341f, Ember #e0672c, Amber #f2a641, Chart White #f6e3c4. Six hard stops, the same in the heat, the legends and the landing chart.
-- **Topics**, a low-blue night set: Hazards amber #f2a641, Conflict rose #e2748f, Unrest brass #d3c26a, Crime lilac #c58fd6, News warm grey #a39686.
+- **Topics**, a low-blue night set: Hazards amber #f2a641, Conflict rose #e2748f, Unrest brass #d3c26a, Crime lilac #c58fd6, News warm grey #a39686. Health teal #63c7a1, Elections violet #a49cf0 and Traffic blue #6fa8dc break the low-blue rule: with eight topics the warm hues ran out.
 
 ### Named Rules
 **The One Light Rule.** Lamp red is the only light on the page. It marks what needs the eye now and nothing else; no glow, no halo, no second accent.

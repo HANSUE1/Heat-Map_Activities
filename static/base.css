@@ -28,6 +28,7 @@
   --b1: #3a1512; --b2: #6e1f16; --b3: #b2341f; --b4: #e0672c; --b5: #f2a641; --b6: #f6e3c4;
   /* topics, a low-blue night set */
   --t-disaster: #f2a641; --t-conflict: #e2748f; --t-unrest: #d3c26a; --t-crime: #c58fd6; --t-news: #a39686;
+  --t-health: #63c7a1; --t-politics: #a49cf0; --t-mobility: #6fa8dc;
   --sans: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
   --mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   --ease: cubic-bezier(.16, 1, .3, 1);
