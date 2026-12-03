@@ -15,6 +15,37 @@ const icon = (name, cls = '') => {
 };
 const topicOf = id => id.split('.')[0];
 const color = id => token(`--t-${topicOf(id)}`);
+
+// ---- topic icons: one drawn SVG per topic, cached so every marker reuses the same icon object.
+// Add one line per new topic; any category filed under that topic inherits it automatically.
+// Every icon shares one viewBox, one stroke weight and one line style: clean, purposeful,
+// handcrafted line art instead of system emoji.
+const ICON_ASSETS = {
+  disaster:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M12 2 L4 22 L20 22 Z"/><path d="M12 6 L12 10 M10 8 L14 8 M11 7 L13 7"/></svg>',
+  conflict:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M12 2 L2 8 L2 22 L12 18 L22 22 L22 8 Z"/><path d="M12 8 L12 14 M10 10 L14 10"/></svg>',
+  unrest:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M18 14 L20 10 L16 8 L14 12 L12 8 L10 12 L8 14 L10 18 L14 18 Z"/><path d="M14 18 L14 22"/></svg>',
+  crime:      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/><path d="M10 10 L14 10 M10 14 L14 14"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="16" x2="16" y2="16"/></svg>',
+  health:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="4"/><path d="M12 8 L12 4 M12 16 L12 20 M8 12 L4 12 M16 12 L20 12"/></svg>',
+  politics:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="5" width="14" height="14" rx="1"/><polyline points="10,8 12,12 16,8"/></svg>',
+  mobility:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="4" width="4" height="16" rx="1"/><circle cx="12" cy="8" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="16" r="1.5"/></svg>',
+  news:       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="4" width="12" height="16" rx="1"/><path d="M6 8 L18 8 M6 11 L18 11 M6 14 L14 14"/></svg>',
+  social:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M4 8 L16 8 L20 12 L16 16 L4 16 Z"/><path d="M8 12 L12 12 M10 10 L10 14 M14 10 L14 14"/></svg>',
+};
+const iconCache = new Map();  // topic -> L.divIcon (built once, reused for every marker)
+const MAX_POINTS = 300;       // guard against flooding the DOM at city zoom
+function topicIcon(topic) {
+  let icon = iconCache.get(topic);
+  if (!icon) {
+    const markup = ICON_ASSETS[topic] || ICON_ASSETS.news;
+    icon = L.divIcon({
+      className: 'cat-icon cat-icon-' + topic,
+      html: '<span class="icon-mark" style="color:var(--t-' + topic + ');">' + markup + '</span>',
+      iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -13],
+    });
+    iconCache.set(topic, icon);
+  }
+  return icon;
+}
 const phone = matchMedia('(max-width: 640px)');
 const labels = {}, evLabels = {};
 let topics = [], evidence = [], counts = {};  // counts: category -> {evidence: n} in the selected range
@@ -333,13 +364,16 @@ async function load(live = false) {
     drawBubbles(showPoints ? [] : cells);  // close in, single-event dots take over
     renderReports(found, live);
     points.clearLayers();
+    let omitted = 0;
     for (const e of showPoints ? found : []) {
-      L.circleMarker([e.lat, e.lng], dotStyle(e)).bindPopup(() => popup(e), popupOpts())
+      if (points.getLayers().length >= MAX_POINTS) { omitted++; continue; }
+      L.marker([e.lat, e.lng], { icon: topicIcon(topicOf(e.category)) })
+        .bindPopup(() => popup(e), popupOpts())
         .on('mouseover', () => lampOn([e.lat, e.lng])).on('mouseout', lampOff).addTo(points);
     }
     const total = cells.reduce((s, c) => s + c[2], 0);
     setStatus(`${total.toLocaleString()} events in view`);
-    $('hint').textContent = showPoints ? `${found.length.toLocaleString()} newest drawn as dots: solid official, ring headline, dashed coded, small post.`
+    $('hint').textContent = showPoints ? `${found.length.toLocaleString()} newest drawn as topic icons${omitted ? ' (' + omitted + ' more out of view)' : ''}. Select one for details.`
                                        : 'Numbers count events in the busiest areas; hover a small mark for its count. Zoom in to see single events.';
   } catch (err) {
     if (id === seq) setStatus(`Could not load data: ${err.message || err}. Is server.py running?`, true);
