@@ -1,11 +1,13 @@
 """SQLite event store: schema, shared category taxonomy, filter parsing and heatmap queries."""
 import os
+import re
 import sqlite3
 import statistics
 import time as time_module  # `time` is the datetime class here
 from datetime import date, datetime, time, timedelta, timezone
 
 from sources.keywords import NEWS_WORDS, word_category
+from sources.news import DATELINE, NATIONAL_DESKS, place_of
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
 
@@ -67,7 +69,7 @@ def evidence_of(source):
     return "social" if source in SOCIAL_SOURCES else "official"
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     source         TEXT NOT NULL,
@@ -90,11 +92,13 @@ CREATE TABLE IF NOT EXISTS events (
     actors         TEXT,           -- who was involved, when the source says
     url            TEXT,
     seen_at        TEXT,           -- UTC, when this store first got it (to the microsecond), NULL for rows stored before v4
+    story          INTEGER,        -- rowid of the first report of the same story (_group): one event, however many outlets
     PRIMARY KEY (source, source_id)
 );
 CREATE INDEX IF NOT EXISTS events_cat_ev_time ON events (category, evidence, event_time);
 CREATE INDEX IF NOT EXISTS events_time ON events (event_time);  -- MIN/MAX and newest-first without a full scan
 CREATE INDEX IF NOT EXISTS events_seen ON events (seen_at);  -- the rows one pull added, for its delay
+CREATE INDEX IF NOT EXISTS events_story ON events (story);  -- how many sources carry each listed report
 -- history months already fetched per source ('2005-01'), so a backfill never downloads a month twice
 CREATE TABLE IF NOT EXISTS coverage (source TEXT NOT NULL, month TEXT NOT NULL, PRIMARY KEY (source, month));
 """
@@ -108,6 +112,8 @@ def _migrate(con):
     again in the new shape: history months are forgotten so they are fetched anew.
     v2 -> v3: adds the evidence column and moves categories to topic.subtype, in place (_refile); nothing is fetched again.
     v3 -> v4: adds seen_at, in place; older rows keep NULL (their arrival time is unknown).
+    v4 -> v5: adds story and groups the stored rows (_group); headlines placed by a national desk's dateline are placed
+    again without it, and dropped if they name no other place (_replace), as a pull now does.
     The server opens several connections at once, so the check and the upgrade run under one write lock: a second
     connection waits, then sees the new version. (Without it, two upgrades in a row emptied the backup.)"""
     if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
@@ -129,10 +135,15 @@ def _migrate(con):
                 con.execute("DROP INDEX IF EXISTS events_cat_time")
             if "events" in tables and "time_kind" in cols and "seen_at" not in cols:  # v2 or v3; v1 was renamed above
                 con.execute("ALTER TABLE events ADD COLUMN seen_at TEXT")
+            if "events" in tables and "time_kind" in cols and "story" not in cols:
+                con.execute("ALTER TABLE events ADD COLUMN story INTEGER")
             for stmt in SCHEMA.split(";"):
                 if stmt.strip():
                     con.execute(stmt)
             _refile(con)
+            if {"located", "place", "detail"} <= cols:
+                _replace(con)
+            _group(con)
             con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         con.commit()
     except BaseException:
@@ -157,6 +168,63 @@ def _refile(con):
     con.executemany("UPDATE events SET category = ? WHERE rowid = ?",
                     [(word_category(f"{t or ''} {d or ''}", NEWS_WORDS) or fallback.get(c.split(".")[1], "news.other"), i)
                      for i, c, t, d in rows])
+
+
+def _replace(con):
+    """v4 -> v5: headlines put on Manila by "MANILA, Philippines —" are placed again by place_of, or dropped."""
+    rows = con.execute("SELECT rowid, title, detail FROM events WHERE evidence = 'headline' AND located = 'name' "
+                       "AND place = 'Manila'").fetchall()
+    for rowid, title, detail in rows:
+        m = DATELINE.match(detail or "")
+        if not (m and m[1] in NATIONAL_DESKS):
+            continue
+        loc = place_of(title, detail)
+        if loc:
+            con.execute("UPDATE events SET lat = ?, lng = ?, located = ?, place = ? WHERE rowid = ?", (*loc, rowid))
+        else:
+            con.execute("DELETE FROM events WHERE rowid = ?", (rowid,))
+
+
+# Two reports are one story when their titles share STORY_OVERLAP of their words (Jaccard), they are placed within
+# STORY_DEG of each other and their times are within STORY_HOURS. Official rows are each their own story: they are
+# distinct events with their own ids, and two quakes' titles ("M 2.6 - 12 km SW of X") share most of their words.
+# For the same reason, two titles that both carry numbers must carry the same ones: bots relay quakes as headlines too.
+# shortcut: "3 dead" and "toll rises to 5" stay two stories; match numbers by meaning if updates should merge.
+STORY_OVERLAP, STORY_DEG, STORY_HOURS = 0.4, 0.25, 36
+STORY_STOP = {"the", "and", "for", "with", "from", "after", "over", "into", "amid", "says", "said", "are", "was", "were", "has",
+              "have", "its", "his", "her", "their", "new", "philippines", "philippine", "news", "ang", "mga", "nga", "kay",
+              "para", "pang", "dahil", "pero", "kung", "this", "that", "not", "but", "who", "what", "how", "why"}
+
+
+def _words(text):
+    return {w for w in re.findall(r"\w+", (text or "").lower()) if len(w) > 2 and w not in STORY_STOP}
+
+
+def _numbers(text):
+    return set(re.findall(r"\d+(?:\.\d+)?", text or ""))
+
+
+def _group(con):
+    """Give every row without a story one: the story of the most alike earlier report, else its own rowid.
+    shortcut: one query per new row over the time window, fine at the Philippines' few hundred reports a day;
+    index the words if a heavy GDELT backfill becomes slow."""
+    rows = con.execute("SELECT rowid, evidence, event_time, lat, lng, title FROM events WHERE story IS NULL "
+                       "ORDER BY event_time, rowid").fetchall()
+    for rowid, evidence, t, lat, lng, title in rows:
+        mine, nums, story, best = _words(title), _numbers(title), rowid, STORY_OVERLAP
+        if evidence != "official" and mine:
+            for other, other_title in con.execute(
+                    "SELECT story, title FROM events WHERE story IS NOT NULL AND evidence != 'official' "
+                    f"AND event_time BETWEEN datetime(?, '-{STORY_HOURS} hours') AND datetime(?, '+{STORY_HOURS} hours') "
+                    "AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?",
+                    (t, t, lat - STORY_DEG, lat + STORY_DEG, lng - STORY_DEG, lng + STORY_DEG)):
+                theirs, their_nums = _words(other_title), _numbers(other_title)
+                if nums and their_nums and nums != their_nums:
+                    continue
+                overlap = len(mine & theirs) / len(mine | theirs) if theirs else 0
+                if overlap >= best:
+                    story, best = other, overlap
+        con.execute("UPDATE events SET story = ? WHERE rowid = ?", (story, rowid))
 
 
 _ready = set()  # files already in WAL mode with the current schema: later connections skip the setup
@@ -208,6 +276,7 @@ def upsert(con, rows, seen=None):
     con.executemany(f"INSERT INTO events ({', '.join(COLUMNS)}, seen_at) VALUES ({', '.join(':' + c for c in COLUMNS)}, :seen_at) "
                     f"ON CONFLICT (source, source_id) DO UPDATE SET {', '.join(f'{c} = excluded.{c}' for c in COLUMNS[2:])}",
                     [row(r) for r in rows])
+    _group(con)  # the new rows; a replaced row keeps its story
     con.commit()
     return len(rows)
 
@@ -288,33 +357,38 @@ def _where(f):
 
 
 def heatmap(con, f):
-    """Server-side grid aggregation: [[lat, lng, count], ...] with cells ~16px wide at the given zoom.
+    """Server-side grid aggregation: [[lat, lng, stories], ...] with cells ~16px wide at the given zoom. Stories, not rows:
+    one event in six outlets is one event.
     Cells near the heat radius keep blobs from piling up: at 4px, ~200 overlapped per pixel and everything saturated."""
     cell = 360 / 2 ** f["zoom"] / 16
     sql, args = _where(f)
     rows = con.execute(
-        f"SELECT ROUND(lat / ?) * ?, ROUND(lng / ?) * ?, COUNT(*) FROM events WHERE {sql} GROUP BY 1, 2",
+        f"SELECT ROUND(lat / ?) * ?, ROUND(lng / ?) * ?, COUNT(DISTINCT story) FROM events WHERE {sql} GROUP BY 1, 2",
         [cell, cell, cell, cell, *args],
     ).fetchall()
     return [list(r) for r in rows]
 
 
 def events(con, f, limit=1000):
-    """Raw events for the list and the dots, newest first, with every field."""
+    """Raw events for the list and the dots, newest first, with every field, plus story and how many sources carry it:
+    outlets and posters for headlines and posts (Google News lists many outlets), else feeds."""
     sql, args = _where(f)
-    cur = con.execute(f"SELECT {', '.join(COLUMNS)} FROM events WHERE {sql} ORDER BY event_time DESC LIMIT ?", [*args, limit])
+    sources = ("(SELECT COUNT(DISTINCT CASE WHEN s.evidence IN ('headline', 'social') THEN COALESCE(s.actors, s.source) "
+               "ELSE s.source END) FROM events s WHERE s.story = events.story) AS sources")
+    cur = con.execute(f"SELECT {', '.join(COLUMNS)}, story, {sources} FROM events WHERE {sql} ORDER BY event_time DESC LIMIT ?",
+                      [*args, limit])
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, r)) for r in cur]
 
 
 def meta(con, f=None):
-    """Topics, evidence levels and categories with counts per evidence level (within f's date range when given, else all
+    """Topics, evidence levels and categories with story counts per evidence level (within f's date range when given, else all
     stored), plus first/last event time."""
     where, args = "", []
     if f:
         where, args = "WHERE event_time >= ? AND event_time < ?", list(utc_bounds(f))
     by = {}
-    for cat, ev, n in con.execute(f"SELECT category, evidence, COUNT(*) FROM events {where} GROUP BY 1, 2", args):
+    for cat, ev, n in con.execute(f"SELECT category, evidence, COUNT(DISTINCT story) FROM events {where} GROUP BY 1, 2", args):
         by.setdefault(cat, {})[ev] = n
     first, last = con.execute("SELECT MIN(event_time), MAX(event_time) FROM events").fetchone()
     return {

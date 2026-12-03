@@ -24,7 +24,10 @@ PLACE_STOP = {"police", "union", "liberty", "victory", "progress", "paradise", "
               "los angeles", "alaska", "madrid", "barcelona", "boston", "toledo", "valencia", "santiago", "salamanca",
               "granada", "salvador", "victoria", "medina", "cordova", "real",
               # Filipino politicians whose surnames are also towns ("Sara" is the Vice President far more than the Iloilo town)
-              "sara", "aquino", "lacson", "roxas", "binay", "bato", "osmena", "osmeña", "laurel", "magsaysay", "ramos", "bautista"}
+              "sara", "aquino", "lacson", "roxas", "binay", "bato", "osmena", "osmeña", "laurel", "magsaysay", "ramos", "bautista",
+              # people, a Filipino word ("baka", maybe) and a language seen placing headlines; "Luzon" means the island,
+              # not the Mindanao village GeoNames lists under that name
+              "lourdes", "mina", "loyola", "baka", "cebuano", "luzon"}
 
 # A name inside a longer one is not that place: "San Jose del Monte" is not San Jose. The Philippines shares its Spanish
 # names with California and Latin America, so "San Fernando Valley", "Santa Cruz Islands" and the like are skipped too.

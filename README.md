@@ -81,7 +81,7 @@ menu has four starting points; **Edit types** opens every type against the four 
 | ACLED | armed clashes, mass violence, protest, riot | Optional free account (`ACLED_EMAIL`, `ACLED_PASSWORD`), Philippines only. Non-commercial use; the map credits ACLED as its terms ask |
 | GDELT 2.0 | protest, riot, arrest, assault types, armed clashes, mass violence | Machine-coded from the news, English and translingual streams. Expect noise |
 | Google News | any, by the word in the headline | Philippines edition: crisis searches limited to stories that mention the Philippines, plus top stories and national news |
-| Outlet feeds | same | Rappler, Inquirer (national and regions), GMA, Philstar, Manila Times, MindaNews, Interaksyon, Bombo Radyo (`NEWS_FEEDS` in `sources/news.py`). Inquirer writes Manila time labelled UTC; it is corrected |
+| Outlet feeds | same | National: Rappler, Inquirer (national and regions), GMA (national and regions), Philstar, Manila Times, Interaksyon, Bombo Radyo. Regional: The Freeman and SunStar (Cebu), Panay News, Leyte Samar Daily Express, MindaNews, Edge Davao, Mindanao Times, Baguio Herald Express (`NEWS_FEEDS` in `sources/news.py`). Inquirer writes Manila time labelled UTC; it is corrected |
 | Mastodon | any, by the word in the post | Public hashtag timelines; bot accounts skipped |
 | Bluesky | same | Public post search, last hour; bot-labelled accounts and logged-out-hidden posts skipped |
 | Reddit, Telegram, Facebook pages, Instagram | same | Optional; see `.env.example` |
@@ -89,7 +89,8 @@ menu has four starting points; **Edit types** opens every type against the four 
 Headlines and posts are placed by coordinates in the post, else by the biggest Philippine place named in the text, from
 the GeoNames list of populated places of 1,000 or more people (`places-ph.txt`, built once from GeoNames' `PH.zip`,
 about 2.5 MB). "Cebu City" also matches "Cebu". Names that are also common words, surnames or countries Filipinos write
-about (Jordan, Mexico) are skipped (`PLACE_STOP` in `sources/places.py`). Social posts about the past and earthquake
+about (Jordan, Mexico) are skipped (`PLACE_STOP` in `sources/places.py`). A regional dateline ("LUNA, Apayao —") places
+a headline first; a national desk's "MANILA, Philippines —" is ignored, so a story that names no other place is dropped. Social posts about the past and earthquake
 posts that only relay a magnitude are dropped.
 
 ## How it works
@@ -119,6 +120,10 @@ static/            no build step, Leaflet + leaflet.heat from a CDN
   fonts/           Atkinson Hyperlegible Next and Mono (SIL Open Font License, fonts/OFL-Atkinson.txt)
 ```
 
+- **Stories:** reports from different outlets or posts about one event are one story: titles sharing 40% of their words
+  (and the same numbers, if both have any), placed within 0.25° and timed within 36 hours. Official reports are never
+  grouped. The heat, the bubbles and the type counts count stories; the reports list shows each story once, with how
+  many sources carry it.
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom; the page draws them in six
   hard-edged density bands. Numbered bubbles give real counts for the 10 busiest areas; from zoom 6 events are dots.
 - `24h` is the last 24 hours, not the calendar day so far. Chip and grid counts follow the selected date range.

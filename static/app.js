@@ -210,6 +210,7 @@ function popup(e) {
   if (e.severity) chips.append(el('span', { className: 'chip', textContent: e.severity }));
   if (e.deaths) chips.append(el('span', { className: 'chip danger', textContent: `${e.deaths.toLocaleString()} killed` }));
   if (e.located === 'name') chips.append(el('span', { className: 'chip muted', textContent: 'Approximate place' }));
+  if (e.sources > 1) chips.append(el('span', { className: 'chip', textContent: `Carried by ${e.sources} sources` }));
   const where = [e.place, e.country && !(e.place || '').endsWith(e.country) ? e.country : null].filter(Boolean).join(', ');
   const rows = el('dl', { className: 'pop-rows' }, ...[
     row(KIND[e.time_kind] || 'Time', `${when(e)} · ${since(e)}`),
@@ -237,8 +238,15 @@ const zulu = e => e.time_precision === 'exact' ? `${e.event_time.slice(11, 16)}Z
 const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
 let shownKeys = new Set(), shownNewest = '';
 function renderReports(all, live) {
-  const seen = new Set();  // GDELT often codes one article as several events: list it once
-  const evs = all.filter(e => { const k = keyOf(e); return !seen.has(k) && seen.add(k); });
+  // one row per story (the server groups outlets carrying the same report), and GDELT often codes one article as
+  // several events: list it once
+  const seen = new Set();
+  const evs = all.filter(e => {
+    const k = keyOf(e), s = e.story ?? k;
+    const fresh = !seen.has(k) && !seen.has(s);
+    seen.add(k).add(s);
+    return fresh;
+  });
   // NEW = arrived since the previous live refresh; a filter or map change starts a fresh baseline
   const isNew = e => live && !shownKeys.has(keyOf(e)) && e.event_time > shownNewest;
   const list = $('reports');
@@ -258,6 +266,7 @@ function renderReports(all, live) {
                     el('span', { className: 'sourcing' }, evMark(e.evidence, color(e.category)), `${evLabels[e.evidence] || e.evidence} · ${sourceName(e)}`));
     if (isNew(e)) { slug.prepend(el('span', { className: 'tag new', textContent: 'New' })); arrived = true; }
     if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
+    if (e.sources > 1) line.append(el('span', { className: 'tag', textContent: `${e.sources} sources`, title: 'Outlets, posters or feeds carrying this story' }));
     if (e.located === 'name') line.append(el('span', { className: 'tag', textContent: 'Approx. place', title: LOCATED.name }));
     const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: e.title || labels[e.category] }), line);
     b.addEventListener('pointerenter', () => lampOn([e.lat, e.lng]));

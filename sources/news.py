@@ -19,16 +19,32 @@ GNEWS_EDITIONS = ("PH",)
 # Philippine outlet feeds read directly: key (stored as source "rss-<key>") -> (outlet name, URL).
 # Each stands alone: a dead URL is logged, the rest still load. Add any RSS/Atom feed here.
 NEWS_FEEDS = {
-    "rappler": ("Rappler", "https://www.rappler.com/feed/"),
+    # Rappler's front-page feed is mostly opinion and lifestyle (0 of 10 placed when checked); its nation feed is the news
+    "rappler": ("Rappler", "https://www.rappler.com/nation/feed/"),
     "inquirer": ("Inquirer", "https://newsinfo.inquirer.net/feed"),
     "inquirer-regions": ("Inquirer Regions", "https://newsinfo.inquirer.net/category/inquirer-headlines/regions/feed"),
     "gma": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/feed.xml"),
+    "gma/regions": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/regions/feed.xml"),  # same source: links dedup
     "philstar": ("Philstar", "https://www.philstar.com/rss/headlines"),
+    "philstar/nation": ("Philstar", "https://www.philstar.com/rss/nation"),
     "manilatimes": ("Manila Times", "https://www.manilatimes.net/news/feed/"),
     "mindanews": ("MindaNews", "https://www.mindanews.com/feed/"),
     "interaksyon": ("Interaksyon", "https://interaksyon.philstar.com/feed/"),
     "bomboradyo": ("Bombo Radyo", "https://www.bomboradyo.com/feed/"),
+    # regional papers: the Visayas, Mindanao and the Cordillera, which the Manila outlets rarely cover
+    "freeman": ("The Freeman", "https://www.philstar.com/rss/the-freeman"),  # Cebu
+    "sunstar": ("SunStar", "https://www.sunstar.com.ph/feed"),
+    "panaynews": ("Panay News", "https://www.panaynews.net/feed/"),  # Iloilo, Negros
+    "leytesamar": ("Leyte Samar Daily Express", "https://leytesamardailynews.com/feed/"),
+    "edgedavao": ("Edge Davao", "https://edgedavao.net/feed/"),
+    "mindanaotimes": ("Mindanao Times", "https://mindanaotimes.com.ph/feed/"),
+    "baguioherald": ("Baguio Herald Express", "https://baguioheraldexpressonline.com/feed/"),
 }
+
+# "MANILA, Philippines —" opens every national-desk story (Inquirer, Panay News...): it says where the desk is, not where
+# it happened, and it put national politics on Manila. A regional dateline ("LUNA, Apayao —") is where the reporter filed.
+DATELINE = re.compile(r"^([A-Z][A-Z .'-]*[A-Z])(?:,\s*[A-Z][\w .]*?)?(?:\s*[—–]|\s+-{1,2})\s*")
+NATIONAL_DESKS = {"MANILA", "METRO MANILA"}
 
 # Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
 LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8}
@@ -54,6 +70,18 @@ def parse_feed(xml, local_as_utc=0):
         yield text(el, "title"), text(el, "link", "guid"), ts(t - timedelta(hours=local_as_utc)), strip_html(text(el, "description", "summary"))
 
 
+def place_of(title, summary):
+    """locate() for a headline: a regional dateline first, else the biggest place the title and summary name.
+    A national desk's dateline is skipped, so a story that names no other place is None."""
+    m = DATELINE.match(summary or "")
+    if m:
+        summary = summary[m.end():]
+        loc = m[1] not in NATIONAL_DESKS and locate(m[1].title())
+        if loc:
+            return loc
+    return locate(f"{title}. {summary}")
+
+
 def parse_news(xml, source, outlet_name=None, local_as_utc=0):
     for title, link, when, summary in parse_feed(xml, local_as_utc):
         title = " ".join(title.split())
@@ -63,7 +91,7 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
                 title, outlet = title.rsplit(" - ", 1)
             summary = ""  # Google's description is the headline plus the outlet: "The Manila Times" would place it in Manila
         cat = word_category(f"{title} {summary}", NEWS_WORDS) or "news.other"  # every headline is kept; only unplaceable ones drop
-        loc = locate(f"{title}. {summary}")
+        loc = place_of(title, summary)
         if not loc:
             continue
         # Google lists one story per edition under different links, so its id is the headline plus outlet
@@ -106,7 +134,10 @@ def fetch_news_feeds():
     def feed(item):
         name, (outlet, url) = item
         try:  # one dead feed must not drop the others
-            return list(parse_news(get(url, tries=1), f"rss-{name.split('/')[0]}", outlet, LOCAL_AS_UTC.get(name, 0)))
+            rows = list(parse_news(get(url, tries=1), f"rss-{name.split('/')[0]}", outlet, LOCAL_AS_UTC.get(name, 0)))
+            if not rows:  # a feed that loads but places nothing looks healthy in the Sources tab: say so in the log
+                print(f"news-feeds: {name} placed no items", file=sys.stderr)
+            return rows
         except Exception as e:
             print(f"news-feeds: {name} failed, {type(e).__name__}: {e}", file=sys.stderr)
             return []

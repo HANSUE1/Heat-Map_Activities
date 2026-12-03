@@ -1,5 +1,6 @@
 """python -m unittest -v"""
 import json
+import sqlite3
 import threading
 import time
 import unittest
@@ -265,6 +266,19 @@ class Social(unittest.TestCase):
         self.assertEqual(next(news.parse_news(zoned, "rss-x"))["event_time"], "2026-11-29 11:35:45")  # "+09:00" offset applied
         manila = b"<rss><item><title>Flood in Manila</title><pubDate>Sun, 29 Nov 2026 20:10:00 +0000</pubDate></item></rss>"
         self.assertEqual(next(news.parse_news(manila, "rss-inquirer", None, 8))["event_time"], "2026-11-29 12:10:00")
+
+    def test_dateline_places_regional_desks_only(self):
+        places._gazetteer |= {"cebu city": (900_000, 10.3, 123.9, "Cebu City"), "tacloban city": (250_000, 11.24, 125.0, "Tacloban City"),
+                              "davao": (1_700_000, 7.07, 125.61, "Davao")}
+        place = lambda summary, title="Senate probes budget": (news.place_of(title, summary) or (0, 0, 0, None))[3]
+        self.assertIsNone(place("MANILA, Philippines — The Senate on Monday..."))  # national desk: not Manila
+        self.assertIsNone(place("MANILA, Philippines—Labor group Sentro..."))
+        self.assertIsNone(place("MANILA – Former President..."))
+        self.assertEqual(place("MANILA, Philippines — Police in Cebu City said"), "Cebu City")  # the place in the text
+        self.assertEqual(place("TACLOBAN CITY — Residents of Manila said"), "Tacloban City")  # regional dateline first
+        self.assertEqual(place("DAVAO CITY - Police said"), "Davao")
+        self.assertIsNone(place("FILIPINOS are divided over the verdict"))  # a capitalized first word is no dateline
+        self.assertEqual(place("Police in Manila said"), "Manila")  # Manila in the text still counts
 
 
 class NewSources(unittest.TestCase):
@@ -581,6 +595,52 @@ class Store(unittest.TestCase):
                           ("news.other", "headline"), ("unrest.riot", "coded"), ("conflict.bombing", "coded")])
         self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], store.SCHEMA_VERSION)
         self.assertIn("seen_at", {r[1] for r in con.execute("PRAGMA table_info(events)")})
+        con.close()
+
+    def test_outlets_carrying_one_story_count_once(self):
+        base = {"category": "disaster.flood", "lat": 7.07, "lng": 125.61}
+        store.upsert(self.con, [
+            {**base, "source": "rss-a", "source_id": "1", "actors": "Outlet A", "event_time": "2026-11-25 01:00:00",
+             "title": "Flash flood hits Davao City, 3 dead"},
+            {**base, "source": "google-news", "source_id": "2", "actors": "Outlet B", "event_time": "2026-11-25 05:00:00",
+             "title": "3 dead as flash flood hits Davao City"},
+            {**base, "source": "google-news", "source_id": "3", "actors": "Outlet C", "event_time": "2026-11-25 06:00:00",
+             "title": "Davao City opens new flood control project"},  # same place and time, another story
+            {**base, "source": "usgs", "source_id": "4", "event_time": "2026-11-25 02:00:00",
+             "title": "Flash flood hits Davao City, 3 dead"},  # official rows are never grouped
+        ])
+        store.upsert(self.con, [{**base, "source": "rss-a", "source_id": "5", "actors": "Outlet A", "event_time": "2026-11-28 05:00:00",
+                                 "title": "Flash flood hits Davao City, 3 dead"},  # days later: a new story
+                                {**base, "source": "google-news", "source_id": "6", "actors": "Bot", "event_time": "2026-11-28 06:00:00",
+                                 "title": "Light mag. 3.0 earthquake - 7.1 km southwest of Davao City"},
+                                {**base, "source": "google-news", "source_id": "7", "actors": "Bot", "event_time": "2026-11-28 07:00:00",
+                                 "title": "Light mag. 3.1 earthquake - 9.4 km southwest of Davao City"}])  # other numbers: other quake
+        day = {"start": "2026-11-25", "end": "2026-11-28"}
+        self.assertEqual(sum(c[2] for c in store.heatmap(self.con, self.f(**day))), 6)
+        evs = {e["source_id"]: e for e in store.events(self.con, self.f(**day))}
+        self.assertEqual(evs["1"]["story"], evs["2"]["story"])
+        self.assertEqual({k: e["sources"] for k, e in evs.items()}, {"1": 2, "2": 2, "3": 1, "4": 1, "5": 1, "6": 1, "7": 1})
+        flood = next(c for c in store.meta(self.con, self.f(**day))["categories"] if c["id"] == "disaster.flood")
+        self.assertEqual(flood["count"], 6)  # stories, not rows: 1 and 2 count once
+
+    def test_v4_upgrade_groups_rows_and_replaces_national_datelines(self):
+        con = sqlite3.connect(":memory:")
+        con.executescript(store.SCHEMA.replace("    story          INTEGER,", "").replace(
+            "CREATE INDEX IF NOT EXISTS events_story ON events (story);", ""))
+        row = "INSERT INTO events (source, source_id, category, evidence, event_time, time_kind, time_precision, lat, lng, located, " \
+              "title, detail, place) VALUES (?, ?, 'news.other', 'headline', '2026-11-25 01:00:00', 'published', 'exact', 14.6, 121.0, " \
+              "'name', ?, ?, 'Manila')"
+        con.executemany(row, [("rss-inquirer", "1", "Senate probes budget", "MANILA, Philippines — The Senate..."),
+                              ("rss-inquirer", "2", "Senate probes budget", "MANILA, Philippines — Police in Cebu City..."),
+                              ("rss-gma", "3", "Fire in Manila", "Fire hit Tondo, Manila...")])
+        con.execute("PRAGMA user_version = 4")
+        places._gazetteer = {"manila": (1_600_000, 14.6, 120.98, "Manila"), "cebu city": (900_000, 10.3, 123.9, "Cebu City")}
+        try:
+            store._migrate(con)
+        finally:
+            places._gazetteer = None
+        self.assertEqual(con.execute("SELECT source_id, place, story IS NOT NULL FROM events ORDER BY source_id").fetchall(),
+                         [("2", "Cebu City", 1), ("3", "Manila", 1)])  # 1 named no place but the desk's: dropped
         con.close()
 
     def test_meta_counts(self):
