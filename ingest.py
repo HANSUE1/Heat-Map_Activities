@@ -22,6 +22,7 @@ from sources.conflict import fetch_acled
 from sources.gdelt import fetch_gdelt, fetch_gdelt_days
 from sources.hazards import GVP_FEED, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs, parse_gvp_rss
 from sources.news import fetch_google_news, fetch_news_feeds
+from sources.search import fetch_search
 from sources.social import fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram
 
 HISTORY = {  # source -> pull of one past window [start, end)
@@ -78,6 +79,10 @@ def live_jobs(days, gdelt_hours, min_mag):
         # ACLED publishes weekly: always ask for the last 30 days
         "acled": (("ACLED_EMAIL", "ACLED_PASSWORD"),
                   lambda: fetch_acled(env("ACLED_EMAIL"), env("ACLED_PASSWORD"), end - timedelta(days=max(days, 30)), end)),
+        # Web search adapter: Bing News (if key set) + Google News RSS (always). One adapter, no per-platform modules.
+        "search": ((), lambda: fetch_search(
+            (env("SEARCH_QUERIES") or "earthquake Philippines,typhoon,flood,protest Manila").split(","),
+            bing_key=env("BING_API_KEY"))),
     }
     skipped = {}
     for name, (needs, job) in optional.items():
