@@ -102,21 +102,25 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
                "actors": outlet or outlet_name or source.removeprefix("rss-").replace("-", " ").title(), "url": link}
 
 
-def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False):
+def _gnews_url(path, edition, q=None):
+    params = ({"q": q} if q else {}) | {"hl": "en-" + edition, "gl": edition, "ceid": edition + ":en"}
+    return f"https://news.google.com/{path}?{urlencode(params)}"
+
+
+def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False, queries=()):
     """when: a Google date operator, 'when:7d' or 'after:2005-01-01 before:2005-02-01'.
-    top: also read the edition's top stories and national section (all news, live only: they have no dates)."""
-    urls = []
-    query = {"disaster": "disaster", "unrest": "unrest", "conflict": "unrest", "crime": "crime",
-             "health": "civic", "politics": "civic", "mobility": "civic"}  # topic -> search
-    for kind in ("disaster", "unrest", "crime", "civic"):
-        words = (f'"{w}"' if " " in w else w for w, c in NEWS_WORDS.items() if query[c.split('.')[0]] == kind)
-        q = f"({' OR '.join(words)}) Philippines {when}"
-        urls += [f"https://news.google.com/rss/search?{urlencode({'q': q, 'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
-                 for ed in editions]
+    top: also read the edition's top stories and national section (all news, live only: they have no dates).
+    queries: your own searches (SEARCH_QUERIES) in place of the crisis-word searches."""
+    if not queries:
+        topic = {"disaster": "disaster", "unrest": "unrest", "conflict": "unrest", "crime": "crime",
+                 "health": "civic", "politics": "civic", "mobility": "civic"}  # topic -> search
+        queries = []
+        for kind in ("disaster", "unrest", "crime", "civic"):
+            words = (f'"{w}"' if " " in w else w for w, c in NEWS_WORDS.items() if topic[c.split('.')[0]] == kind)
+            queries.append(f"({' OR '.join(words)}) Philippines")
+    urls = [_gnews_url("rss/search", ed, f"{q.strip()} {when}") for q in queries if q.strip() for ed in editions]
     if top:
-        for path in ("rss", "rss/headlines/section/topic/NATION"):
-            urls += [f"https://news.google.com/{path}?{urlencode({'hl': 'en-' + ed, 'gl': ed, 'ceid': ed + ':en'})}"
-                     for ed in editions]
+        urls += [_gnews_url(path, ed) for path in ("rss", "rss/headlines/section/topic/NATION") for ed in editions]
     def page(url):  # one throttled or failed query must not drop the others
         try:
             return get(url)

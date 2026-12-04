@@ -267,6 +267,19 @@ class Social(unittest.TestCase):
         manila = b"<rss><item><title>Flood in Manila</title><pubDate>Sun, 29 Nov 2026 20:10:00 +0000</pubDate></item></rss>"
         self.assertEqual(next(news.parse_news(manila, "rss-inquirer", None, 8))["event_time"], "2026-11-29 12:10:00")
 
+    def test_google_news_own_queries_replace_the_crisis_searches(self):
+        from urllib.parse import parse_qs, urlparse
+        urls = []
+        rss = b"<rss><channel></channel></rss>"
+        with mock.patch.object(news, "get", lambda url: urls.append(url) or rss):
+            news.fetch_google_news("when:1d", queries=["Taal Volcano", " ", "Davao flood"])
+        self.assertEqual([parse_qs(urlparse(u).query)["q"] for u in urls], [["Taal Volcano when:1d"], ["Davao flood when:1d"]])
+        urls.clear()
+        with mock.patch.object(news, "get", lambda url: urls.append(url) or rss):
+            news.fetch_google_news("when:7d", top=True)
+        self.assertEqual(len(urls), 6)  # four crisis searches, top stories, national
+        self.assertTrue(all("ceid=PH%3Aen" in u for u in urls))
+
     def test_dateline_places_regional_desks_only(self):
         places._gazetteer |= {"cebu city": (900_000, 10.3, 123.9, "Cebu City"), "tacloban city": (250_000, 11.24, 125.0, "Tacloban City"),
                               "davao": (1_700_000, 7.07, 125.61, "Davao")}
@@ -641,6 +654,19 @@ class Store(unittest.TestCase):
             places._gazetteer = None
         self.assertEqual(con.execute("SELECT source_id, place, story IS NOT NULL FROM events ORDER BY source_id").fetchall(),
                          [("2", "Cebu City", 1), ("3", "Manila", 1)])  # 1 named no place but the desk's: dropped
+        con.close()
+
+    def test_v5_upgrade_files_search_rows_as_headlines_and_groups_them(self):
+        con = sqlite3.connect(":memory:")
+        con.executescript(store.SCHEMA)
+        row = "INSERT INTO events (source, source_id, category, evidence, event_time, time_kind, time_precision, lat, lng, " \
+              "located, title, story) VALUES (?, ?, 'disaster.flood', ?, '2026-11-25 01:00:00', 'published', 'exact', 7.07, " \
+              "125.61, 'name', 'Flash flood hits Davao City', ?)"
+        con.executemany(row, [("google-news", "1", "headline", 1), ("google-news-search", "2", "official", 2)])
+        con.execute("PRAGMA user_version = 5")
+        store._migrate(con)
+        self.assertEqual(con.execute("SELECT evidence, story FROM events ORDER BY source_id").fetchall(),
+                         [("headline", 1), ("headline", 1)])
         con.close()
 
     def test_meta_counts(self):

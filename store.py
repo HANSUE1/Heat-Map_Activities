@@ -64,12 +64,12 @@ SOCIAL_SOURCES = ("mastodon", "bluesky", "reddit", "telegram", "facebook", "inst
 def evidence_of(source):
     if source == "gdelt":
         return "coded"
-    if source == "google-news" or source.startswith("rss-"):
+    if source.startswith(("google-news", "rss-")):  # google-news-search: rows of the old search adapter
         return "headline"
     return "social" if source in SOCIAL_SOURCES else "official"
 
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     source         TEXT NOT NULL,
@@ -114,6 +114,7 @@ def _migrate(con):
     v3 -> v4: adds seen_at, in place; older rows keep NULL (their arrival time is unknown).
     v4 -> v5: adds story and groups the stored rows (_group); headlines placed by a national desk's dateline are placed
     again without it, and dropped if they name no other place (_replace), as a pull now does.
+    v5 -> v6: the search adapter's headlines were filed official, so never grouped: _refile files and regroups them.
     The server opens several connections at once, so the check and the upgrade run under one write lock: a second
     connection waits, then sees the new version. (Without it, two upgrades in a row emptied the backup.)"""
     if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
@@ -154,9 +155,10 @@ def _migrate(con):
 def _refile(con):
     """v2 -> v3 categories: evidence from the source, then topic.subtype ids. Headlines and posts were filed by kind only
     (headline.crime); they are filed again by the word in their own text. Safe to run twice."""
-    con.execute("UPDATE events SET evidence = CASE WHEN source = 'gdelt' THEN 'coded' "
-                "WHEN source = 'google-news' OR source LIKE 'rss-%' THEN 'headline' "
-                f"WHEN source IN ({','.join('?' * len(SOCIAL_SOURCES))}) THEN 'social' ELSE 'official' END", SOCIAL_SOURCES)
+    con.create_function("evidence_of", 1, evidence_of, deterministic=True)
+    # a row filed official by mistake was never grouped (official rows are their own story): _group gives it one
+    con.execute("UPDATE events SET story = NULL WHERE evidence = 'official' AND evidence_of(source) != 'official'")
+    con.execute("UPDATE events SET evidence = evidence_of(source)")
     for old, new in (("civil.protest", "unrest.protest"), ("crime.bombing", "conflict.bombing"), ("headline.other", "news.other")):
         con.execute("UPDATE events SET category = ? WHERE category = ?", (new, old))
     con.execute("UPDATE events SET category = 'unrest.riot' WHERE category = 'unrest.protest' AND "

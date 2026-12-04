@@ -85,6 +85,7 @@ menu has four starting points; **Edit types** opens every type against the four 
 | Mastodon | any, by the word in the post | Public hashtag timelines; bot accounts skipped |
 | Bluesky | same | Public post search, last hour; bot-labelled accounts and logged-out-hidden posts skipped |
 | Reddit, Telegram, Facebook pages, Instagram | same | Optional; see `.env.example` |
+| Your searches | same | Optional Google News Philippines searches of your own, last day (`SEARCH_QUERIES`); stored as Google News headlines |
 
 Headlines and posts are placed by coordinates in the post, else by the biggest Philippine place named in the text, from
 the GeoNames list of populated places of 1,000 or more people (`places-ph.txt`, built once from GeoNames' `PH.zip`,
