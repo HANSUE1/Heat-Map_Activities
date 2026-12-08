@@ -1,5 +1,6 @@
 """python -m unittest -v"""
 import json
+import math
 import sqlite3
 import threading
 import time
@@ -377,6 +378,24 @@ class History(unittest.TestCase):
             c.retry_at[("usgs", "2026-11")] = 0  # as after a failure, once RETRY_S has passed
             c.request_history(date(2020, 1, 1))
             self.assertEqual(list(c.queue), [job])
+
+    def test_history_progress_counts_the_month_in_flight(self):
+        import collector
+        c = collector.Collector()
+        nov = ("usgs", datetime(2026, 11, 1, tzinfo=timezone.utc), datetime(2026, 11, 28, tzinfo=timezone.utc))
+        oct_ = ("usgs", datetime(2026, 10, 1, tzinfo=timezone.utc), datetime(2026, 11, 1, tzinfo=timezone.utc))
+        real = store.connect
+        with mock.patch.object(collector.store, "connect", lambda: real(":memory:")), \
+             mock.patch.object(collector.ingest, "history_jobs", lambda *a: [nov, oct_]):
+            c.retry_at[("usgs", "2026-10")] = math.inf  # only November is asked for first
+            c.request_history(date(2026, 10, 15))
+            with c.lock:  # what _history does as it starts November: the queue is now empty
+                c.queue.popleft()
+                c.history["current"] = "usgs 2026-11"
+            del c.retry_at[("usgs", "2026-10")]
+            c.request_history(date(2026, 10, 1))  # October joins while November is still being fetched
+        # November is still part of this run: resetting the count would show "done" one month early
+        self.assertEqual((c.history["done"], c.history["total"]), (0, 2))
 
     def test_a_slow_pull_does_not_hold_up_a_fast_one(self):
         import collector

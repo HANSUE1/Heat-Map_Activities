@@ -8,7 +8,9 @@ GET /api/status                                every feed's last pull, and histo
 """
 import json
 import os
+import socket
 import sys
+import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -62,6 +64,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
+class V6Server(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(errors="replace")  # feed text in log lines must not crash a Windows console
     sys.stderr.reconfigure(errors="replace")
@@ -70,5 +76,12 @@ if __name__ == "__main__":
     if "--no-collect" not in sys.argv:
         COLLECTOR = Collector()
         COLLECTOR.start()
+    # Browsers try "localhost" as ::1 first; with nothing there, Windows waits ~0.2 s per request before falling back to
+    # 127.0.0.1. Listening on both loopbacks (and nothing else) answers either at once.
+    try:
+        v6 = V6Server(("::1", port), Handler)
+        threading.Thread(target=v6.serve_forever, name="http ::1", daemon=True).start()
+    except OSError:  # IPv6 off on this machine: 127.0.0.1 alone still works
+        pass
     print(f"http://localhost:{port}" + ("" if COLLECTOR else "  (not collecting: --no-collect)"), flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

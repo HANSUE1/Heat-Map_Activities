@@ -120,7 +120,7 @@ class Collector:
         if since >= (utc_now() - timedelta(days=LIVE_WINDOW_DAYS)).date():
             return
         with self.lock:
-            if self.queue and self.history["since"] and since >= self.history["since"]:
+            if (self.queue or self.history["current"]) and self.history["since"] and since >= self.history["since"]:
                 return  # already working back at least that far
         con = store.connect()
         try:
@@ -133,7 +133,8 @@ class Collector:
                 return
             for name, s, _ in jobs:  # queued or running: not again until it ends
                 self.retry_at[(name, f"{s:%Y-%m}")] = math.inf
-            if self.queue:  # still working: the older months join the end, newest first is kept
+            # still working (a month queued, or one being fetched): the older months join the end, newest first is kept
+            if self.queue or self.history["current"]:
                 self.history.update(since=min(since, self.history["since"]), total=self.history["total"] + len(jobs))
             else:
                 self.history.update(since=since, done=0, total=len(jobs), failed=0)

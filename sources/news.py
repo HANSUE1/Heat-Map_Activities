@@ -1,8 +1,8 @@
 """News headlines: Google News RSS search and outlet RSS/Atom feeds, placed by the city they name."""
+import re
 import sys
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-import re
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode

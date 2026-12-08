@@ -289,7 +289,9 @@ def parse_alerthub(items):
         if not pt:
             continue
         event = info.get("event") or ""
-        cat = alert_category(event) if alert_category(event) != "disaster.other" else ALERTHUB_CATS.get(info.get("category"), "disaster.other")
+        cat = alert_category(event)
+        if cat == "disaster.other":  # the event's words name no hazard: CAP's broad category says more
+            cat = ALERTHUB_CATS.get(info.get("category"), cat)
         country = a.get("country") or {}
         yield {
             "source": "alerthub", "source_id": a["id"], "category": cat, "event_time": iso(a["sent"]), "time_kind": "issued",

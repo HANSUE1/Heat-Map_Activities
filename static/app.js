@@ -146,6 +146,8 @@ addEventListener('pointerup', e => {
   dragFrom = null;
   if (Math.abs(dy) > 40) setSheet(SHEETS[Math.max(0, Math.min(2, i + (dy < 0 ? 1 : -1)))]);
 });
+// a cancelled touch (the system took it) ends the drag: else the next map pan would move the sheet
+addEventListener('pointercancel', () => { dragFrom = null; });
 $('feed-title').addEventListener('click', () => { if (phone.matches && sheet() === 'peek') setSheet('half'); });
 // keep the map's bottom controls and attribution above the sheet
 new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', `${$('panel').offsetHeight}px`)).observe($('panel'));
@@ -358,12 +360,12 @@ const SOURCES = {
   alerthub: ['IFRC Alert Hub', 'Severe and extreme official warnings, PAGASA among them'],
   acled: ['ACLED', 'Battles, explosions, violence against civilians, protests, riots (free account)'],
   eonet: ['NASA EONET', 'Wildfires, storms, floods, volcanoes'],
-  firms: ['NASA FIRMS', 'Satellite fire hotspots, last 24 h'],
+  firms: ['NASA FIRMS', 'Satellite fire hotspots (MODIS), high confidence only'],
   gdacs: ['GDACS', 'UN/EU disaster alerts: typhoons, floods, volcanoes'],
   gvp: ['Smithsonian GVP', 'Weekly volcanic activity reports: Taal, Mayon, Kanlaon…'],
   gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from the news'],
   'google-news': ['Google News', 'Philippines edition: top stories, national news and crisis searches'],
-  'news-feeds': ['Outlet RSS', 'Rappler, Inquirer, GMA, Philstar, Manila Times, MindaNews, Interaksyon, Bombo Radyo'],
+  'news-feeds': ['Outlet RSS', 'Rappler, Inquirer, GMA, Philstar, Manila Times, MindaNews and regional papers in the Visayas, Mindanao and Baguio'],
   search: ['Your searches', 'Google News Philippines searches from SEARCH_QUERIES'],
   mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
   bluesky: ['Bluesky', 'Post search'],
