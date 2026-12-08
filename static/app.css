@@ -129,7 +129,8 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .icon-btn svg { width: 16px; height: 16px; transition: transform .25s var(--ease); }
 #panel.collapsed #body, #panel.collapsed .foot { display: none; }
 #body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.wire-meta { display: grid; gap: 4px; padding: 12px 16px 16px; background: var(--panel); border-bottom: 4px solid var(--lamp); }
+.wire-meta { position: sticky; top: 0; z-index: 3; display: grid; gap: 4px; padding: 12px 16px 16px; background: var(--panel);
+              border-bottom: 4px solid var(--lamp); }  /* stays in view: the list scrolls under the headline it drives */
 /* the signature: the place in view announced like a tarp headline; pointing at a report swaps in its place */
 .place-bar { display: grid; gap: 2px; margin: 0; overflow: hidden; }
 #place-name { display: block; height: 1em; font-size: 56px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1;

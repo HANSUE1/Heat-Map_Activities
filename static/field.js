@@ -95,7 +95,7 @@ const Field = (() => {
     const gs = groups(), on = gs.find(g => g.ns.includes(lit));
     if (on) {  // the lamp: a warm pool under the lit place
       const pool = ctx.createRadialGradient(on.x, on.y, 0, on.x, on.y, 90);
-      pool.addColorStop(0, 'rgba(255,222,186,.24)'); pool.addColorStop(.4, 'rgba(255,150,100,.08)'); pool.addColorStop(1, 'rgba(255,110,70,0)');
+      pool.addColorStop(0, 'rgba(255,236,150,.3)'); pool.addColorStop(.4, 'rgba(255,210,31,.1)'); pool.addColorStop(1, 'rgba(255,210,31,0)');
       ctx.fillStyle = pool; ctx.fillRect(on.x - 90, on.y - 90, 180, 180);
     }
     ctx.font = MONO; ctx.textBaseline = 'middle';

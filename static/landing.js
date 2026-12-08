@@ -65,7 +65,7 @@ function renderLog(items, labels, colors) {
               el('span', { className: 'sourcing' }, evMark(e.evidence, c), EV[e.evidence] || e.evidence),
               el('span', { className: `placed${e.located === 'point' ? '' : ' approx'}`, textContent: PLACED[e.located] || e.located }),
               el('span', { textContent: sourceName(e) }))));
-        row.dataset.n = e.n; row.dataset.located = e.located;
+        row.dataset.n = e.n; row.dataset.located = e.located; row.style.setProperty('--i', e.n);
         return row;
       })));
     if (h === thisHour) li.classList.add('now');
@@ -95,7 +95,7 @@ function wireLamp(items) {
 
 // ---- national news that names no place: listed, never drawn
 function renderNationwide(events, count, labels) {
-  $('nat-count').textContent = count ? count.toLocaleString() : '';
+  roll($('nat-count'), count ? count.toLocaleString() : '');
   const items = newest(events, NAT_SHOWN);
   $('nat-list').replaceChildren(...items.map(e => el('li', {}, headline(e, labels[e.category]),
     el('span', { className: 'nat-meta' }, `${sourceName(e)} · `, el('span', { className: 'num', textContent: stamp(e) })))));
@@ -107,7 +107,7 @@ function renderLadder(located) {
   const total = Object.values(located).reduce((a, b) => a + b, 0);
   for (const r of document.querySelectorAll('.rungs li')) {
     const n = located[r.dataset.located] || 0;
-    r.querySelector('b').textContent = n.toLocaleString();
+    roll(r.querySelector('b'), n.toLocaleString());
     r.style.setProperty('--share', total ? n / total : 0);
   }
   return total;
