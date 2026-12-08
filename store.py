@@ -401,7 +401,10 @@ def meta(con, f=None):
     for cat, ev, n in con.execute(f"SELECT category, evidence, COUNT(DISTINCT story) FROM events {where} GROUP BY 1, 2", args):
         by.setdefault(cat, {})[ev] = n
     first, last = con.execute("SELECT MIN(event_time), MAX(event_time) FROM events").fetchone()
-    located = dict(con.execute(f"SELECT located, COUNT(DISTINCT story) FROM events {where} GROUP BY 1", args))
+    # placement counts follow the chosen categories (the landing leaves satellite fire hotspots out, as the map does)
+    cats = f"{'AND' if where else 'WHERE'} category IN ({','.join('?' * len(f['cats']))})" if f else ""
+    located = dict(con.execute(f"SELECT located, COUNT(DISTINCT story) FROM events {where} {cats} GROUP BY 1",
+                               args + (f["cats"] if f else [])))
     return {
         "topics": [{"id": k, "label": v} for k, v in TOPICS.items()],
         "evidence": [{"id": k, "label": v} for k, v in EVIDENCE.items()],

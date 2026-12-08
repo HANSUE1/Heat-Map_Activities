@@ -36,3 +36,30 @@ function dateline(e) {
   const pick = usable ? first : e.country || first || 'Location withheld';
   return (pick.length > 40 ? `${pick.slice(0, 39).trimEnd()}…` : pick).toUpperCase();
 }
+
+// every feed: [name, what it carries]. The map's sources panel lists them; both pages name a report's source with them
+const SOURCES = {
+  usgs: ['USGS earthquakes', 'Earthquakes M2.5+ in and around the Philippines'],
+  emsc: ['EMSC earthquakes', 'Quakes USGS does not list'],
+  alerthub: ['IFRC Alert Hub', 'Severe and extreme official warnings, PAGASA among them'],
+  acled: ['ACLED', 'Battles, explosions, violence against civilians, protests, riots (free account)'],
+  eonet: ['NASA EONET', 'Wildfires, storms, floods, volcanoes'],
+  firms: ['NASA FIRMS', 'Satellite fire hotspots (MODIS), high confidence only'],
+  gdacs: ['GDACS', 'UN/EU disaster alerts: typhoons, floods, volcanoes'],
+  gvp: ['Smithsonian GVP', 'Weekly volcanic activity reports: Taal, Mayon, Kanlaon…'],
+  gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from the news'],
+  'google-news': ['Google News', 'Philippines edition: top stories, national news and crisis searches'],
+  'news-feeds': ['Outlet RSS', 'Rappler, Inquirer, GMA, Philstar, Manila Times, MindaNews and regional papers in the Visayas, Mindanao and Baguio'],
+  search: ['Your searches', 'Google News Philippines searches from SEARCH_QUERIES'],
+  mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
+  bluesky: ['Bluesky', 'Post search'],
+  reddit: ['Reddit', 'Post search (needs a free app id)'],
+  telegram: ['Telegram', 'Public channels you list'],
+  facebook: ['Facebook', 'Pages you list, as RSS feeds from a bridge'],
+  instagram: ['Instagram', 'Accounts you list, as RSS feeds from a bridge'],
+  'instagram-api': ['Instagram (Graph API)', 'Business and creator accounts you list'],
+  collector: ['Collector', 'Background collection'],
+};
+const sourceInfo = name => SOURCES[name] || [name, ''];
+// outlet feeds are stored as "rss-<key>"; the outlet's own name is in actors
+const sourceName = e => e.source.startsWith('rss-') ? e.actors || 'News feed' : sourceInfo(e.source)[0];

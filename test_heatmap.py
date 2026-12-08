@@ -588,6 +588,7 @@ class Store(unittest.TestCase):
         shelf = store.events(self.con, self.f(**day, scope="nationwide", bbox="0,0,1,1"))  # the bbox does not apply
         self.assertEqual([e["source_id"] for e in shelf], ["n1"])
         self.assertEqual(store.meta(self.con)["located"], {"point": 3, "outlet": 1, "country": 1})
+        self.assertEqual(store.meta(self.con, self.f(**day, categories="news.other"))["located"], {"outlet": 1, "country": 1})
         with self.assertRaises(ValueError):
             self.f(scope="world")
 
