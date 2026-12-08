@@ -139,8 +139,8 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .feed .note { padding: 8px 16px 0; margin: 0; }
 
 /* ---- a report: dateline and type, the headline, then time, sourcing and tags. Focus dims the rest. ---- */
-#reports { list-style: none; margin: 0; padding: 0; }
-#reports li { border-bottom: 1px solid var(--rule); }
+.report-list { list-style: none; margin: 0; padding: 0; }
+.report-list li { border-bottom: 1px solid var(--rule); }
 .report { position: relative; display: grid; gap: 4px; width: 100%; padding: 12px 16px 12px 24px; border: 0; background: none; text-align: left;
           transition: background-color .15s var(--ease), opacity .2s var(--ease); }
 .report:hover, .report:focus-visible { background: var(--panel); }
@@ -148,7 +148,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .report::before { content: ""; position: absolute; left: 10px; top: 18px; width: 6px; height: 6px; border-radius: 50%; background: transparent; }
 .report:hover::before, .report:focus-visible::before { background: var(--lamp); }
 .report:focus-visible { outline-offset: -2px; }
-#reports:has(.report:hover) .report:not(:hover), #reports:has(.report:focus-visible) .report:not(:focus-visible) { opacity: .55; }
+.report-list:has(.report:hover) .report:not(:hover), .report-list:has(.report:focus-visible) .report:not(:focus-visible) { opacity: .55; }
 .slug { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink-3); }
 .slug .kind { color: var(--c); letter-spacing: 0; }
 .headline { font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--ink); text-wrap: pretty;
@@ -161,6 +161,23 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .tag.new { border-color: var(--lamp); color: var(--lamp); }
 .tag.danger { border-color: var(--danger); color: var(--danger); }
 .empty-note { padding: 24px 16px; font-size: 13px; color: var(--ink-3); }
+/* the Nationwide shelf: national news that names no place, folded under its count until opened */
+.nationwide { border-bottom: 1px solid var(--rule); }
+.nationwide[hidden] { display: none; }
+.nat-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; cursor: pointer; list-style: none; }
+.nat-head::-webkit-details-marker { display: none; }
+.nat-head:hover { background: var(--panel); }
+.nat-head svg { width: 12px; height: 12px; flex: none; color: var(--ink-3); transform: rotate(90deg); transition: transform .2s var(--ease); }
+.nationwide[open] .nat-head svg { transform: rotate(180deg); }
+.nat-title { font-size: 15px; font-weight: 700; }
+.nat-why { min-width: 0; margin-left: auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nationwide .report-list { border-top: 1px solid var(--rule); max-height: 360px; overflow: auto; }
+.nationwide .report-list li:last-child { border-bottom: 0; }
+.nationwide .report::before { display: none; }  /* no lamp: there is no place to light */
+.nationwide .report[aria-expanded="true"] { background: var(--panel); }
+.nat-detail { padding: 0 16px 16px 24px; background: var(--panel); font-size: 13px; }
+.nat-detail .pop { max-width: none; }
+.nat-detail .pop-title { display: none; }  /* the row above already shows the headline */
 .foot { padding: 8px 16px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--ink-3); }
 
 /* ---- the chart: a warm night basemap under a graticule; heat and dots add light over it (screen) ---- */
@@ -321,7 +338,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .icon-btn { display: grid; }
   #panel[data-sheet="peek"] { height: auto; }
   #panel[data-sheet="peek"] .wire-meta, #panel[data-sheet="peek"] .foot, #panel[data-sheet="peek"] #reports-count,
-  #panel[data-sheet="peek"] .status { display: none; }
+  #panel[data-sheet="peek"] .status, #panel[data-sheet="peek"] .nationwide { display: none; }
   #panel[data-sheet="peek"] #body { flex: none; max-height: 112px; overflow: hidden; }
   #panel[data-sheet="peek"] .wire-title { cursor: pointer; }
   #panel[data-sheet="full"] { height: 100%; }

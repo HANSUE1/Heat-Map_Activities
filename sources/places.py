@@ -1,4 +1,5 @@
-"""Place a post or headline on the map: its own coordinates first, else a Philippine place it names (GeoNames)."""
+"""Place a post or headline on the map: its own coordinates first, else a Philippine town it names, else a province it
+names (GeoNames)."""
 import csv
 import io
 import os
@@ -11,7 +12,13 @@ from .common import get
 GEONAMES_URL = "https://download.geonames.org/export/dump/PH.zip"  # every place in the Philippines, ~2.5 MB
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEONAMES_FILE = os.path.join(ROOT, "places-ph.txt")  # the populated places of 1,000 people or more, kept from PH.zip
+AREAS_FILE = os.path.join(ROOT, "places-ph-provinces.txt")  # the provinces (GeoNames ADM2), kept from the same zip
 MIN_POPULATION = 1000
+# What headlines call a city that GeoNames names otherwise
+ALIASES = {"gensan": "general santos", "cdo": "cagayan de oro"}
+# shortcut: a city that shares a province's name keeps it from this size up (Cebu City, Iloilo); Isabela City (130,000)
+# yields to Isabela province. Tune it if a province's news lands on its namesake city.
+BIG_CITY = 150_000
 
 # Place names that are also everyday title-case words, generic town-centre names, people in the news, or country names
 # Filipino outlets write about ("Jordan" is a destination for overseas workers far more often than the town in Guimaras).
@@ -31,14 +38,16 @@ PLACE_STOP = {"police", "union", "liberty", "victory", "progress", "paradise", "
 
 # A name inside a longer one is not that place: "San Jose del Monte" is not San Jose. The Philippines shares its Spanish
 # names with California and Latin America, so "San Fernando Valley", "Santa Cruz Islands" and the like are skipped too.
-BEFORE = {"New", "West", "East", "North", "South", "Los", "Las", "El", "La", "Real"}
-AFTER = {"Beach", "County", "Valley", "Mountains", "Islands", "Island", "del", "de"}
+# A province or hero's name inside a longer one is not the province either: "Jose Rizal", "Rizal Park", "Sulu Sea".
+BEFORE = {"New", "West", "East", "North", "South", "Los", "Las", "El", "La", "Real", "Jose", "José", "Dr"}
+AFTER = {"Beach", "County", "Valley", "Mountains", "Islands", "Island", "del", "de", "Park", "Avenue", "Street", "Day",
+         "Monument", "Sea", "Strait"}
 
 
 COORDS = re.compile(r"(?:[?&](?:q|ll|query)=|/@|#map=\d+/|geo:)(-?\d{1,2}\.\d+)(?:,|%2C|/)\s*(-?\d{1,3}\.\d+)")
 
 
-_gazetteer = None
+_gazetteer = _areas = None
 _gazetteer_lock = threading.Lock()  # the server's live and history threads may both ask for it first
 
 
@@ -51,43 +60,89 @@ def gazetteer():
     return _gazetteer
 
 
+def areas():
+    """lowercase province name -> (population, lat, lng, name), as gazetteer() for towns."""
+    global _areas
+    with _gazetteer_lock:
+        if _areas is None:
+            _areas = _load_areas()
+    return _areas
+
+
+def _is_town(r):
+    return r[6] == "P" and int(r[14] or 0) >= MIN_POPULATION
+
+
+def _is_province(r):  # GeoNames also files Metro Manila's districts and Cotabato City as ADM2: not provinces
+    return r[7] == "ADM2" and int(r[14] or 0) > 0 and not r[1].endswith(" City")
+
+
+def _download():
+    """PH.zip, downloaded once: the towns and the provinces are kept, each written whole, then renamed in."""
+    with zipfile.ZipFile(io.BytesIO(get(GEONAMES_URL))) as z:
+        lines = list(io.TextIOWrapper(z.open("PH.txt"), encoding="utf-8"))
+    for path, keep in ((GEONAMES_FILE, _is_town), (AREAS_FILE, _is_province)):
+        with open(path + ".part", "w", encoding="utf-8") as f:
+            f.writelines(line for line in lines if keep(line.split("\t")))
+        os.replace(path + ".part", path)
+
+
+def _rows(path):
+    if not os.path.exists(path):
+        _download()
+    with open(path, encoding="utf-8") as f:
+        yield from csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+
+
+def _load_areas():
+    out = {}
+    for r in _rows(AREAS_FILE):
+        place = (int(r[14] or 0), float(r[4]), float(r[5]), r[1].removeprefix("Province of "))
+        for name in {r[1], r[2]}:
+            key = name.removeprefix("Province of ").lower()
+            if len(key) >= 4 and place > out.get(key, (-1,)):
+                out[key] = place
+    return out
+
+
 def _load_gazetteer():
-    if not os.path.exists(GEONAMES_FILE):  # downloaded once; the populated places are kept, written whole, then renamed in
-        with zipfile.ZipFile(io.BytesIO(get(GEONAMES_URL))) as z, open(GEONAMES_FILE + ".part", "w", encoding="utf-8") as f:
-            for line in io.TextIOWrapper(z.open("PH.txt"), encoding="utf-8"):
-                r = line.split("\t")
-                if r[6] == "P" and int(r[14] or 0) >= MIN_POPULATION:
-                    f.write(line)
-        os.replace(GEONAMES_FILE + ".part", GEONAMES_FILE)
     gaz = {}
-    with open(GEONAMES_FILE, encoding="utf-8") as f:
-        for r in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
-            place = (int(r[14] or 0), float(r[4]), float(r[5]), r[1])
-            for name in {r[1].lower(), r[2].lower()}:
-                # GeoNames lists the big cities as "Cebu City", "Marawi City"; headlines mostly drop the "City". A stopped
-                # name stays reachable as "<name> City" ("Toledo City", "Valencia City").
-                base = name.removesuffix(" city")
-                for key in {name, base} if base not in PLACE_STOP else {base + " city"}:
-                    if len(key) >= 4 and key not in PLACE_STOP and place > gaz.get(key, (-1,)):
-                        gaz[key] = place
+    for r in _rows(GEONAMES_FILE):
+        place = (int(r[14] or 0), float(r[4]), float(r[5]), r[1])
+        for name in {r[1].lower(), r[2].lower()}:
+            # GeoNames lists the big cities as "Cebu City", "Marawi City"; headlines mostly drop the "City". A stopped
+            # name stays reachable as "<name> City" ("Toledo City", "Valencia City").
+            base = name.removesuffix(" city")
+            for key in {name, base} if base not in PLACE_STOP else {base + " city"}:
+                if len(key) >= 4 and key not in PLACE_STOP and place > gaz.get(key, (-1,)):
+                    gaz[key] = place
     return gaz
 
 
 def locate(text, raw=""):
     """(lat, lng, located, place): the post's own coordinates (raw may hold links or HTML) -> 'point',
-    else the biggest Philippine place it names -> 'name'. None when it gives neither."""
+    else the biggest Philippine town it names -> 'name', else the biggest province -> 'area'. None when it gives none.
+    A town always beats a province ("Angeles, Pampanga" is Angeles). A name both share is the city when it is a big one
+    ("Cebu" is Cebu City), else the province ("Leyte" is the province, not the town of 40,000)."""
     for lat, lng in COORDS.findall(raw + " " + text):
         if abs(float(lat)) <= 90 and abs(float(lng)) <= 180:
             return float(lat), float(lng), "point", None
     # shortcut: capitalized Latin-script names only, biggest place wins; lowercase names are missed
     words = re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text)
-    gaz, best = gazetteer(), None
+    gaz, provinces, town, area = gazetteer(), areas(), None, None
     for n in (3, 2, 1):
         for i in range(len(words) - n + 1):
             seq = words[i:i + n]
-            if (i and words[i - 1] in BEFORE) or words[i + n:i + n + 1] and words[i + n] in AFTER:
+            if not all(w[0].isupper() for w in seq) or (i and words[i - 1] in BEFORE) or (
+                    words[i + n:i + n + 1] and words[i + n] in AFTER):
                 continue
-            place = all(w[0].isupper() for w in seq) and gaz.get(" ".join(seq).lower())
-            if place and (best is None or place > best):
-                best = place
-    return (best[1], best[2], "name", best[3]) if best else None
+            key = " ".join(seq).lower()
+            key = ALIASES.get(key, key)
+            t, a = gaz.get(key), provinces.get(key)
+            if a and (not t or t[0] < BIG_CITY):
+                area = max(area or a, a)
+            elif t:
+                town = max(town or t, t)
+    if town:
+        return town[1], town[2], "name", town[3]
+    return (area[1], area[2], "area", area[3]) if area else None

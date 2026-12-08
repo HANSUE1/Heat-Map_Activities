@@ -5,11 +5,11 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from .common import dedup, get, strip_html, ts
 from .keywords import NEWS_WORDS, word_category
-from .places import locate
+from .places import gazetteer, locate
 
 # Google News search, Philippines edition: one query per kind (disasters, unrest and conflict, crime), ~100 newest items
 # each, limited to stories that mention the Philippines.
@@ -45,6 +45,41 @@ NEWS_FEEDS = {
 # it happened, and it put national politics on Manila. A regional dateline ("LUNA, Apayao —") is where the reporter filed.
 DATELINE = re.compile(r"^([A-Z][A-Z .'-]*[A-Z])(?:,\s*[A-Z][\w .]*?)?(?:\s*[—–]|\s+-{1,2})\s*")
 NATIONAL_DESKS = {"MANILA", "METRO MANILA"}
+
+# A headline that names no place, from the stored feeds of 8 Dec 2026: half are national news (the Senate, DOH, Marcos),
+# the rest world news, opinion columns, and regional papers' local stories. Each goes where it belongs:
+# - opinion and columns: dropped, they are not events
+# - national news: the Nationwide shelf, stored at NATIONWIDE with located 'country'. The map keeps these off the heat
+#   and the dots (a pile at one point would be a false hotspot) and lists them on their own.
+# - a regional paper's own story: its home city, located 'outlet' (approximate, and labelled so)
+# - world news, and anything else: dropped, as before
+NATIONWIDE = (12.8797, 121.774, "country", "Nationwide")  # the country's centre; never drawn, only stored
+OPINION = re.compile(r"^(EDITORIAL|COMMENTARY|OPINION|COLUMN|REFLECTIONS)\b|^[A-Z0-9 ’'&.,-]{4,}\s*\|")
+OPINION_URL = re.compile(r"/(opinion|mindaviews|editorial|columns?)/", re.I)
+# Names only the Philippines uses: national even beside a foreign one ("Philippines, Vietnam forging logistics deal")
+NATIONAL = re.compile(r"\b(Philippines?|Filipinos?|Pinoys?|Pilipinas|PH|Marcos|PBBM|Duterte|FPRRD|Malaca[ñn]ang|"
+                      r"Comelec|PNP|NDRRMC|PAGASA|Phivolcs|DOH|DPWH|DILG|DepEd|CHED|DSWD|DOLE|DOTr|DTI|DOJ|DND|DFA|"
+                      r"BSP|BIR|LTO|LTFRB|MMDA|NCRPO|NBI|BFP|AFP|Meralco|OFWs?|CBCP|NTF-ELCAC)\b")
+# Institutions every country has: national only when no foreign place is named ("Senate OKs budget", not "US Senate")
+INSTITUTIONS = re.compile(r"\b(Senate|Senators?|Sen\.|House|Congress|Speaker|Ombudsman|Supreme Court|Palace|VP|"
+                          r"Vice President|Cabinet|ERC|ICC)\b")
+# shortcut: the countries, capitals and people world news names most in Philippine feeds; extend when world news
+# lands on the Nationwide shelf
+FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden|Canada|Mexico|Brazil|Chile|Argentina|"
+                     r"Peru|Colombia|Venezuela|UK|U\.K\.|Britain|British|England|London|France|French|Paris|Germany|"
+                     r"German|Italy|Italian|Spain|Spanish|Netherlands|Dutch|Europe|European|EU|NATO|Vatican|Pope|"
+                     r"Ukraine|Russia|Russian|Putin|Zelensky|Israel|Israeli|Gaza|Hamas|Palestin\w*|Iran|Iraq|Syria|"
+                     r"Lebanon|Yemen|Saudi|Qatar|UAE|Dubai|Egypt|Nigeria|Sudan|Kenya|Africa|African|India|Pakistan|"
+                     r"Bangladesh|Afghanistan|China|Chinese|Tsina|Beijing|Xi|Hong Kong|Taiwan|Japan|Japanese|Tokyo|"
+                     r"Korea|Korean|Seoul|Vietnam|Thailand|Bangkok|Indonesia|Jakarta|Malaysia|Singapore|Myanmar|"
+                     r"Cambodia|Australia|Australian|New Zealand|Hollywood|Olympics?|Golden Globes?|Oscars?)\b")
+# Regional papers: feed key -> gazetteer key of the city their unplaced stories come from. SunStar runs one edition per
+# city under its own path (/cebu/, /davao/); its /manila/ edition is national, so it has none.
+OUTLET_HOME = {"freeman": "cebu", "panaynews": "iloilo", "leytesamar": "tacloban", "edgedavao": "davao",
+               "mindanaotimes": "davao", "mindanews": "davao", "baguioherald": "baguio"}
+SUNSTAR_EDITIONS = {"cebu": "cebu", "superbalita-cebu": "cebu", "davao": "davao", "superbalita-davao": "davao",
+                    "bacolod": "bacolod", "cagayan-de-oro": "cagayan de oro", "baguio": "baguio", "iloilo": "iloilo",
+                    "zamboanga": "zamboanga"}
 
 # Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
 LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8}
@@ -82,6 +117,24 @@ def place_of(title, summary):
     return locate(f"{title}. {summary}")
 
 
+def unplaced(source, link, title, summary):
+    """Where a headline that names no place goes (see NATIONWIDE above): the Nationwide shelf, its regional paper's
+    home city, or nowhere (None)."""
+    text = f"{title} {summary}"
+    if OPINION.search(title) or OPINION_URL.search(link or ""):
+        return None
+    if NATIONAL.search(text) or (INSTITUTIONS.search(text) and not FOREIGN.search(text)):
+        return NATIONWIDE
+    if FOREIGN.search(text):
+        return None
+    key = source.removeprefix("rss-")
+    home = OUTLET_HOME.get(key)
+    if key == "sunstar":
+        home = SUNSTAR_EDITIONS.get(urlparse(link or "").path.strip("/").split("/")[0])
+    city = home and gazetteer().get(home)
+    return (city[1], city[2], "outlet", city[3]) if city else None
+
+
 def parse_news(xml, source, outlet_name=None, local_as_utc=0):
     for title, link, when, summary in parse_feed(xml, local_as_utc):
         title = " ".join(title.split())
@@ -91,7 +144,7 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
                 title, outlet = title.rsplit(" - ", 1)
             summary = ""  # Google's description is the headline plus the outlet: "The Manila Times" would place it in Manila
         cat = word_category(f"{title} {summary}", NEWS_WORDS) or "news.other"  # every headline is kept; only unplaceable ones drop
-        loc = place_of(title, summary)
+        loc = place_of(title, summary) or unplaced(source, link, title, summary)
         if not loc:
             continue
         # Google lists one story per edition under different links, so its id is the headline plus outlet

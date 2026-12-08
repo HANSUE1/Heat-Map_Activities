@@ -30,6 +30,7 @@ function evMark(ev, c) {
 
 // a wire dateline: the place in capitals (its first part only: alerts can name 20 provinces), else the country
 function dateline(e) {
+  if (e.located === 'country') return 'NATIONWIDE';
   const first = (e.place || '').split(/[,;]| - /)[0].trim();
   const usable = first && first.length <= 32 && !first.includes(':');  // an alert's area list is not a dateline
   const pick = usable ? first : e.country || first || 'Location withheld';

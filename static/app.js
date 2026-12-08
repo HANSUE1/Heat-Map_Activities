@@ -180,8 +180,10 @@ const fmtExact = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeS
 const fmtDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const KIND = { occurred: 'Happened', observed: 'Last observed', detected: 'Detected', issued: 'Issued',
                reported: 'Reported', published: 'Published', posted: 'Posted' };
-const LOCATED = { point: 'Exact location from the source', area: 'Centre of the area the source gives',
-                  name: 'Approximate: a city named in the text' };
+const LOCATED = { point: 'Exact location from the source', area: 'Centre of the area or province the report names',
+                  name: 'Approximate: a city named in the text',
+                  outlet: "Approximate: the outlet's home city (the report names no place)",
+                  country: 'Nationwide: the report names no place in the Philippines' };
 function when(e) {
   const d = utc(e.event_time);
   if (e.time_precision === 'week') return `Week of ${fmtDay.format(d)}`;
@@ -212,7 +214,7 @@ function popup(e) {
   chips.append(el('span', { className: 'chip', textContent: evLabels[e.evidence] || e.evidence }));
   if (e.severity) chips.append(el('span', { className: 'chip', textContent: e.severity }));
   if (e.deaths) chips.append(el('span', { className: 'chip danger', textContent: `${e.deaths.toLocaleString()} killed` }));
-  if (e.located === 'name') chips.append(el('span', { className: 'chip muted', textContent: 'Approximate place' }));
+  if (APPROX[e.located]) chips.append(el('span', { className: 'chip muted', textContent: APPROX[e.located] }));
   if (e.sources > 1) chips.append(el('span', { className: 'chip', textContent: `Carried by ${e.sources} sources` }));
   const where = [e.place, e.country && !(e.place || '').endsWith(e.country) ? e.country : null].filter(Boolean).join(', ');
   const rows = el('dl', { className: 'pop-rows' }, ...[
@@ -261,34 +263,69 @@ function renderReports(all, live) {
   $('reports-count').textContent = evs.length > n ? `Showing the newest ${n}.` : '';
   if (!evs.length) list.append(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
   for (const e of evs.slice(0, n)) {
-    const kind = el('span', { className: 'kind', textContent: labels[e.category] });
-    kind.style.setProperty('--c', color(e.category));
-    const slug = el('span', { className: 'slug' }, el('span', { className: 'dateline', textContent: dateline(e) }), ' · ', kind);
-    const line = el('span', { className: 'line' },
-                    el('time', { className: 'num', textContent: `${zulu(e)} · ${since(e)}`, title: when(e) }),
-                    el('span', { className: 'sourcing' }, evMark(e.evidence, color(e.category)), `${evLabels[e.evidence] || e.evidence} · ${sourceName(e)}`));
-    if (isNew(e)) { slug.prepend(el('span', { className: 'tag new', textContent: 'New' })); arrived = true; }
-    if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
-    if (e.sources > 1) line.append(el('span', { className: 'tag', textContent: `${e.sources} sources`, title: 'Outlets, posters or feeds carrying this story' }));
-    if (e.located === 'name') line.append(el('span', { className: 'tag', textContent: 'Approx. place', title: LOCATED.name }));
-    const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: e.title || labels[e.category] }), line);
-    b.addEventListener('pointerenter', () => lampOn([e.lat, e.lng]));
-    b.addEventListener('focus', () => lampOn([e.lat, e.lng]));
-    b.addEventListener('pointerleave', lampOff);
-    b.addEventListener('blur', lampOff);
-    b.addEventListener('click', () => {
-      if (phone.matches) setCollapsed(true);
-      // open once the flight lands: auto-pan is skipped mid-flight, which left popups under the filter sheet
-      map.once('moveend', () => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map));
-      map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10));
-    });
-    list.append(el('li', {}, b));
+    const fresh = isNew(e);
+    arrived ||= fresh;
+    list.append(reportRow(e, fresh));
   }
   if (arrived) {  // restart the one-shot pulse on the Live chip
     $('live').classList.remove('arrived'); void $('live').offsetWidth; $('live').classList.add('arrived');
   }
   shownKeys = new Set(evs.map(keyOf));
   shownNewest = evs.length ? evs[0].event_time : shownNewest;
+}
+
+// One report in a list: dateline and type, the headline, then time, sourcing and tags. A placed report lights its place
+// and flies there; a nationwide one has no place to show, so it opens in the list itself, never on the map.
+const APPROX = { name: 'Approx. place', outlet: "Outlet's city" };
+function reportRow(e, fresh = false) {
+  const kind = el('span', { className: 'kind', textContent: labels[e.category] });
+  kind.style.setProperty('--c', color(e.category));
+  const slug = el('span', { className: 'slug' }, el('span', { className: 'dateline', textContent: dateline(e) }), ' · ', kind);
+  const line = el('span', { className: 'line' },
+                  el('time', { className: 'num', textContent: `${zulu(e)} · ${since(e)}`, title: when(e) }),
+                  el('span', { className: 'sourcing' }, evMark(e.evidence, color(e.category)), `${evLabels[e.evidence] || e.evidence} · ${sourceName(e)}`));
+  if (fresh) slug.prepend(el('span', { className: 'tag new', textContent: 'New' }));
+  if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
+  if (e.sources > 1) line.append(el('span', { className: 'tag', textContent: `${e.sources} sources`, title: 'Outlets, posters or feeds carrying this story' }));
+  if (APPROX[e.located]) line.append(el('span', { className: 'tag', textContent: APPROX[e.located], title: LOCATED[e.located] }));
+  const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: e.title || labels[e.category] }), line);
+  if (e.located === 'country') {
+    const li = el('li', {}, b);
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => {
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(open));
+      if (open) li.append(el('div', { className: 'nat-detail' }, popup(e))); else li.querySelector('.nat-detail').remove();
+    });
+    return li;
+  }
+  b.addEventListener('pointerenter', () => lampOn([e.lat, e.lng]));
+  b.addEventListener('focus', () => lampOn([e.lat, e.lng]));
+  b.addEventListener('pointerleave', lampOff);
+  b.addEventListener('blur', lampOff);
+  b.addEventListener('click', () => {
+    if (phone.matches) setCollapsed(true);
+    // open once the flight lands: auto-pan is skipped mid-flight, which left popups under the filter sheet
+    map.once('moveend', () => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map));
+    map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10));
+  });
+  return el('li', {}, b);
+}
+
+// The Nationwide shelf: the same filters and dates, no map view. Fetched again only when those change or on a live tick.
+const NATIONWIDE_SHOWN = 30;
+let nationwideFor = '';
+function loadNationwide(q, force) {
+  const key = String(q);
+  if (!force && key === nationwideFor) return;
+  nationwideFor = key;
+  getJSON('/api/events?' + q).then(rows => {
+    if (key !== nationwideFor) return;
+    const seen = new Set(), evs = rows.filter(e => !seen.has(e.story) && seen.add(e.story));
+    $('nationwide').hidden = !evs.length;
+    $('nat-badge').textContent = rows.length >= 1000 ? '1k+' : evs.length.toLocaleString();
+    $('nat-reports').replaceChildren(...evs.slice(0, NATIONWIDE_SHOWN).map(e => reportRow(e)));
+  }).catch(() => { $('nationwide').hidden = true; });
 }
 
 // ---- loading
@@ -322,11 +359,13 @@ async function load(live = false) {
     heat.setLatLngs([]); points.clearLayers(); bubbles.clearLayers();
     setStatus(cats.length ? 'No evidence level selected' : 'No topics selected'); $('hint').textContent = '';
     renderReports([], false);
+    $('nationwide').hidden = true; nationwideFor = '';
     return;
   }
   const q = new URLSearchParams({ ...rangeParams(), categories: cats.join(','), evidence: evs.join(','),
                                   bbox: map.getBounds().toBBoxString(), zoom: Math.round(map.getZoom()) });  // mid-flight zooms are fractional; the server wants a whole level
   const showPoints = map.getZoom() >= POINTS_ZOOM;
+  loadNationwide(new URLSearchParams({ ...rangeParams(), categories: cats.join(','), evidence: evs.join(','), scope: 'nationwide' }), live);
   $('panel').classList.add('loading');
   try {
     const [cells, found] = await Promise.all([getJSON('/api/heatmap?' + q), getJSON('/api/events?' + q)]);

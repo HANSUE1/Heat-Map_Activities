@@ -100,9 +100,62 @@ class Social(unittest.TestCase):
     def setUp(self):  # stub gazetteer: no GeoNames download in tests
         places._gazetteer = {"manila": (1_600_000, 14.6, 120.98, "Manila"), "manila hills": (20_000, 1.0, 1.0, "Manila Hills"),
                              "quezon city": (3_000_000, 14.65, 121.05, "Quezon City")}
+        places._areas = {}
 
     def tearDown(self):
-        places._gazetteer = None
+        places._gazetteer = places._areas = None
+
+    def test_locate_falls_back_to_a_named_province(self):
+        places._areas = {"pampanga": (2_586_446, 15.07, 120.66, "Pampanga"), "leyte": (2_626_970, 10.86, 124.88, "Leyte"),
+                         "cebu": (1_412_726, 10.4, 123.8, "Cebu")}
+        places._gazetteer |= {"angeles": (462_928, 15.15, 120.58, "Angeles City"), "leyte": (40_000, 11.37, 124.48, "Leyte"),
+                              "cebu": (965_332, 10.32, 123.89, "Cebu City"), "general santos": (722_059, 6.11, 125.17, "General Santos")}
+        where = lambda text: (places.locate(text) or (None,) * 4)[2:]
+        self.assertEqual(where("10 vehicles collide on SCTEX in Pampanga"), ("area", "Pampanga"))
+        self.assertEqual(where("Shooting in Angeles, Pampanga"), ("name", "Angeles City"))  # a town beats its province
+        self.assertEqual(where("Flood in Leyte"), ("area", "Leyte"))  # a small namesake town yields to the province
+        self.assertEqual(where("Fire in Cebu"), ("name", "Cebu City"))  # a big city keeps its name
+        self.assertEqual(where("Rider killed sa GenSan"), ("name", "General Santos"))
+        self.assertEqual(where("Crowds at Pampanga Park"), (None, None))
+
+    def test_download_keeps_towns_and_provinces(self):
+        import io, os, tempfile, zipfile
+        row = lambda name, cls, code, pop: "\t".join(["1", name, name, "", "1.0", "2.0", cls, code, "PH"] + [""] * 5 + [pop]) + "\n"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("PH.txt", row("Cebu City", "P", "PPLA", "965332") + row("Tiny", "P", "PPL", "10")
+                       + row("Province of Pampanga", "A", "ADM2", "2586446") + row("Capital District", "A", "ADM2", "0")
+                       + row("Cotabato City", "A", "ADM2", "383383"))
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(places, "GEONAMES_FILE", os.path.join(d, "towns.txt")), \
+                mock.patch.object(places, "AREAS_FILE", os.path.join(d, "provinces.txt")), \
+                mock.patch.object(places, "get", lambda url: buf.getvalue()):
+            towns, provinces = places._load_gazetteer(), places._load_areas()  # the first load downloads both
+        self.assertEqual(sorted(towns), ["cebu", "cebu city"])
+        self.assertEqual(provinces, {"pampanga": (2586446, 1.0, 2.0, "Pampanga")})  # districts and cities are not provinces
+
+    def test_headlines_with_no_place_go_nationwide_to_the_outlet_city_or_nowhere(self):
+        places._gazetteer |= {"cebu": (965_332, 10.32, 123.89, "Cebu City"), "iloilo": (473_728, 10.7, 122.56, "Iloilo")}
+
+        def where(title, source="rss-inquirer", link="https://x.ph/news/a"):
+            rss = (f"<rss><item><title>{title}</title><link>{link}</link>"
+                   "<pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>").encode()
+            rows = list(news.parse_news(rss, source))
+            return (rows[0]["located"], rows[0]["place"]) if rows else None
+        self.assertEqual(where("Senate OKs P7.2-T budget for 2027"), ("country", "Nationwide"))
+        self.assertEqual(where("DOH records 170 HIV deaths"), ("country", "Nationwide"))
+        self.assertEqual(where("Philippines, Vietnam forging logistics deal"), ("country", "Nationwide"))
+        self.assertIsNone(where("US Senate passes defense bill"))  # an institution abroad
+        self.assertIsNone(where("Israel confirms Hamas leader killed in Gaza airstrike"))
+        self.assertIsNone(where("OIL PRICE WATCH as of Dec. 8"))  # a national paper, and nothing to go on
+        self.assertIsNone(where("EDITORIAL — Give them help, not threats", "rss-freeman"))
+        self.assertIsNone(where("Looking away", "rss-freeman", "https://www.philstar.com/opinion/2026/12/08/1/looking-away"))
+        self.assertIsNone(where("SOUTH OF THE 8TH PARALLEL | Beyond the Island", "rss-mindanews"))
+        self.assertEqual(where("Christmas food park closes for 10 days", "rss-panaynews"), ("outlet", "Iloilo"))
+        self.assertEqual(where("Food park closes", "rss-sunstar", "https://www.sunstar.com.ph/superbalita-cebu/x"),
+                         ("outlet", "Cebu City"))
+        self.assertIsNone(where("Food park closes", "rss-sunstar", "https://www.sunstar.com.ph/manila/x"))  # national edition
+        self.assertIsNone(where("Chile nabs 14 French athletes", "rss-panaynews"))  # world news from a regional paper
 
     def test_locate_prefers_post_coordinates_then_biggest_city(self):
         self.assertEqual(places.locate("Flood in Manila", '<a href="https://maps.google.com/maps?q=10.5,-20.25">'),
@@ -520,6 +573,23 @@ class Store(unittest.TestCase):
 
     def f(self, **qs):
         return store.parse_filters({k: [v] for k, v in qs.items()})
+
+    def test_nationwide_reports_stay_off_the_heat_and_list_on_their_own(self):
+        import region
+        self.assertTrue(region.keep(*news.NATIONWIDE[:2]))  # a pull keeps them
+        base = {"source": "rss-x", "url": None, "detail": None, "category": "news.other", "event_time": "2026-11-20 10:00:00"}
+        store.upsert(self.con, [{**base, "source_id": "n1", "lat": news.NATIONWIDE[0], "lng": news.NATIONWIDE[1],
+                                 "located": "country", "place": "Nationwide", "title": "Senate OKs budget"},
+                                {**base, "source_id": "o1", "lat": 10.7, "lng": 122.56, "located": "outlet", "place": "Iloilo",
+                                 "title": "Food park closes"}])
+        day = dict(start="2026-11-20", end="2026-11-20")
+        self.assertEqual(sum(c[2] for c in store.heatmap(self.con, self.f(**day))), 3)  # two protests and the outlet's
+        self.assertNotIn("n1", [e["source_id"] for e in store.events(self.con, self.f(**day))])
+        shelf = store.events(self.con, self.f(**day, scope="nationwide", bbox="0,0,1,1"))  # the bbox does not apply
+        self.assertEqual([e["source_id"] for e in shelf], ["n1"])
+        self.assertEqual(store.meta(self.con)["located"], {"point": 3, "outlet": 1, "country": 1})
+        with self.assertRaises(ValueError):
+            self.f(scope="world")
 
     def test_days_follow_the_viewers_time_zone(self):
         # UTC+8 (tz=-480): local 2026-11-21 runs from 2026-11-20 16:00 to 2026-11-21 16:00 UTC

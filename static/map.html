@@ -106,9 +106,15 @@
         <ol class="days" id="st-days" aria-label="Reports per day, last 7 days"></ol>
         <ul class="status-topics" id="st-topics" aria-label="Reports by topic, last 7 days"></ul>
       </section>
+      <!-- national news that names no place: listed here, never drawn, so it can't pile into a false hotspot -->
+      <details class="nationwide" id="nationwide" hidden>
+        <summary class="nat-head"><svg aria-hidden="true"><use href="#i-chevron"/></svg><span class="nat-title">Nationwide</span>
+          <span class="badge num" id="nat-badge"></span><span class="nat-why">names no place, so it is not on the map</span></summary>
+        <ul class="report-list" id="nat-reports"></ul>
+      </details>
       <section class="feed" aria-labelledby="feed-title">
         <p class="note" id="reports-count"></p>
-        <ul id="reports"></ul>
+        <ul class="report-list" id="reports"></ul>
       </section>
     </div>
     <footer class="foot" id="updated"></footer>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Atkinson+Hyperlegible+Mono&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;background:#0d0a09;color:#e6d9c8;font:14px/1.5 "Atkinson Hyperlegible Next",system-ui,sans-serif}
+.mono{font-family:"Atkinson Hyperlegible Mono",monospace}
+header{height:56px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid #2b211d}
+.mark{width:14px;height:14px;border-radius:50%;border:2px solid #948376;display:inline-grid;place-items:center;margin-right:8px}
+.mark i{width:6px;height:6px;border-radius:50%;background:#ff5a3c}
+header b{font-weight:800}
+header nav{color:#b8a897;flex:1}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:6px;font-weight:700;border:1px solid #3d2f29;color:#e6d9c8}
+.btn.p{background:#ff5a3c;color:#0d0a09;border-color:#ff5a3c}
+.big{height:52px;padding:0 22px;font-size:16px}
+.top{display:grid;grid-template-columns:1fr 420px;gap:48px;padding:40px 48px 24px}
+h1{font-size:64px;line-height:1.02;letter-spacing:-.03em;font-weight:800}
+h1 em{font-style:normal;color:#ff5a3c}
+.lede{font-size:18px;color:#b8a897;max-width:34em;margin:16px 0 24px}
+.cta{display:flex;gap:12px;align-items:center}
+.cta small{color:#948376;margin-left:8px}
+.ladder{border:1px solid #2b211d;border-radius:8px;background:#17110f;padding:16px}
+.ladder h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#948376;margin-bottom:8px}
+.ladder li{list-style:none;display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid #2b211d}
+.ladder li span:last-child{color:#b8a897}
+.log{display:grid;grid-template-columns:72px 1fr 300px 330px;gap:0 24px;padding:0 48px;border-top:1px solid #2b211d}
+.hours{border-right:1px solid #2b211d;padding-top:12px;color:#948376}
+.hours div{height:66px}
+.hours .now{color:#ff5a3c}
+.entries{padding-top:8px}
+.e{display:grid;grid-template-columns:28px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #2b211d}
+.e .n{color:#948376}
+.e .dl{font-size:12px;letter-spacing:.06em;font-weight:700;color:#b8a897}
+.e .dl b{color:#f2a641;font-weight:700}
+.e h4{font-size:15px;font-weight:600;line-height:1.35}
+.e .tag{font-size:12px;color:#948376}
+.e.lit{background:#201714;margin:0 -12px;padding:10px 12px}
+.e.lit .n{color:#ff5a3c}
+.chart{position:relative;margin-top:12px;height:300px;border:1px solid #2b211d;border-radius:8px;background:#120d0b;overflow:hidden}
+.chart svg{position:absolute;inset:0}
+.nat{margin-top:12px;border:1px solid #2b211d;border-radius:8px;padding:12px 16px}
+.nat h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#948376;margin-bottom:6px}
+.nat p{font-size:14px;font-weight:600;padding:6px 0;border-top:1px solid #2b211d}
+.nat small{display:block;color:#948376;font-weight:400}
+</style></head><body>
+<header><span class="mark"><i></i></span><b>Event Heat Map</b><nav>Live map</nav><span class="btn">Run your own</span><span class="btn p">Open the live map</span></header>
+<div class="top">
+  <div>
+    <h1>Tonight's log of the Philippines, <em>each report where it happened.</em></h1>
+    <p class="lede">Quakes, storms, crime, protests and the news about them, logged as they arrive and placed on the map by the town, province or point the source gives. No place named? It goes to Nationwide, never on a guess.</p>
+    <div class="cta"><span class="btn p big">Open the live map</span><span class="btn big">Run your own: python server.py</span><small class="mono">free · no keys</small></div>
+  </div>
+  <div class="ladder"><h3>How tonight's 1,240 reports were placed</h3><ul>
+    <li><span>Exact point from the source</span><span class="mono">612</span></li>
+    <li><span>Town named in the report</span><span class="mono">401</span></li>
+    <li><span>Province named</span><span class="mono">88</span></li>
+    <li><span>Outlet's home city</span><span class="mono">41</span></li>
+    <li><span>Nationwide, no place named</span><span class="mono">98</span></li></ul></div>
+</div>
+<div class="log">
+  <div class="hours mono"><div class="now">06:00Z</div><div>05:00Z</div><div>04:00Z</div><div>03:00Z</div></div>
+  <div class="entries">
+    <div class="e lit"><span class="n mono">1</span><div><div class="dl">GENERAL SANTOS · <b>Road crash</b></div><h4>Motorcycle rider, patay nang sumemplang at magulungan ng dump truck sa GenSan</h4><div class="tag mono">06:02Z · Town named · GMA News</div></div></div>
+    <div class="e"><span class="n mono">2</span><div><div class="dl">PAMPANGA · <b>Road crash</b></div><h4>At least 10 vehicles collide on SCTEX in Pampanga amid grass fire</h4><div class="tag mono">05:41Z · Province named · GMA News</div></div></div>
+    <div class="e"><span class="n mono">3</span><div><div class="dl">DAVAO ORIENTAL · <b>Earthquake</b></div><h4>M 4.6 - 23 km E of Baganga</h4><div class="tag mono">04:58Z · Exact point · USGS</div></div></div>
+    <div class="e"><span class="n mono">4</span><div><div class="dl">CEBU CITY · <b>Other news</b></div><h4>S.B. Cabahug sirado 10 ka adlaw alang sa Christmas Food Park</h4><div class="tag mono">03:47Z · Outlet's city · SunStar Cebu</div></div></div>
+  </div>
+  <div><div class="chart"><svg viewBox="0 0 300 300"><path d="M120 40l20 10 8 40-10 30 14 20-6 20-30-12-10-40 4-30z M150 160l40 10 30 30-20 20-50-10z M170 220l60 10 30 40-50 20-40-30z" fill="none" stroke="#948376" stroke-dasharray="3 3"/><circle cx="215" cy="262" r="40" fill="#ff5a3c" opacity=".12"/><circle cx="215" cy="262" r="10" fill="none" stroke="#ff5a3c" stroke-width="2"/><text x="226" y="252" fill="#ff5a3c" font-size="12" font-family="monospace">1</text><text x="140" y="110" fill="#948376" font-size="12" font-family="monospace">2</text><text x="250" y="240" fill="#948376" font-size="12" font-family="monospace">3</text><text x="190" y="190" fill="#948376" font-size="12" font-family="monospace">4</text></svg></div></div>
+  <div class="nat"><h3>Nationwide · no place named</h3>
+    <p>Senate OKs P7.2-T budget for 2027 on second reading<small class="mono">Inquirer · 05:12Z</small></p>
+    <p>DOH records 170 HIV deaths<small class="mono">Philstar · 04:30Z</small></p>
+    <p>China research vessels retreat from Philippines waters<small class="mono">Philstar · 03:55Z</small></p></div>
+</div>
+</body></html>

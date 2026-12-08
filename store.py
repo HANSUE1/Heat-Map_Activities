@@ -82,7 +82,9 @@ CREATE TABLE IF NOT EXISTS events (
     reported_time  TEXT,           -- UTC, when the source published it, if that differs
     lat            REAL NOT NULL,
     lng            REAL NOT NULL,
-    located        TEXT NOT NULL,  -- point (the source's coordinates), area (centre of a region), name (a city named in the text)
+    located        TEXT NOT NULL,  -- point (the source's coordinates), area (centre of a region or named province), name (a
+                                   -- city named in the text), outlet (a regional paper's home city: the text names no place),
+                                   -- country (nationwide: national news naming no place, kept off the heat and the bbox)
     title          TEXT,
     detail         TEXT,           -- the source's own description or summary
     place          TEXT,
@@ -210,16 +212,18 @@ def _group(con):
     """Give every row without a story one: the story of the most alike earlier report, else its own rowid.
     shortcut: one query per new row over the time window, fine at the Philippines' few hundred reports a day;
     index the words if a heavy GDELT backfill becomes slow."""
-    rows = con.execute("SELECT rowid, evidence, event_time, lat, lng, title FROM events WHERE story IS NULL "
+    # nationwide or placed, never both in one story; an old table being upgraded may have no located column yet
+    country = "located = 'country'" if "located" in {r[1] for r in con.execute("PRAGMA table_info(events)")} else "0"
+    rows = con.execute(f"SELECT rowid, evidence, event_time, lat, lng, title, {country} FROM events WHERE story IS NULL "
                        "ORDER BY event_time, rowid").fetchall()
-    for rowid, evidence, t, lat, lng, title in rows:
+    for rowid, evidence, t, lat, lng, title, nationwide in rows:
         mine, nums, story, best = _words(title), _numbers(title), rowid, STORY_OVERLAP
         if evidence != "official" and mine:
             for other, other_title in con.execute(
                     "SELECT story, title FROM events WHERE story IS NOT NULL AND evidence != 'official' "
                     f"AND event_time BETWEEN datetime(?, '-{STORY_HOURS} hours') AND datetime(?, '+{STORY_HOURS} hours') "
-                    "AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?",
-                    (t, t, lat - STORY_DEG, lat + STORY_DEG, lng - STORY_DEG, lng + STORY_DEG)):
+                    f"AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND ({country}) = ?",
+                    (t, t, lat - STORY_DEG, lat + STORY_DEG, lng - STORY_DEG, lng + STORY_DEG, nationwide)):
                 theirs, their_nums = _words(other_title), _numbers(other_title)
                 if nums and their_nums and nums != their_nums:
                     continue
@@ -335,7 +339,11 @@ def parse_filters(qs):
     hours = int(one("hours", "0"))  # 24: only the last 24 hours of the days asked for, not "today since midnight"
     if not 0 <= hours <= 24 * 366:
         raise ValueError("hours out of range")
-    return {"start": start, "end": end, "tz": tz, "cats": cats, "evidence": evidence, "bbox": bbox, "zoom": zoom, "hours": hours}
+    scope = one("scope", "map")  # map: placed reports in bbox; nationwide: the reports that name no place, anywhere
+    if scope not in ("map", "nationwide"):
+        raise ValueError("scope must be map or nationwide")
+    return {"start": start, "end": end, "tz": tz, "cats": cats, "evidence": evidence, "bbox": bbox, "zoom": zoom, "hours": hours,
+            "scope": scope}
 
 
 def utc_bounds(f):
@@ -349,13 +357,13 @@ def utc_bounds(f):
 
 
 def _where(f):
-    w, s, e, n = f["bbox"]
-    sql = (
-        f"category IN ({','.join('?' * len(f['cats']))}) AND evidence IN ({','.join('?' * len(f['evidence']))}) "
-        "AND event_time >= ? AND event_time < ? "
-        "AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?"
-    )
-    return sql, [*f["cats"], *f["evidence"], *utc_bounds(f), s, n, w, e]
+    sql = (f"category IN ({','.join('?' * len(f['cats']))}) AND evidence IN ({','.join('?' * len(f['evidence']))}) "
+           "AND event_time >= ? AND event_time < ? ")
+    args = [*f["cats"], *f["evidence"], *utc_bounds(f)]
+    if f.get("scope") == "nationwide":
+        return sql + "AND located = 'country'", args
+    w, s, e, n = f["bbox"]  # nationwide rows sit on one stand-in point: they would pile into a false hotspot
+    return sql + "AND located != 'country' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?", [*args, s, n, w, e]
 
 
 def heatmap(con, f):
@@ -384,8 +392,8 @@ def events(con, f, limit=1000):
 
 
 def meta(con, f=None):
-    """Topics, evidence levels and categories with story counts per evidence level (within f's date range when given, else all
-    stored), plus first/last event time."""
+    """Topics, evidence levels and categories with story counts per evidence level, and story counts per way of placing
+    (within f's date range when given, else all stored), plus first/last event time."""
     where, args = "", []
     if f:
         where, args = "WHERE event_time >= ? AND event_time < ?", list(utc_bounds(f))
@@ -393,11 +401,13 @@ def meta(con, f=None):
     for cat, ev, n in con.execute(f"SELECT category, evidence, COUNT(DISTINCT story) FROM events {where} GROUP BY 1, 2", args):
         by.setdefault(cat, {})[ev] = n
     first, last = con.execute("SELECT MIN(event_time), MAX(event_time) FROM events").fetchone()
+    located = dict(con.execute(f"SELECT located, COUNT(DISTINCT story) FROM events {where} GROUP BY 1", args))
     return {
         "topics": [{"id": k, "label": v} for k, v in TOPICS.items()],
         "evidence": [{"id": k, "label": v} for k, v in EVIDENCE.items()],
         "categories": [{"id": k, "label": v, "topic": k.split(".")[0], "count": sum(by.get(k, {}).values()),
                         "evidence": by.get(k, {})} for k, v in CATEGORIES.items()],
+        "located": located,  # how the reports were placed: point, area, name, outlet, country -> stories
         "first": first,
         "last": last,
     }

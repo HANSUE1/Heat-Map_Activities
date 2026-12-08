@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Atkinson+Hyperlegible+Mono&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;background:#120d0b;color:#e6d9c8;font:14px/1.5 "Atkinson Hyperlegible Next",system-ui,sans-serif;position:relative}
+.mono{font-family:"Atkinson Hyperlegible Mono",monospace}
+header{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:24px;padding:0 24px;background:#0d0a09;border-bottom:1px solid #2b211d;z-index:2}
+header b{font-weight:800}header nav{color:#b8a897;flex:1}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:6px;font-weight:700;border:1px solid #3d2f29;color:#e6d9c8;background:#17110f}
+.btn.p{background:#ff5a3c;color:#0d0a09;border-color:#ff5a3c}
+.big{height:52px;padding:0 22px;font-size:16px}
+svg.map{position:absolute;inset:56px 0 0 0}
+.cart{position:absolute;left:48px;top:104px;width:560px;border:1px solid #3d2f29;background:rgba(13,10,9,.92);padding:28px 32px;border-radius:8px}
+.cart .k{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#948376;font-weight:700}
+h1{font-size:56px;line-height:1.02;letter-spacing:-.03em;font-weight:800;margin:10px 0 14px}
+h1 em{font-style:normal;color:#ff5a3c}
+.lede{font-size:17px;color:#b8a897;margin-bottom:22px}
+.cta{display:flex;gap:12px}
+.scalebar{margin-top:18px;color:#948376;font-size:12px}
+.note{position:absolute;width:300px;border-left:2px solid #3d2f29;padding:4px 0 4px 12px}
+.note .dl{font-size:12px;letter-spacing:.06em;font-weight:700;color:#b8a897}
+.note .dl span{color:#f2a641}
+.note h4{font-size:15px;font-weight:600;line-height:1.3}
+.note small{color:#948376}
+.note.lit{border-color:#ff5a3c}
+.note .num{position:absolute;left:-26px;top:4px;color:#948376}
+.note.lit .num{color:#ff5a3c}
+.nat{position:absolute;right:48px;bottom:40px;width:330px;border:1px solid #3d2f29;background:#0d0a09;border-radius:8px;padding:14px 16px}
+.nat h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#948376}
+.nat .sub{font-size:12px;color:#948376;margin-bottom:6px}
+.nat p{font-weight:600;padding:6px 0;border-top:1px solid #2b211d}
+</style></head><body>
+<header><b>Event Heat Map</b><nav>Live map</nav><span class="btn">Run your own</span><span class="btn p">Open the live map</span></header>
+<svg class="map" viewBox="0 0 1440 844">
+  <g stroke="#2b211d"><path d="M0 140H1440M0 340H1440M0 540H1440M0 740H1440M660 0V844M860 0V844M1060 0V844M1260 0V844"/></g>
+  <g fill="#e6d9c8" opacity=".32">
+    <path d="M760 90l40 20 10 80-20 60 30 40-10 40-60-24-20-80 8-60z M820 330l80 20 60 60-40 40-100-20z M860 450l120 20 60 80-100 40-80-60z M690 380l30 10-60 140-20-10z"/>
+  </g>
+  <circle cx="790" cy="250" r="60" fill="#b2341f" opacity=".35"/><circle cx="790" cy="250" r="26" fill="#e0672c" opacity=".5"/>
+  <circle cx="955" cy="560" r="44" fill="#b2341f" opacity=".35"/><circle cx="880" cy="400" r="30" fill="#6e1f16" opacity=".6"/>
+  <g stroke="#948376" fill="none"><path d="M1080 150 C 900 160, 820 200, 790 238"/><path d="M1080 300 C 960 300, 900 360, 882 396"/><path d="M1080 450 C 1000 470, 980 520, 958 552"/></g>
+  <path d="M1080 600 C 1000 620, 990 580, 962 566" stroke="#ff5a3c" stroke-width="2" fill="none"/>
+  <circle cx="962" cy="566" r="9" fill="none" stroke="#ff5a3c" stroke-width="2"/>
+</svg>
+<div class="cart">
+  <div class="k">Event Heat Map · the Philippines and its waters · last 7 days</div>
+  <h1>Every report, <em>on the spot where it happened.</em></h1>
+  <p class="lede">Earthquakes, typhoons, crime, protests and the news, from agencies, outlets and public posts, each placed by the point, town or province it names, and each linked to its source.</p>
+  <div class="cta"><span class="btn p big">Open the live map</span><span class="btn big">Run your own</span></div>
+  <p class="scalebar mono">1,240 reports this week · 98 nationwide · free, no keys</p>
+</div>
+<div class="note" style="left:1100px;top:180px"><span class="num mono">1</span><div class="dl">PAMPANGA · <span>Road crash</span></div><h4>At least 10 vehicles collide on SCTEX amid grass fire</h4><small class="mono">Province named · GMA News</small></div>
+<div class="note" style="left:1100px;top:330px"><span class="num mono">2</span><div class="dl">ILOILO CITY · <span>Crime</span></div><h4>Police arrest two after stabbing in Jaro district</h4><small class="mono">Town named · Panay News</small></div>
+<div class="note" style="left:1100px;top:480px"><span class="num mono">3</span><div class="dl">DAVAO ORIENTAL · <span>Earthquake</span></div><h4>M 4.6 - 23 km E of Baganga</h4><small class="mono">Exact point · USGS</small></div>
+<div class="note lit" style="left:1100px;top:610px"><span class="num mono">4</span><div class="dl">GENERAL SANTOS · <span>Road crash</span></div><h4>Motorcycle rider killed by dump truck in GenSan</h4><small class="mono">Town named · GMA News</small></div>
+<div class="nat" style="left:48px;right:auto"><h3>Nationwide · no fix</h3><div class="sub">National news that names no place stays off the heat.</div>
+  <p>Senate OKs P7.2-T budget for 2027</p><p>DOH records 170 HIV deaths</p></div>
+</body></html>
