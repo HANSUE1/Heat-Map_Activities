@@ -1,453 +1,630 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T06:33:52Z",
-  "title": "Design System: Event Heat Map, Night Watch",
+  "generatedAt": "2026-12-08T07:21:35Z",
+  "title": "Design System: Event Heat Map, Barangay Tarp",
   "extensions": {
     "colorMeta": {
       "ground": {
         "role": "neutral",
-        "displayName": "Ground",
+        "displayName": "Night Field",
+        "canonical": "#0a1330",
         "tonalRamp": [
-          "#030202",
-          "#050404",
-          "#080605",
-          "#0a0807",
-          "#0d0a09",
-          "#4a4746",
-          "#868484",
-          "#c2c2c2"
+          "#13182b",
+          "#122154",
+          "#1a327f",
+          "#2343a9",
+          "#0a1330",
+          "#7891e3",
+          "#abbaed",
+          "#e3e6f3"
         ]
       },
       "chart": {
         "role": "neutral",
-        "displayName": "Chart",
+        "displayName": "Chart Ground",
+        "canonical": "#081029",
         "tonalRamp": [
-          "#040302",
-          "#070504",
-          "#0b0807",
-          "#0e0a09",
-          "#120d0b",
-          "#4d4a48",
-          "#888685",
-          "#c4c2c2"
+          "#12182b",
+          "#112155",
+          "#193280",
+          "#2143ab",
+          "#081029",
+          "#7691e4",
+          "#aabaee",
+          "#e2e6f3"
         ]
       },
       "panel": {
         "role": "neutral",
         "displayName": "Panel",
+        "canonical": "#13204a",
         "tonalRamp": [
-          "#050303",
-          "#090706",
-          "#0e0a09",
-          "#120e0c",
-          "#17110f",
-          "#514c4b",
-          "#8b8887",
-          "#c5c4c3"
+          "#141929",
+          "#152351",
+          "#1f357a",
+          "#2a46a2",
+          "#13204a",
+          "#7d94de",
+          "#aebcea",
+          "#e3e7f2"
         ]
       },
       "raised": {
         "role": "neutral",
         "displayName": "Raised",
+        "canonical": "#1b2c5e",
         "tonalRamp": [
-          "#060504",
-          "#0d0908",
-          "#130e0c",
-          "#1a1210",
-          "#201714",
-          "#58514f",
-          "#908b8a",
-          "#c7c5c4"
+          "#141a29",
+          "#17254f",
+          "#223877",
+          "#2e4a9e",
+          "#1b2c5e",
+          "#8097db",
+          "#b0bee8",
+          "#e4e7f1"
         ]
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Ink",
+        "displayName": "Tarp White",
+        "canonical": "#f4f1e8",
         "tonalRamp": [
-          "#2e2b28",
-          "#5c5750",
-          "#8a8278",
-          "#b8aea0",
-          "#e6d9c8",
-          "#ece2d6",
-          "#f2ece4",
-          "#f9f6f1"
+          "#252218",
+          "#453c21",
+          "#685a31",
+          "#8a7842",
+          "#f4f1e8",
+          "#cabc91",
+          "#ded5ba",
+          "#efede6"
         ]
       },
       "ink-2": {
         "role": "neutral",
         "displayName": "Ink 2",
+        "canonical": "#c3cae3",
         "tonalRamp": [
-          "#25221e",
-          "#4a433c",
-          "#6e655b",
-          "#938679",
-          "#b8a897",
-          "#cabeb1",
-          "#dcd4cb",
-          "#ede9e5"
+          "#181b25",
+          "#202946",
+          "#313d68",
+          "#41518b",
+          "#c3cae3",
+          "#909dcb",
+          "#b9c2df",
+          "#e6e8ef"
         ]
       },
       "ink-3": {
         "role": "neutral",
         "displayName": "Ink 3",
+        "canonical": "#8d97b5",
         "tonalRamp": [
-          "#1e1a18",
-          "#3b342f",
-          "#594f47",
-          "#76695e",
-          "#948376",
-          "#afa298",
-          "#cac1ba",
-          "#e4e0dd"
+          "#1b1d23",
+          "#282e3e",
+          "#3c445d",
+          "#505b7c",
+          "#8d97b5",
+          "#9ca5bf",
+          "#c1c7d7",
+          "#e8e9ed"
         ]
       },
       "rule": {
         "role": "neutral",
         "displayName": "Rule",
+        "canonical": "#22336b",
         "tonalRamp": [
-          "#090706",
-          "#110d0c",
-          "#1a1411",
-          "#221a17",
-          "#2b211d",
-          "#605856",
-          "#95908e",
-          "#cac8c6"
+          "#151a28",
+          "#19254d",
+          "#253774",
+          "#314a9b",
+          "#22336b",
+          "#8397d8",
+          "#b2bee6",
+          "#e4e7f1"
         ]
       },
       "rule-2": {
         "role": "neutral",
         "displayName": "Rule 2",
+        "canonical": "#33498a",
         "tonalRamp": [
-          "#0c0908",
-          "#181310",
-          "#251c19",
-          "#312621",
-          "#3d2f29",
-          "#6e635e",
-          "#9e9794",
-          "#cecbca"
+          "#161a27",
+          "#1c274a",
+          "#293b70",
+          "#374f95",
+          "#33498a",
+          "#889bd3",
+          "#b5c0e3",
+          "#e5e8f0"
         ]
       },
       "lamp": {
         "role": "primary",
-        "displayName": "Lamp Red",
+        "displayName": "Process Yellow",
+        "canonical": "#ffd21f",
         "tonalRamp": [
-          "#33120c",
-          "#662418",
-          "#993624",
-          "#cc4830",
-          "#ff5a3c",
-          "#ff836d",
-          "#ffac9e",
-          "#ffd6ce"
+          "#312a0c",
+          "#665200",
+          "#997a00",
+          "#cca300",
+          "#ffd21f",
+          "#ffde5c",
+          "#ffeb99",
+          "#f7f2de"
+        ]
+      },
+      "on-lamp": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#0a1330",
+        "tonalRamp": [
+          "#13182b",
+          "#122154",
+          "#1a327f",
+          "#2343a9",
+          "#0a1330",
+          "#7891e3",
+          "#abbaed",
+          "#e3e6f3"
+        ]
+      },
+      "fresh": {
+        "role": "secondary",
+        "displayName": "Arrival Magenta",
+        "canonical": "#e5007e",
+        "tonalRamp": [
+          "#310c20",
+          "#660038",
+          "#990054",
+          "#cc0070",
+          "#e5007e",
+          "#ff5cb6",
+          "#ff99d1",
+          "#f7deec"
         ]
       },
       "amber": {
-        "role": "secondary",
-        "displayName": "Watch Amber",
+        "role": "tertiary",
+        "displayName": "Warning Orange",
+        "canonical": "#ff9a1f",
         "tonalRamp": [
-          "#30210d",
-          "#61421a",
-          "#916427",
-          "#c28534",
-          "#f2a641",
-          "#f5bc70",
-          "#f8d2a0",
-          "#fce9d0"
+          "#31200c",
+          "#663800",
+          "#995400",
+          "#cc7000",
+          "#ff9a1f",
+          "#ffb55c",
+          "#ffd199",
+          "#f7ecde"
         ]
       },
       "ok": {
-        "role": "secondary",
-        "displayName": "Lamp-Lit Sage",
+        "role": "tertiary",
+        "displayName": "Healthy Green",
+        "canonical": "#2fd18b",
         "tonalRamp": [
-          "#1c2516",
-          "#384b2b",
-          "#557041",
-          "#719656",
-          "#8dbb6c",
-          "#aacc91",
-          "#c6ddb6",
-          "#e2eeda"
+          "#132a20",
+          "#125437",
+          "#1c7d53",
+          "#25a76f",
+          "#2fd18b",
+          "#79e1b4",
+          "#abedd0",
+          "#e3f2ec"
         ]
       },
-      "band-1-maroon": {
-        "role": "data",
-        "displayName": "Band 1 Maroon",
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Alarm Red",
+        "canonical": "#ff4d5e",
         "tonalRamp": [
-          "#0c0404",
-          "#170807",
-          "#230d0b",
-          "#2e110e",
-          "#3a1512",
-          "#6b504d",
-          "#9c8a88",
-          "#cec4c4"
+          "#310c10",
+          "#66000a",
+          "#99000f",
+          "#cc0013",
+          "#ff4d5e",
+          "#ff5c6b",
+          "#ff99a3",
+          "#f7dee1"
         ]
       },
-      "band-2-oxblood": {
+      "band-1-night": {
         "role": "data",
-        "displayName": "Band 2 Oxblood",
+        "displayName": "Band 1 Night Blue",
+        "canonical": "#1d2f6f",
         "tonalRamp": [
-          "#160604",
-          "#2c0c09",
-          "#42130d",
-          "#581912",
-          "#6e1f16",
-          "#925750",
-          "#b68f8a",
-          "#dbc7c5"
+          "#141929",
+          "#152251",
+          "#203379",
+          "#2a44a2",
+          "#1d2f6f",
+          "#7e93dd",
+          "#aebbea",
+          "#e3e7f2"
         ]
       },
-      "band-3-brick": {
+      "band-2-cobalt": {
         "role": "data",
-        "displayName": "Band 3 Brick",
+        "displayName": "Band 2 Cobalt",
+        "canonical": "#2251b8",
         "tonalRamp": [
-          "#240a06",
-          "#47150c",
-          "#6b1f13",
-          "#8e2a19",
-          "#b2341f",
-          "#c56757",
-          "#d89a8f",
-          "#ecccc7"
+          "#121a2b",
+          "#102656",
+          "#183981",
+          "#204cac",
+          "#2251b8",
+          "#7598e6",
+          "#a9bfef",
+          "#e2e7f3"
         ]
       },
-      "band-4-ember": {
+      "band-3-cyan": {
         "role": "data",
-        "displayName": "Band 4 Ember",
+        "displayName": "Band 3 Cyan",
+        "canonical": "#00a8e8",
         "tonalRamp": [
-          "#2d1509",
-          "#5a2912",
-          "#863e1a",
-          "#b35223",
-          "#e0672c",
-          "#e88d61",
-          "#f0b396",
-          "#f7d9ca"
+          "#0c2731",
+          "#004a66",
+          "#006f99",
+          "#0094cc",
+          "#00a8e8",
+          "#5cd2ff",
+          "#99e3ff",
+          "#def0f7"
         ]
       },
-      "band-5-amber": {
+      "band-4-green": {
         "role": "data",
-        "displayName": "Band 5 Amber",
+        "displayName": "Band 4 Green",
+        "canonical": "#8fe08a",
         "tonalRamp": [
-          "#30210d",
-          "#61421a",
-          "#916427",
-          "#c28534",
-          "#f2a641",
-          "#f5bc70",
-          "#f8d2a0",
-          "#fce9d0"
+          "#152914",
+          "#195115",
+          "#257920",
+          "#32a12b",
+          "#8fe08a",
+          "#83dd7e",
+          "#b2eaae",
+          "#e4f2e3"
         ]
       },
-      "band-6-chart-white": {
+      "band-5-yellow": {
         "role": "data",
-        "displayName": "Band 6 Chart White",
+        "displayName": "Band 5 Yellow",
+        "canonical": "#ffd21f",
         "tonalRamp": [
-          "#312d27",
-          "#625b4e",
-          "#948876",
-          "#c5b69d",
-          "#f6e3c4",
-          "#f8ead3",
-          "#faf1e2",
-          "#fdf8f0"
+          "#312a0c",
+          "#665200",
+          "#997a00",
+          "#cca300",
+          "#ffd21f",
+          "#ffde5c",
+          "#ffeb99",
+          "#f7f2de"
         ]
       },
-      "topic-hazards": {
+      "band-6-tarp-white": {
         "role": "data",
-        "displayName": "Topic Hazards",
+        "displayName": "Band 6 Tarp White",
+        "canonical": "#fff6d8",
         "tonalRamp": [
-          "#30210d",
-          "#61421a",
-          "#916427",
-          "#c28534",
-          "#f2a641",
-          "#f5bc70",
-          "#f8d2a0",
-          "#fce9d0"
+          "#31280c",
+          "#664e00",
+          "#997600",
+          "#cc9d00",
+          "#fff6d8",
+          "#ffd95c",
+          "#ffe799",
+          "#f7f1de"
+        ]
+      },
+      "topic-disaster": {
+        "role": "data",
+        "displayName": "Topic Disaster",
+        "canonical": "#ff9a1f",
+        "tonalRamp": [
+          "#31200c",
+          "#663800",
+          "#995400",
+          "#cc7000",
+          "#ff9a1f",
+          "#ffb55c",
+          "#ffd199",
+          "#f7ecde"
         ]
       },
       "topic-conflict": {
         "role": "data",
         "displayName": "Topic Conflict",
+        "canonical": "#ff3d9a",
         "tonalRamp": [
-          "#2d171d",
-          "#5a2e39",
-          "#884656",
-          "#b55d72",
-          "#e2748f",
-          "#e997ab",
-          "#f0bac7",
-          "#f8dce3"
+          "#310c1e",
+          "#660031",
+          "#990049",
+          "#cc0062",
+          "#ff3d9a",
+          "#ff5caa",
+          "#ff99ca",
+          "#f7deea"
         ]
       },
       "topic-unrest": {
         "role": "data",
         "displayName": "Topic Unrest",
+        "canonical": "#b98cff",
         "tonalRamp": [
-          "#2a2715",
-          "#544e2a",
-          "#7f7440",
-          "#a99b55",
-          "#d3c26a",
-          "#ded18f",
-          "#e9e0b4",
-          "#f4f0da"
+          "#1b0c31",
+          "#280066",
+          "#3c0099",
+          "#5000cc",
+          "#b98cff",
+          "#9c5cff",
+          "#c199ff",
+          "#e8def7"
         ]
       },
       "topic-crime": {
         "role": "data",
         "displayName": "Topic Crime",
+        "canonical": "#00b8ff",
         "tonalRamp": [
-          "#271d2b",
-          "#4f3956",
-          "#765680",
-          "#9e72ab",
-          "#c58fd6",
-          "#d4abe0",
-          "#e2c7ea",
-          "#f0e3f5"
+          "#0c2731",
+          "#004a66",
+          "#006e99",
+          "#0093cc",
+          "#00b8ff",
+          "#5cd2ff",
+          "#99e3ff",
+          "#def0f7"
         ]
       },
       "topic-news": {
         "role": "data",
         "displayName": "Topic News",
+        "canonical": "#9aa6c8",
         "tonalRamp": [
-          "#211e1b",
-          "#413c36",
-          "#625a50",
-          "#82786b",
-          "#a39686",
-          "#bab0a4",
-          "#d1cac2",
-          "#e8e5e1"
+          "#191c24",
+          "#242c42",
+          "#364263",
+          "#485884",
+          "#9aa6c8",
+          "#95a2c5",
+          "#bdc5db",
+          "#e7e9ee"
+        ]
+      },
+      "topic-health": {
+        "role": "data",
+        "displayName": "Topic Health",
+        "canonical": "#2fd18b",
+        "tonalRamp": [
+          "#132a20",
+          "#125437",
+          "#1c7d53",
+          "#25a76f",
+          "#2fd18b",
+          "#79e1b4",
+          "#abedd0",
+          "#e3f2ec"
+        ]
+      },
+      "topic-politics": {
+        "role": "data",
+        "displayName": "Topic Politics",
+        "canonical": "#ff7a6b",
+        "tonalRamp": [
+          "#31100c",
+          "#660a00",
+          "#991000",
+          "#cc1500",
+          "#ff7a6b",
+          "#ff6c5c",
+          "#ffa399",
+          "#f7e1de"
+        ]
+      },
+      "topic-mobility": {
+        "role": "data",
+        "displayName": "Topic Mobility",
+        "canonical": "#e8e3d3",
+        "tonalRamp": [
+          "#242219",
+          "#433b23",
+          "#645935",
+          "#867746",
+          "#e8e3d3",
+          "#c7bb94",
+          "#dcd4bc",
+          "#eeede7"
         ]
       }
     },
     "typographyMeta": {
+      "tarp": {
+        "displayName": "Tarp voice",
+        "purpose": "Extra-condensed 62%, weight 900, uppercase, word-spacing .12em: headlines, place names, counts."
+      },
       "display": {
-        "displayName": "Landing headline"
+        "displayName": "Landing headline",
+        "purpose": "The landing h1; the .hit span is yellow."
       },
       "headline": {
-        "displayName": "Panel title"
+        "displayName": "Panel title",
+        "purpose": "Panel, popover and rail axis titles in the tarp voice."
+      },
+      "dateline": {
+        "displayName": "Dateline",
+        "purpose": "Place and type line above a report; width 70%, weight 800."
       },
       "title": {
-        "displayName": "Report headline"
+        "displayName": "Report headline",
+        "purpose": "Three lines at most."
       },
       "body": {
-        "displayName": "Body and controls"
+        "displayName": "Body and controls",
+        "purpose": "Normal width reading text."
       },
       "label": {
-        "displayName": "Section label (uppercase)"
-      },
-      "data": {
-        "displayName": "Times, counts, coordinates"
+        "displayName": "Group label",
+        "purpose": "Uppercase group heads in popovers and sources."
       }
     },
     "shadows": {
-      "lift": "0 16px 40px -16px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4)"
+      "lift": "0 18px 40px -18px rgba(0, 0, 0, .85), 0 2px 6px rgba(0, 0, 0, .45)"
     },
     "motion": {
       "ease": "cubic-bezier(.16, 1, .3, 1)",
       "hover": ".15s",
-      "lamp-in": ".25s",
-      "page-settle": ".4s"
+      "drop": ".22s",
+      "place-swap": ".32s",
+      "reheat": ".7s",
+      "arrival-unroll": ".9s",
+      "ripple": "1.6s",
+      "count-roll": "600ms ease-out",
+      "log-unroll": ".6s, 28ms stagger",
+      "share-grow": ".9s",
+      "reduced-motion": "all animation and transitions off; counts set instantly",
+      "at-rest": "nothing loops; loading line and running-source breathe stop with the work"
     },
     "breakpoints": {
       "phone": "640px",
-      "desk-narrow": "1180px"
+      "desk-narrow": "1180px",
+      "landing-stack": "860px"
     },
     "lamp": {
-      "pool": "radial-gradient(circle, rgba(255,226,192,.42) 0, rgba(255,170,120,.2) 20%, rgba(255,120,80,.08) 42%, transparent 66%)",
+      "pool": "radial-gradient(circle, rgba(255,236,150,.42) 0, rgba(255,210,31,.2) 20%, rgba(0,168,232,.07) 42%, transparent 66%)",
       "size": "280px",
-      "ring": "20px, 2px #ff5a3c",
+      "ring": "20px, 2px #ffd21f",
       "dimRest": "0.55"
     }
   },
   "components": [
     {
-      "name": "button-primary",
-      "html": "<button class=\"ds-btn-primary\">Enter the globe</button>",
-      "css": ".ds-btn-primary{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;background:#ff5a3c;color:#1d0a05;border:1px solid #ff5a3c;border-radius:6px;min-height:40px;padding:0 16px;font-weight:600;font-size:14px}.ds-btn-primary:hover{background:#ff7458}"
+      "name": "Masthead",
+      "kind": "nav",
+      "refersTo": "masthead",
+      "description": "Yellow band with navy ink; wordmark in tarp caps, mark with magenta centre, current page inverted.",
+      "html": "<div class=\"ds-mast\"><span class=\"ds-mark\"></span><b class=\"ds-wm\">Event Heat Map</b><a class=\"ds-cur\">Live map</a><a>About</a></div>",
+      "css": ".ds-mast{font-family:Archivo,'Segoe UI',system-ui,sans-serif;display:flex;align-items:center;gap:16px;min-height:56px;padding:0 16px;background:#ffd21f;color:#0a1330}.ds-mark{width:16px;height:16px;border-radius:50%;border:3px solid #0a1330;position:relative}.ds-mark:after{content:'';position:absolute;inset:2px;border-radius:50%;background:#e5007e}.ds-wm{font-size:25px;font-stretch:62%;font-weight:900;word-spacing:.12em;text-transform:uppercase;letter-spacing:.01em}.ds-mast a{padding:8px 12px;border-radius:4px;font-size:14px;font-weight:600;color:#0a1330}.ds-mast a:hover{background:rgba(10,19,48,.1)}.ds-mast a.ds-cur{background:#0a1330;color:#ffd21f}.ds-mast a:focus-visible{outline:2px solid #0a1330;outline-offset:2px}"
     },
     {
-      "name": "button",
-      "html": "<button class=\"ds-btn\">Whole world report</button>",
-      "css": ".ds-btn{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;background:#17110f;color:#e6d9c8;border:1px solid #3d2f29;border-radius:6px;min-height:40px;padding:0 16px;font-weight:600;font-size:14px}.ds-btn:hover{background:#201714;border-color:#948376}"
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Yellow with navy text; the one call to act.",
+      "html": "<button class=\"ds-btn-primary\">Open the live map</button>",
+      "css": ".ds-btn-primary{font-family:Archivo,'Segoe UI',system-ui,sans-serif;min-height:40px;padding:0 16px;border:1px solid #ffd21f;border-radius:4px;background:#ffd21f;color:#0a1330;font-weight:700;font-size:14px;cursor:pointer}.ds-btn-primary:hover{background:#ffe066;border-color:#ffe066}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:2px solid #ffd21f;outline-offset:2px}"
     },
     {
-      "name": "filter-row",
-      "html": "<div class=\"ds-rail\"><button class=\"ds-row on\"><i style=\"background:#f2a641\"></i>Natural hazards<span>2.8K</span></button><button class=\"ds-row\"><i style=\"background:#e2748f\"></i>Conflict &amp; security<span>14K</span></button></div>",
-      "css": ".ds-rail{background:#0d0a09;padding:8px;width:272px}.ds-row{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;width:100%;min-height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:#948376;font-size:14px;font-weight:500;text-align:left}.ds-row i{width:12px;height:12px;border-radius:3px}.ds-row span{font:12px 'Atkinson Hyperlegible Mono',monospace}.ds-row.on{background:#17110f;color:#e6d9c8}"
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Panel with a hairline; rises a tone on hover.",
+      "html": "<button class=\"ds-btn\">Sources</button>",
+      "css": ".ds-btn{font-family:Archivo,'Segoe UI',system-ui,sans-serif;min-height:40px;padding:0 16px;border:1px solid #33498a;border-radius:4px;background:#13204a;color:#f4f1e8;font-weight:700;font-size:14px;cursor:pointer}.ds-btn:hover{background:#1b2c5e;border-color:#8d97b5}.ds-btn:focus-visible{outline:2px solid #ffd21f;outline-offset:2px}"
     },
     {
-      "name": "search-input",
-      "html": "<input class=\"ds-input\" placeholder=\"Go to a country\">",
-      "css": ".ds-input{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;background:#120d0b;color:#e6d9c8;border:1px solid #3d2f29;border-radius:6px;min-height:40px;padding:0 12px;font-size:14px;caret-color:#ff5a3c}.ds-input:focus{outline:none;border-color:#ff5a3c;box-shadow:0 0 0 3px rgba(255,90,60,.12)}"
-    },
-    {
-      "name": "report-row",
-      "html": "<div class=\"ds-rep\"><b class=\"s\">KATSINA · <em>Kidnapping</em></b><b class=\"h\">Troops rescue five kidnap victims, destroy terrorists' camps</b><span class=\"l\">05:59Z · News headline · Punch</span></div>",
-      "css": ".ds-rep{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;display:grid;gap:4px;padding:12px 16px 12px 24px;background:#17110f;color:#e6d9c8;width:360px;position:relative}.ds-rep:before{content:'';position:absolute;left:10px;top:18px;width:6px;height:6px;border-radius:50%;background:#ff5a3c}.ds-rep .s{font-size:12px;letter-spacing:.04em;color:#948376}.ds-rep em{font-style:normal;color:#c58fd6}.ds-rep .h{font-size:15px;font-weight:600;line-height:1.35}.ds-rep .l{font:12px 'Atkinson Hyperlegible Mono',monospace;color:#948376}"
-    },
-    {
-      "name": "segmented-range",
-      "html": "<div class=\"ds-seg\"><button>24h</button><button class=\"on\">7d</button><button>30d</button><button>All</button></div>",
-      "css": ".ds-seg{display:inline-flex;border:1px solid #3d2f29;border-radius:6px;overflow:hidden}.ds-seg button{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;min-height:34px;padding:0 12px;border:0;border-right:1px solid #2b211d;background:none;color:#b8a897;font-size:13px}.ds-seg button.on{background:#201714;color:#e6d9c8;box-shadow:inset 0 -2px 0 #ff5a3c}"
-    },
-    {
-      "name": "log-entry",
+      "name": "Segmented Time Range",
       "kind": "custom",
-      "description": "Landing watch-log entry. Hover or focus lamps its numeral, its ring on the chart and its ladder rung, dims other entries to 55% and other chart labels to 35%. An approximate placement is prefixed ≈.",
-      "html": "<div class=\"ds-ent\"><b class=\"n\">3</b><div><b class=\"d\">CEBU CITY</b><span class=\"h\">Flood waters cut two roads</span><span class=\"t\">≈ Town named · News headline · Sunstar</span></div></div>",
-      "css": ".ds-ent{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;display:grid;grid-template-columns:32px 1fr;gap:0 8px;padding:12px 16px;background:#17110f;color:#e6d9c8;width:360px}.ds-ent .n{font:600 12px 'Atkinson Hyperlegible Mono',monospace;color:#948376}.ds-ent:hover,.ds-ent:focus-within{background:#201714}.ds-ent:hover .n,.ds-ent:focus-within .n{color:#ff5a3c}.ds-ent .d{display:block;font-size:12px;letter-spacing:.04em;color:#948376}.ds-ent .h{display:block;font-size:15px;font-weight:600;line-height:1.35}.ds-ent .t{display:block;font-size:12px;color:#948376}"
+      "refersTo": "seg-button-pressed",
+      "description": "Navy-outlined segments on the yellow bar; the pressed one inverts.",
+      "html": "<div class=\"ds-bar\"><div class=\"ds-seg\"><button>24H</button><button aria-pressed=\"true\">7D</button><button>30D</button><button>ALL</button></div></div>",
+      "css": ".ds-bar{background:#ffd21f;padding:12px}.ds-seg{display:inline-flex;border:2px solid #0a1330;border-radius:4px;overflow:hidden}.ds-seg button{font-family:Archivo,'Segoe UI',system-ui,sans-serif;min-height:32px;padding:0 14px;border:0;border-right:2px solid #0a1330;background:none;color:#0a1330;font-size:16px;font-stretch:62%;font-weight:800;letter-spacing:.04em;cursor:pointer}.ds-seg button:last-child{border-right:0}.ds-seg button:hover{background:rgba(10,19,48,.12)}.ds-seg button[aria-pressed=true]{background:#0a1330;color:#ffd21f}.ds-seg button:focus-visible{outline:2px solid #0a1330;outline-offset:-4px}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "gchip",
+      "description": "Rail row: swatch, name, tarp-caps count; on is a panel with a yellow count.",
+      "html": "<div class=\"ds-rail\"><button class=\"ds-chip on\"><i style=\"background:#ff9a1f\"></i>Natural hazards<b>2.8K</b></button><button class=\"ds-chip\"><i style=\"background:#ff3d9a;opacity:.25\"></i>Conflict<b>14K</b></button></div>",
+      "css": ".ds-rail{background:#0a1330;padding:8px;width:272px;display:grid;gap:2px}.ds-chip{font-family:Archivo,'Segoe UI',system-ui,sans-serif;display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;min-height:32px;padding:0 8px;border:0;border-radius:4px;background:none;color:#8d97b5;font-size:14px;font-weight:500;text-align:left;cursor:pointer}.ds-chip i{width:12px;height:12px;border-radius:2px}.ds-chip b{font-size:16px;font-stretch:62%;font-weight:800;color:#8d97b5}.ds-chip:hover,.ds-chip.on{background:#13204a;color:#f4f1e8}.ds-chip.on b{color:#ffd21f}.ds-chip:focus-visible{outline:2px solid #ffd21f;outline-offset:2px}"
+    },
+    {
+      "name": "Place Headline",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Sticky block above the reports: the place in view in tarp caps, yellow count, 4px yellow underline.",
+      "html": "<div class=\"ds-place\"><div class=\"ds-pn\">Cebu City</div><div class=\"ds-pc\"><b>128</b> reports</div></div>",
+      "css": ".ds-place{font-family:Archivo,'Segoe UI',system-ui,sans-serif;width:360px;padding:12px 16px 16px;background:#13204a;border-bottom:4px solid #ffd21f}.ds-pn{height:1em;font-size:56px;font-stretch:62%;font-weight:900;word-spacing:.12em;text-transform:uppercase;line-height:1;letter-spacing:.005em;color:#f4f1e8;white-space:nowrap;overflow:hidden}.ds-pc{margin-top:2px;font-size:14px;font-weight:600;color:#c3cae3}.ds-pc b{font-size:22px;font-stretch:62%;font-weight:900;word-spacing:.12em;color:#ffd21f;margin-right:4px}"
+    },
+    {
+      "name": "Report",
+      "kind": "card",
+      "refersTo": "report",
+      "description": "Dateline, three-line headline, time and source. Hover lights a yellow dot; a fresh one wears the magenta New tag.",
+      "html": "<div class=\"ds-rep\"><div class=\"ds-sl\">KATSINA <span>Kidnapping</span></div><div class=\"ds-h\">Troops rescue five kidnap victims, destroy camps</div><div class=\"ds-l\"><em>New</em><time>05:59Z</time> News headline - Punch</div></div>",
+      "css": ".ds-rep{font-family:Archivo,'Segoe UI',system-ui,sans-serif;position:relative;display:grid;gap:4px;width:360px;padding:12px 16px 12px 24px;background:#0a1330;color:#f4f1e8}.ds-rep:hover{background:#13204a}.ds-rep:hover:before{content:'';position:absolute;left:10px;top:18px;width:6px;height:6px;border-radius:50%;background:#ffd21f}.ds-sl{font-size:15px;font-stretch:70%;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#8d97b5}.ds-sl span{color:#00b8ff;letter-spacing:0}.ds-h{font-size:15px;font-weight:600;line-height:1.35}.ds-l{display:flex;align-items:center;gap:8px;font-size:12px;color:#8d97b5}.ds-l time{color:#c3cae3}.ds-l em{font-style:normal;padding:0 6px;border-radius:4px;background:#e5007e;color:#fff;font-weight:600;letter-spacing:.04em}"
+    },
+    {
+      "name": "Ladder Panel",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Landing placement ladder: square-top yellow strip, tarp-caps counts, 2px share bar.",
+      "html": "<div class=\"ds-lad\"><h2>How we place it</h2><div class=\"ds-rung\"><span>Exact point</span><b>412</b><i style=\"--s:.4\"></i></div></div>",
+      "css": ".ds-lad{font-family:Archivo,'Segoe UI',system-ui,sans-serif;width:340px;border:1px solid #22336b;border-top:4px solid #ffd21f;border-radius:0 0 6px 6px;background:#13204a;color:#f4f1e8}.ds-lad h2{margin:0;padding:16px 24px;border-bottom:1px solid #22336b;font-size:26px;font-stretch:62%;font-weight:900;word-spacing:.12em;text-transform:uppercase;line-height:1}.ds-rung{position:relative;display:grid;grid-template-columns:1fr auto;padding:16px 24px 20px;font-size:15px;font-weight:600}.ds-rung b{font-size:34px;font-stretch:62%;font-weight:900;word-spacing:.12em;text-transform:uppercase;line-height:1}.ds-rung i{position:absolute;left:24px;right:24px;bottom:8px;height:2px;background:#22336b}.ds-rung i:after{content:'';position:absolute;inset:0 auto 0 0;width:calc(var(--s)*100%);background:#8d97b5}"
     }
   ],
   "narrative": {
-    "northStar": "The chart kept on night watch",
-    "overview": "The map is a chart read through a long shift in a dim room. The table is warm black, the chart paper is read at night, and one lamp (red, like a chart-room light that spares dark-adapted eyes) lights only what needs the eye: focus, the current page, today, and the place of the report under the pointer. Everything else stays dim. Density is warm light on the chart, brighter where more was reported.\n\nIt replaced the night console (neon LED glow and Oxanium, November 2026), which had become the category's dark dashboard with glowing edges. The working screens read as a standard product of their category: a top bar, a filter rail, the chart, a reports column. The world contributes type, palette, density and one move, the lamp; it never supplies the layout or the controls.",
+    "northStar": "The barangay tarp, hung for the night shift",
+    "overview": "The product reads like a tarpaulin banner pinned over a night-blue field. A saturated yellow band carries the bar, the chosen control and the headline of whichever place is in view. Places and counts are set in extra-condensed black capitals, the way a tarp announces a name from across a road. Everything that is not announcing is quiet: deep blue panels, hairline rules, normal-width Archivo for reading.\n\nTwo colours speak and each means one thing. Process yellow means \"this is the current thing\". Process magenta means \"this just arrived\". Data colour lives elsewhere: the six heat bands and the eight topic hues. The working screens keep the category's familiar structure; the world supplies type, colour and motion, not the layout.",
     "keyCharacteristics": [
-      "One light: the lamp red is the only thing that ever looks lit; nothing glows for decoration.",
-      "Warm black ground, chart-paper ink at three levels, hairline rules, a 15-degree graticule.",
-      "One type family (Atkinson Hyperlegible Next), its Mono for times, counts and coordinates.",
-      "Calm: no intro, no pulses, no marquee. Motion only answers the user or new data."
+      "One family, Archivo, in two voices: extra-condensed black caps to announce, normal width to read.",
+      "Night-blue ground, tarp-white ink at three levels, hairline rules, 4 px corners.",
+      "Yellow is reserved; magenta is reserved; neither decorates.",
+      "Motion answers live data or the user. Nothing loops at rest."
     ],
     "rules": [
       {
         "section": "Colors",
-        "name": "The One Light Rule",
-        "body": "Lamp red is the only light on the page. It marks what needs the eye now and nothing else; no glow, no halo, no second accent."
+        "name": "The Reserved Yellow Rule",
+        "body": "Yellow marks the current thing: bar, focus, chosen, the place headline, the lit item. It is never a topic colour and never decoration."
+      },
+      {
+        "section": "Colors",
+        "name": "The Arrival Rule",
+        "body": "Magenta appears only for data that has just arrived. If it is on screen at rest, it is a bug."
       },
       {
         "section": "Colors",
         "name": "The Band Rule",
-        "body": "Density is six hard bands, never a smooth gradient, brighter is more, in the same order everywhere."
+        "body": "Density is six hard bands, never a smooth gradient, in the same order everywhere."
       },
       {
         "section": "Colors",
         "name": "The One Mark Rule",
-        "body": "A topic has one colour and an evidence level one shape (solid official, ring headline, dashed ring coded news, small ring post), at every size. Colour never encodes evidence."
+        "body": "A topic has one colour; an evidence level has one shape, at every size. Colour never encodes evidence."
+      },
+      {
+        "section": "Typography",
+        "name": "The Tarp Voice Rule",
+        "body": "Headlines, place names and counts are extra-condensed (62%), weight 900, uppercase, word-spacing .12em. Reading text stays at normal width."
       },
       {
         "section": "Typography",
         "name": "The One Family Rule",
-        "body": "Display, labels and captions are one family; Mono appears only where the text is a measurement."
+        "body": "No second face. Hierarchy comes from width, weight and size inside Archivo."
+      },
+      {
+        "section": "Elevation",
+        "name": "The Cut Strip Rule",
+        "body": "Emphasis is a 4 px yellow edge on a square-topped panel, not a shadow or glow."
       }
     ],
     "dos": [
-      "**Do** keep the lamp for what needs the eye now: focus, current, today, the report under the pointer.",
-      "**Do** name every report's source and how it was placed; noisy sources stay labelled as such.",
-      "**Do** keep counts, times and coordinates in Mono and tabular.",
-      "**Do** keep the 8 px cell and the three tonal layers."
+      "Do keep yellow for the current thing: bar, focus, chosen control, place headline, lit item.",
+      "Do keep magenta for data that just arrived, and nothing else.",
+      "Do set headlines, place names and counts in the tarp voice and reading text at normal width.",
+      "Do name every report's source and how it was placed.",
+      "Do keep the 8 px cell, the three tonal layers and the one Lift shadow.",
+      "Do honour prefers-reduced-motion."
     ],
     "donts": [
-      "**Don't** add glow, halos, neon edges or a second accent colour.",
-      "**Don't** add an intro, a pulse, a marquee or any motion that runs without new information.",
-      "**Don't** put a small label above a heading; section labels are the headings.",
-      "**Don't** add blue light: new data colours come from the warm, low-blue set."
+      "Don't use yellow or magenta as a topic or decoration colour.",
+      "Don't add glow, halos or a second display face.",
+      "Don't add any motion that runs without new data or a user action.",
+      "Don't soften the band ramp into a gradient or reorder the six bands.",
+      "Don't let colour alone carry evidence level or status."
     ]
   }
 }

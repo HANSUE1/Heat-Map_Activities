@@ -36,7 +36,7 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .health[data-state="failed"] .dot { background: var(--danger); }
 .health-label { color: inherit; font-weight: 500; }
 
-/* loading: a thin lamp-red line runs along the bar's foot while the view loads (#panel carries .loading) */
+/* loading: a thin yellow line runs along the bar's foot while the view loads (#panel carries .loading) */
 #progress { height: 2px; flex: none; margin-top: -2px; position: relative; z-index: 1101; visibility: hidden;
             background: linear-gradient(90deg, transparent, var(--lamp), transparent) 0 0 / 30% 100% no-repeat;
             animation: slide 1.2s linear infinite; }
@@ -196,9 +196,9 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .nat-detail .pop-title { display: none; }  /* the row above already shows the headline */
 .foot { padding: 8px 16px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--ink-3); }
 
-/* ---- the chart: a warm night basemap under a graticule; heat and dots add light over it (screen) ---- */
+/* ---- the chart: a night-blue basemap under a graticule; heat and dots add light over it (screen) ---- */
 .leaflet-container { background: var(--chart); font: inherit; }
-/* Esri's dark grey canvas, warmed and darkened to the chart ground; the place names a little brighter than the land */
+/* Esri's dark grey canvas, tinted tarp blue and darkened to the chart ground; the place names a little brighter than the land */
 .leaflet-tile-pane { filter: sepia(1) hue-rotate(180deg) saturate(2.4) brightness(.5) contrast(1.2); }
 .leaflet-labels-pane { filter: sepia(1) hue-rotate(180deg) saturate(.8) brightness(1.15); pointer-events: none; opacity: .9; }
 .leaflet-overlay-pane, .leaflet-lamp-pane { mix-blend-mode: screen; }
@@ -215,7 +215,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 @keyframes ripple { from { transform: scale(.1); opacity: 1; } to { transform: scale(1); opacity: 0; } }
 .leaflet-overlay-pane, .leaflet-marker-pane { transition: opacity .25s var(--ease); }
 body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity: .55; }
-/* the lamp: a warm pool of light on the place, its centre ringed in lamp red */
+/* the lamp: a yellow pool of light on the place, its centre ringed in the lamp yellow */
 .lamp { pointer-events: none; }
 .lamp i { position: absolute; inset: 0; border-radius: 50%; animation: lamp-in .25s var(--ease);
           background: radial-gradient(circle, rgba(255, 236, 150, .42) 0, rgba(255, 210, 31, .2) 20%, rgba(0, 168, 232, .07) 42%, transparent 66%); }
@@ -302,7 +302,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .src[data-state="off"] .dot, .src[data-state="waiting"] .dot { background: var(--rule-2); }
 @keyframes breathe { 50% { opacity: .4; } }
 
-/* ---- the chosen country's status: a level, three counts, the week at one scale (today in lamp red), the topics ---- */
+/* ---- the chosen country's status: a level, three counts, the week at one scale (today in yellow), the topics ---- */
 .status { --lvl: var(--ink-3); display: grid; gap: 12px; padding: 16px; border-bottom: 1px solid var(--rule); }
 .status[hidden] { display: none; }
 .status[data-level="surging"] { --lvl: var(--danger); }
