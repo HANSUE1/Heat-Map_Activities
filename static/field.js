@@ -1,16 +1,18 @@
 'use strict';
-// The landing's chart: the Philippines in dots from its real border, a 5-degree graticule, the week's busiest places
-// glowing in the heat bands, and the lamp on the busiest of all. Drawn once, and again on resize: nothing moves,
-// so there is nothing to skip and nothing to reduce. landing.js hands it the week's heat cells through Field.hot(cells).
+// The landing's chart beside the log: the Philippines in dots from its real border, a 5-degree graticule, the last
+// 24 hours' heat in the six bands, and the log's numbered places. Pointing at a log entry puts the lamp on its number
+// and dims the rest. Nothing moves on its own. landing.js feeds it: Field.hot(cells), Field.marks(list), Field.lamp(n).
 const Field = (() => {
-  const canvas = $('field'), ctx = canvas.getContext('2d');
-  const STEP = 8;  // px between land dots
-  const WEST = 114, NORTH = 21.5, SPAN_X = 16, SPAN_Y = 17;  // the Philippines and its waters, 114-130E, 4.5-21.5N
-  const INK = token('--ink'), INK3 = token('--ink-3'), LAMP = token('--lamp');
-  let W = 0, H = 0, s = 1, ox = 0, oy = 0, border = null, cells = [], dots = null;
+  const canvas = $('chart'), ctx = canvas.getContext('2d');
+  const STEP = 6;  // px between land dots: a data grid, finer than the 8 px layout cell so small islands survive
+  const WEST = 116.4, EAST = 127, SOUTH = 4.4, NORTH = 21.2;  // Philippine land, with a little sea around it
+  const INK = token('--ink'), INK2 = token('--ink-2'), INK3 = token('--ink-3'), LAMP = token('--lamp'), GROUND = token('--chart');
+  const MONO = `600 11px ${token('--mono')}`;
+  let W = 0, H = 0, s = 1, ox = 0, oy = 0, border = null, cells = [], marks = [], lit = null;
+  const base = document.createElement('canvas'), bx = base.getContext('2d');
   const project = (lng, lat) => [(lng - WEST) * s + ox, (NORTH - lat) * s + oy];  // equirectangular
 
-  // one soft glow per band, drawn once and stamped for every hotspot
+  // one soft glow per band, drawn once and stamped for every hot cell
   const sprites = BANDS.map(c => {
     const g = document.createElement('canvas'); g.width = g.height = 64;
     const x = g.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -22,45 +24,38 @@ const Field = (() => {
   function layout() {
     const dpr = Math.min(2, devicePixelRatio || 1);
     W = canvas.clientWidth; H = canvas.clientHeight;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const wide = W > 900;  // on wide screens the islands sit right of the headline; on phones, centred behind it
-    s = Math.min(W * (wide ? .52 : 1) / SPAN_X, H * .86 / SPAN_Y);
-    ox = wide ? W * .95 - SPAN_X * s : (W - SPAN_X * s) / 2;
-    oy = (H - SPAN_Y * s) / 2;
-    dots = null;
-    draw();
+    if (!W || !H) return;
+    for (const c of [canvas, base]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); bx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pad = 16;
+    s = Math.min((W - 2 * pad) / (EAST - WEST), (H - 2 * pad) / (NORTH - SOUTH));
+    ox = (W - (EAST - WEST) * s) / 2; oy = (H - (NORTH - SOUTH) * s) / 2;
+    paintBase();
   }
 
-  // the land mask: the border drawn small, one pixel per dot, then every covered pixel becomes a dot
-  function buildDots() {
-    const cols = Math.ceil(W / STEP), rows = Math.ceil(H / STEP);
-    const m = document.createElement('canvas'); m.width = cols; m.height = rows;
-    const mx = m.getContext('2d', { willReadFrequently: true });
-    mx.scale(1 / STEP, 1 / STEP);
-    mx.beginPath();
-    for (const p of Places.polys(border)) for (const ring of p) ring.forEach(([lng, lat], i) => mx[i ? 'lineTo' : 'moveTo'](...project(lng, lat)));
-    mx.fill('evenodd');
-    const a = mx.getImageData(0, 0, cols, rows).data;
-    dots = [];
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (a[(j * cols + i) * 4 + 3] >= 60) dots.push([i * STEP + STEP / 2, j * STEP + STEP / 2]);
-  }
-
-  function draw() {
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-    ctx.clearRect(0, 0, W, H);
-    // the graticule, every 5 degrees
-    ctx.strokeStyle = INK3; ctx.globalAlpha = .14; ctx.lineWidth = 1; ctx.beginPath();
-    for (let lng = 110; lng <= 135; lng += 5) { const x = Math.round(project(lng, 0)[0]) + .5; ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-    for (let lat = 0; lat <= 25; lat += 5) { const y = Math.round(project(0, lat)[1]) + .5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
-    ctx.stroke();
-    // the land
-    if (border && !dots) buildDots();
-    ctx.globalAlpha = .32; ctx.fillStyle = INK;
-    for (const [x, y] of dots || []) ctx.fillRect(x - 1, y - 1, 2, 2);
-    if (!cells.length) return;
-    // the week's heat cells binned to the dot grid; the busiest few hundred glow, brighter is more
+  // the still layer: graticule, land, heat. Repainted only when the size, the border or the heat changes.
+  function paintBase() {
+    if (!W) return;
+    bx.globalCompositeOperation = 'source-over'; bx.globalAlpha = 1;
+    bx.fillStyle = GROUND; bx.fillRect(0, 0, W, H);
+    bx.strokeStyle = INK3; bx.globalAlpha = .16; bx.lineWidth = 1; bx.beginPath();
+    for (let lng = 120; lng <= 125; lng += 5) { const x = Math.round(project(lng, 0)[0]) + .5; bx.moveTo(x, 0); bx.lineTo(x, H); }
+    for (let lat = 5; lat <= 20; lat += 5) { const y = Math.round(project(0, lat)[1]) + .5; bx.moveTo(0, y); bx.lineTo(W, y); }
+    bx.stroke();
+    if (border) {
+      // the land mask: the border drawn small, one pixel per dot, then every covered pixel becomes a dot
+      const cols = Math.ceil(W / STEP), rows = Math.ceil(H / STEP);
+      const m = document.createElement('canvas'); m.width = cols; m.height = rows;
+      const mx = m.getContext('2d', { willReadFrequently: true });
+      mx.scale(1 / STEP, 1 / STEP); mx.beginPath();
+      for (const p of Places.polys(border)) for (const ring of p) ring.forEach(([lng, lat], i) => mx[i ? 'lineTo' : 'moveTo'](...project(lng, lat)));
+      mx.fill('evenodd');
+      const a = mx.getImageData(0, 0, cols, rows).data;
+      bx.globalAlpha = .3; bx.fillStyle = INK;
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++)
+        if (a[(j * cols + i) * 4 + 3] >= 60) bx.fillRect(i * STEP + STEP / 2 - 1, j * STEP + STEP / 2 - 1, 2, 2);
+    }
+    // the day's heat binned to the dot grid; brighter is more
     const bins = new Map();
     for (const [lat, lng, n] of cells) {
       const [x, y] = project(lng, lat);
@@ -68,26 +63,62 @@ const Field = (() => {
       const k = `${Math.floor(x / STEP)},${Math.floor(y / STEP)}`;
       bins.set(k, (bins.get(k) || 0) + n);
     }
-    const top = [...bins].sort((a, b) => b[1] - a[1]).slice(0, 260);
-    if (!top.length) return;
-    const hi = Math.log1p(top[0][1]);
-    ctx.globalCompositeOperation = 'lighter';
-    for (const [k, n] of top.slice().reverse()) {  // the brightest last, on top
-      const [i, j] = k.split(',').map(Number), q = Math.log1p(n) / hi, size = 8 + 24 * q;
-      ctx.globalAlpha = .35 + .5 * q;
-      ctx.drawImage(sprites[Math.min(5, 1 + Math.floor(q * 5))], i * STEP + STEP / 2 - size / 2, j * STEP + STEP / 2 - size / 2, size, size);
+    const top = [...bins].sort((a, b) => b[1] - a[1]).slice(0, 220);
+    if (top.length) {
+      const hi = Math.log1p(top[0][1]);
+      bx.globalCompositeOperation = 'lighter';
+      for (const [k, n] of top.reverse()) {  // the brightest last, on top
+        const [i, j] = k.split(',').map(Number), q = Math.log1p(n) / hi, size = 6 + 18 * q;
+        bx.globalAlpha = .3 + .45 * q;
+        bx.drawImage(sprites[Math.min(5, Math.floor(q * 5))], i * STEP + STEP / 2 - size / 2, j * STEP + STEP / 2 - size / 2, size, size);
+      }
     }
-    // the lamp on the busiest place of the week: a warm pool, its centre ringed in lamp red
-    const [i, j] = top[0][0].split(',').map(Number), x = i * STEP + STEP / 2, y = j * STEP + STEP / 2;
-    const pool = ctx.createRadialGradient(x, y, 0, x, y, 140);
-    pool.addColorStop(0, 'rgba(255,222,186,.22)'); pool.addColorStop(.35, 'rgba(255,150,100,.08)'); pool.addColorStop(1, 'rgba(255,110,70,0)');
-    ctx.globalAlpha = 1; ctx.fillStyle = pool; ctx.fillRect(x - 140, y - 140, 280, 280);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = LAMP; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 11, 0, 2 * Math.PI); ctx.stroke();
+    draw();
   }
 
-  layout();
-  addEventListener('resize', () => { clearTimeout(layout.t); layout.t = setTimeout(layout, 150); });
-  Places.load().then(f => { border = f; draw(); });
-  return { hot(c) { cells = c; draw(); } };
+  // the numbered places: entries that share a spot share one ring, their numbers listed beside it
+  function groups() {
+    const out = [];
+    for (const m of marks) {
+      const [x, y] = project(m.lng, m.lat);
+      const g = out.find(g => Math.hypot(g.x - x, g.y - y) < 10);
+      if (g) g.ns.push(m.n); else out.push({ x, y, ns: [m.n] });
+    }
+    return out;
+  }
+  const label = ns => ns.length > 3 ? `${ns.slice(0, 3).join(',')}+${ns.length - 3}` : ns.join(',');
+
+  function draw() {
+    if (!W) return;
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.drawImage(base, 0, 0, W, H);
+    const gs = groups(), on = gs.find(g => g.ns.includes(lit));
+    if (on) {  // the lamp: a warm pool under the lit place
+      const pool = ctx.createRadialGradient(on.x, on.y, 0, on.x, on.y, 90);
+      pool.addColorStop(0, 'rgba(255,222,186,.24)'); pool.addColorStop(.4, 'rgba(255,150,100,.08)'); pool.addColorStop(1, 'rgba(255,110,70,0)');
+      ctx.fillStyle = pool; ctx.fillRect(on.x - 90, on.y - 90, 180, 180);
+    }
+    ctx.font = MONO; ctx.textBaseline = 'middle';
+    for (const g of [...gs.filter(g => g !== on), ...(on ? [on] : [])]) {  // the lit one last, on top
+      const hot = g === on, text = hot ? `${lit}${g.ns.length > 1 ? ` +${g.ns.length - 1}` : ''}` : label(g.ns);
+      ctx.globalAlpha = on && !hot ? .5 : 1;
+      ctx.strokeStyle = hot ? LAMP : INK2; ctx.lineWidth = hot ? 2 : 1.5;
+      ctx.beginPath(); ctx.arc(g.x, g.y, hot ? 8 : 4, 0, 2 * Math.PI); ctx.stroke();
+      const w = ctx.measureText(text).width, left = g.x + 12 + w > W - 4;
+      const tx = left ? g.x - 12 - w : g.x + 12;
+      ctx.fillStyle = GROUND; ctx.globalAlpha = on && !hot ? .5 : .85;
+      ctx.fillRect(tx - 3, g.y - 8, w + 6, 16);
+      ctx.globalAlpha = on && !hot ? .5 : 1;
+      ctx.fillStyle = hot ? LAMP : INK2; ctx.fillText(text, tx, g.y + .5);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  new ResizeObserver(() => { clearTimeout(layout.t); layout.t = setTimeout(layout, 60); }).observe(canvas);
+  Places.load().then(f => { border = f; paintBase(); });
+  return {
+    hot(c) { cells = c; paintBase(); },
+    marks(list) { marks = list; draw(); },
+    lamp(n) { lit = n; draw(); },
+  };
 })();

@@ -1,29 +1,43 @@
-/* Landing, on night watch: the week drawn as a chart behind the headline (field.js) with the lamp on its busiest place,
-   a band of incoming reports, the four sourcing levels under a large night chart, and a closing call. */
+/* Landing, on night watch: the last 24 hours as a watch log. The headline and the placement ladder, the Incoming row,
+   then the log (hour marks, numbered entries) beside a chart that lamps the entry under the eye, with national news that
+   names no place in its own column; then how to run your own, and a closing call. */
 .landing p { text-wrap: pretty; }
-.masthead-cta { margin-left: auto; min-height: 36px; }
-.how, .close, .site-foot { max-width: 1320px; margin: 0 auto; padding-left: clamp(16px, 4vw, 48px); padding-right: clamp(16px, 4vw, 48px); }
-
-/* ---- the hero: the chart fills the first screen (the canvas runs up under the bar, so it never jumps) ---- */
-.front { position: relative; min-height: calc(100vh - 56px); min-height: calc(100svh - 56px); display: grid; align-items: center;
-         padding: 48px clamp(16px, 4vw, 48px); }
-.field { position: absolute; z-index: 0; top: -56px; left: 0; width: 100%; height: 100vh; height: 100svh; pointer-events: none;
-         animation: settle .8s var(--ease) both; }
-@keyframes settle { from { opacity: 0; } }
-/* a scrim so the copy reads over the chart */
-.front::after { content: ""; position: absolute; z-index: 0; inset: -56px 0 0; pointer-events: none;
-                background: linear-gradient(90deg, rgba(13, 10, 9, .94) 0%, rgba(13, 10, 9, .62) 38%, transparent 62%),
-                            linear-gradient(0deg, var(--ground) 0%, transparent 22%); }
-.front-copy { position: relative; z-index: 1; display: grid; gap: 24px; max-width: 640px; }
-.front h1 { margin: 0; font-size: clamp(40px, 5.2vw, 76px); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; }
-.lit { color: var(--lamp); }
-.lede { margin: 0; max-width: 34em; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.55; color: var(--ink-2); }
-.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.masthead-run { margin-left: auto; min-height: 36px; }
+.masthead-cta { min-height: 36px; }
+.front, .watch, .run, .close, .site-foot { max-width: 1320px; margin: 0 auto; padding-left: clamp(16px, 4vw, 48px); padding-right: clamp(16px, 4vw, 48px); }
+.section-head { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; margin-bottom: 32px; }
+.section-head h2, .close h2 { margin: 0; font-size: clamp(32px, 4vw, 56px); font-weight: 800; letter-spacing: -.025em; line-height: 1.05; }
+.section-head p { margin: 0; max-width: 46ch; color: var(--ink-2); font-size: 17px; }
 .btn.big { min-height: 52px; padding: 0 24px; font-size: 16px; }
+
+/* ---- the front: headline and calls left, the placement ladder right ---- */
+.front { display: grid; grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr); gap: clamp(32px, 5vw, 80px); align-items: center;
+         padding-top: clamp(40px, 8vh, 88px); padding-bottom: clamp(40px, 7vh, 72px); }
+.front-copy { display: grid; gap: 24px; }
+.front h1 { margin: 0; max-width: 13em; font-size: clamp(40px, 5.2vw, 76px); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; }
+.lit { color: var(--lamp); }
+.lede { margin: 0; max-width: 36em; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.55; color: var(--ink-2); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .live-line { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; }
-.live-line b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.live-line b { font-weight: 700; color: var(--ink); }
 .live-dot { --c: var(--ok); }
 .new-dot { --c: var(--lamp); }
+
+.ladder { border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
+.ladder h2 { margin: 0; padding: 16px 24px; border-bottom: 1px solid var(--rule); font-size: 16px; font-weight: 700; }
+.rungs { margin: 0; padding: 0; list-style: none; }
+.rungs li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 16px 24px 20px; }
+.rungs li + li { border-top: 1px solid var(--rule); }
+.rung-name { font-size: 15px; font-weight: 600; }
+.rungs b { font: 600 20px/1.2 var(--mono); }
+.rung-how { grid-column: 1 / -1; margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+/* the rung's share of the day, a hairline along its foot */
+.share { position: absolute; left: 24px; right: 24px; bottom: 8px; height: 2px; background: var(--rule); }
+.share::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share, 0) * 100%); background: var(--ink-3); }
+.rungs li[data-located="country"] .share::after { background: var(--rule-2); }
+.rungs li[data-on] { background: var(--raised); }
+.rungs li[data-on] .share::after { background: var(--lamp); }
+.rungs li[data-on] b { color: var(--lamp); }
 
 /* ---- incoming: the newest reports in one row, newest first; it scrolls sideways and never moves on its own ---- */
 .ticker { display: flex; align-items: stretch; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--panel); }
@@ -37,7 +51,7 @@
 .slug { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink-3); }
 .headline { font-size: 15px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .line { display: flex; gap: 12px; font-size: 12px; color: var(--ink-3); }
-.line .num { font-family: var(--mono); }
+.line .num, .tag .num, .nat-meta .num { font-family: var(--mono); }
 .sourcing { display: inline-flex; align-items: center; gap: 6px; }
 .wire-empty { padding: 16px 24px; font-size: 14px; color: var(--ink-3); }
 .ticker-more { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 24px; border-left: 1px solid var(--rule); color: var(--ink);
@@ -45,66 +59,100 @@
 .ticker-more:hover { background: var(--raised); }
 .ticker-more svg { width: 16px; height: 16px; }
 
-/* ---- how we know: a large night chart, the four levels as a strip of toggles under it ---- */
-.how { padding-top: clamp(64px, 11vh, 120px); }
-.section-head { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; margin-bottom: 32px; }
-.section-head h2, .close h2 { margin: 0; font-size: clamp(32px, 4vw, 56px); font-weight: 800; letter-spacing: -.025em; line-height: 1.05; }
-.section-head p { margin: 0; color: var(--ink-2); font-size: 17px; }
-.strip { position: relative; isolation: isolate; margin: 0; aspect-ratio: 2.1; max-height: 600px; border: 1px solid var(--rule);
-         border-radius: var(--r-sheet) var(--r-sheet) 0 0; overflow: hidden; background: var(--chart); }
-#stage { position: absolute; inset: 0; background: var(--chart); }
-#stage .leaflet-tile-pane { filter: sepia(.6) hue-rotate(-14deg) saturate(1.1) brightness(.58) contrast(1.15); }
-#stage .leaflet-overlay-pane { mix-blend-mode: screen; }
-.leaflet-heatmap-layer { opacity: .95; }
-.strip figcaption { position: absolute; z-index: 500; top: 16px; left: 16px; display: flex; align-items: center; gap: 8px; padding: 4px 12px;
-                    background: rgba(23, 17, 15, .92); border: 1px solid var(--rule); border-radius: var(--r-ctl); font-size: 12px; color: var(--ink-3); }
-#strip-caption { font-weight: 700; color: var(--ink); }
-.levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--rule); border-top: 0;
-          border-radius: 0 0 var(--r-sheet) var(--r-sheet); background: var(--panel); overflow: hidden; }
-.level { position: relative; display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 8px; padding: 16px 16px 24px; border: 0;
-         background: none; text-align: left; transition: background-color .15s var(--ease); }
-.level + .level { border-left: 1px solid var(--rule); }
-.level:hover { background: var(--raised); }
-.level[aria-pressed="true"] { background: var(--raised); box-shadow: inset 0 2px 0 var(--lamp); }  /* the chosen level: the lamp along its top */
-.level-name { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
-.level[aria-pressed="true"] .level-name { color: var(--ink); }
-.level .ev { --c: var(--ink-2); }
-.level[aria-pressed="true"] .ev { --c: var(--ink); }
-.level b { font-size: clamp(24px, 2.4vw, 34px); font-weight: 700; letter-spacing: -.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.level-what { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+/* ---- the log: hour marks, numbered entries; the chart holds still beside it; national news in its own column ---- */
+.watch { padding-top: clamp(64px, 11vh, 120px); }
+.watch-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px) minmax(260px, 300px); grid-template-areas: "log chart nat";
+              gap: 0 32px; align-items: start; border-top: 1px solid var(--rule); }
+.log { grid-area: log; margin: 0; padding: 0; list-style: none; }
+.hour { display: grid; grid-template-columns: 72px minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
+.hour-mark { padding: 16px 0; border-right: 1px solid var(--rule); font: 400 12px/1.5 var(--mono); color: var(--ink-3); }
+.hour-mark { position: sticky; top: 0; align-self: start; }
+.hour.now .hour-mark { color: var(--lamp); }
+.entries { margin: 0; padding: 0; list-style: none; }
+.entry { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 8px; padding: 12px 16px; transition: opacity .15s var(--ease), background-color .15s var(--ease); }
+.entry + .entry { border-top: 1px solid var(--rule); }
+.entry .n { padding-top: 1px; font: 600 13px/1.5 var(--mono); color: var(--ink-3); text-align: right; }
+.entry-body { display: grid; gap: 2px; min-width: 0; }
+.dl { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink-3); }
+.hl { font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--ink); text-decoration: none; }
+a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
+.tag { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; font-size: 12px; color: var(--ink-3); }
+.placed { color: var(--ink-2); }
+.placed.approx::before { content: "≈ "; }
+.log[data-lit] .entry:not(.lit) { opacity: .55; }
+.entry.lit { background: var(--raised); opacity: 1; }
+.entry.lit .n { color: var(--lamp); }
+.log-empty { padding: 24px 0; color: var(--ink-3); }
+
+.chart { grid-area: chart; position: sticky; top: 16px; margin: 24px 0 0; }
+#chart { display: block; width: 100%; height: min(calc(100vh - 96px), 640px); border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--chart); }
+.chart figcaption { margin-top: 8px; min-height: 20px; font: 400 12px/1.5 var(--mono); color: var(--ink-2); }
+
+.nat { grid-area: nat; margin-top: 24px; border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
+.nat h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 16px 0; font-size: 16px; font-weight: 700; }
+.badge { padding: 0 6px; border-radius: 4px; background: var(--raised); font: 600 12px/20px var(--mono); color: var(--ink-2); }
+.nat-why { margin: 4px 0 0; padding: 0 16px 12px; font-size: 13px; line-height: 1.45; color: var(--ink-3); border-bottom: 1px solid var(--rule); }
+.nat-list { margin: 0; padding: 0; list-style: none; }
+.nat-list li { display: grid; gap: 2px; padding: 12px 16px; }
+.nat-list li + li { border-top: 1px solid var(--rule); }
+.nat-list .hl { font-size: 14px; }
+.nat-meta, .nat-empty { font-size: 12px; color: var(--ink-3); }
+
+.log-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 24px 0; }
+.log-more p { margin: 0; max-width: 60ch; color: var(--ink-2); font-size: 15px; }
+
+/* ---- run your own ---- */
+.run { padding-top: clamp(64px, 11vh, 120px); }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none;
+         border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
+.steps li { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 24px; }
+.steps li + li { border-left: 1px solid var(--rule); }
+.step-n { font: 600 13px/1 var(--mono); color: var(--ink-3); }
+.steps h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.steps p { margin: 0; color: var(--ink-2); font-size: 14px; }
+.cmd { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--rule-2); border-radius: var(--r-ctl); background: var(--ground); }
+.cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 400 13px/1.6 var(--mono); color: var(--ink); }
+.btn.copy { flex: none; min-height: 32px; padding: 0 10px; font-size: 13px; }
+.run-note { margin: 16px 0 0; max-width: 72ch; font-size: 13px; color: var(--ink-3); }
+.run code { font-family: var(--mono); }
+.run-note code { color: var(--ink-2); }
 
 /* ---- the close ---- */
 .close { margin-top: clamp(64px, 11vh, 120px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px;
          padding-top: clamp(40px, 6vh, 64px); padding-bottom: clamp(40px, 6vh, 64px); border-top: 1px solid var(--rule); }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .site-foot { padding-top: 24px; padding-bottom: 40px; font-size: 12px; color: var(--ink-3); }
 .site-foot p { margin: 0; max-width: 62ch; }
 
-@media (max-width: 1100px) {
-  .levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .level:nth-child(4) { border-left: 0; }
-  .level:nth-child(n+4) { border-top: 1px solid var(--rule); }
+@media (max-width: 1180px) {
+  .watch-grid { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); grid-template-areas: "log chart" "log nat"; }
+  .chart { position: static; }
+  #chart { height: 460px; }
 }
 @media (max-width: 860px) {
-  .section-head { grid-template-columns: 1fr; }
-  .front::after { background: linear-gradient(0deg, var(--ground) 8%, rgba(13, 10, 9, .6) 55%, rgba(13, 10, 9, .2) 100%); }
-  .front { align-items: end; }
-  .levels { grid-template-columns: 1fr 1fr; }
-  .level:nth-child(n) { border-left: 0; border-top: 1px solid var(--rule); }
-  .level:nth-child(even) { border-left: 1px solid var(--rule); }
-  .level:first-child { grid-column: 1 / -1; border-top: 0; }
+  .front, .section-head { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: 1fr; }
+  .steps li + li { border-left: 0; border-top: 1px solid var(--rule); }
+  /* the chart sticks to the top while the log scrolls under it, so the lamp stays in view */
+  .watch-grid { grid-template-columns: 1fr; grid-template-areas: "chart" "log" "nat"; }
+  .chart { position: sticky; top: 0; z-index: 2; margin: 0; padding: 8px 0; background: var(--ground); border-bottom: 1px solid var(--rule); }
+  #chart { height: clamp(200px, 32vh, 300px); }
+  .chart figcaption { margin-top: 4px; }
   .ticker-more { display: none; }
 }
 @media (max-width: 640px) {
   .masthead { gap: 8px 12px; padding: 8px 12px; }
-  .nav { display: none; }
+  .nav, .masthead-run { display: none; }
   .wordmark { font-size: 15px; }
   .masthead-cta { margin-left: auto; min-height: 34px; padding: 0 12px; font-size: 13px; }
   .masthead-cta svg { display: none; }
   .btn.big { flex: 1 1 100%; }
   .ticker-label { padding: 0 16px; }
   .wire-item { max-width: 300px; padding: 12px 24px 12px 16px; }
-  .levels { grid-template-columns: 1fr; }
-  .level:nth-child(even) { border-left: 0; }
-  .strip { aspect-ratio: auto; height: 280px; }
+  .rungs li { padding: 12px 16px 16px; }
+  .share { left: 16px; right: 16px; bottom: 6px; }
+  .hour { grid-template-columns: 1fr; }
+  .hour-mark { position: static; padding: 8px 0 0; border-right: 0; }
+  .entry { padding: 12px 0; }
+  .log-more .btn { flex: 1 1 100%; }
 }

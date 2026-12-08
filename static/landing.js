@@ -1,47 +1,30 @@
 'use strict';
-// Landing: the newest real reports run as a ticker under the chart, and a strip map that shows one sourcing level
-// at a time. Every number is live from the server: the last 7 days, fire hotspots left out as on the map.
-const LEVELS = ['official', 'headline', 'coded', 'social'];
-const NAMES = { all: 'All sourcing', official: 'Official and measured', headline: 'News headlines', coded: 'Machine-coded news', social: 'Social posts' };
-const range = lastWeek();
-
-// ---- the strip map: still and dark, the heat in the six bands adding light over the warm night chart
-const map = L.map('stage', { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
-                             keyboard: false, touchZoom: false, zoomSnap: 0, attributionControl: false });
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-            { maxZoom: 8, noWrap: true, bounds: [[0, 110], [28, 140]] }).addTo(map);
-const heat = L.heatLayer([], { radius: 12, blur: 10, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient: BAND_GRADIENT }).addTo(map);
-const frame = () => map.fitBounds([[4.5, 114], [21.5, 130]], { padding: [6, 6] });  // the Philippines and its waters
-frame();
-addEventListener('resize', frame);
-
-const cells = {};
-let peak = 1, shown = 'all';
-// 'lat,lng' -> count over these levels' heat cells
-function sumCells(levels) {
-  const sum = new Map();
-  for (const ev of levels) for (const [lat, lng, n] of cells[ev]) { const k = `${lat},${lng}`; sum.set(k, (sum.get(k) || 0) + n); }
-  return sum;
-}
-function show(step) {
-  shown = step;
-  for (const b of document.querySelectorAll('.level')) b.setAttribute('aria-pressed', String(b.dataset.step === step));
-  $('strip-caption').textContent = NAMES[step];
-  if (!cells.official) return;
-  // scaled to the busiest cell with every level on, so a thin level looks as thin as it is
-  heat.setLatLngs([...sumCells(step === 'all' ? LEVELS : [step])].map(([k, n]) => [...k.split(',').map(Number), Math.log1p(n) / peak]));
-}
-document.querySelectorAll('.level').forEach(b => b.addEventListener('click', () => show(b.dataset.step)));
-
-// ---- the wire: the newest reports, set as wire items
+// Landing: the last 24 hours as a watch log. Every number is live from the server: how the day's reports were placed,
+// the newest reports in a row, the placed ones logged by the hour and numbered against the chart (field.js), and the
+// national news that names no place in its own column. Satellite fire hotspots are left out, as on the map.
+const PLACED = { point: 'Exact point', name: 'Town named', area: 'Province named', outlet: "Outlet's city", country: 'Nationwide' };
 const EV = { official: 'Official', headline: 'Headline', coded: 'Coded', social: 'Post' };
+const LOG_SHOWN = 24, NAT_SHOWN = 8;
+const range = { start: day(new Date(Date.now() - 864e5)), end: day(new Date()), tz: tzParam(), hours: '24' };
+
 const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
 const ago = e => { const m = Math.round((utc(e.event_time) - Date.now()) / 6e4);
                    return Math.abs(m) < 60 ? rel.format(m, 'minute') : rel.format(Math.round(m / 60), 'hour'); };
+const stamp = e => `${e.event_time.slice(11, 16)}Z`;
+const nowStore = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
+// one row per story, timed to the minute, not in the future (an alert's expiry is not news)
+function newest(events, n) {
+  const seen = new Set(), now = nowStore();
+  return events.filter(e => e.time_precision === 'exact' && e.event_time <= now)
+    .filter(e => { const k = e.story || e.url || e.title; return !seen.has(k) && seen.add(k); }).slice(0, n);
+}
+const headline = (e, label) => e.url
+  ? el('a', { className: 'hl', href: e.url, target: '_blank', rel: 'noopener', textContent: e.title || label })
+  : el('span', { className: 'hl', textContent: e.title || label });
+
+// ---- the wire: the newest reports, set as wire items
 function renderWire(events, labels, colors) {
-  const seen = new Set();
-  const items = events.filter(e => e.time_precision === 'exact' && e.event_time <= new Date().toISOString().replace('T', ' ').slice(0, 19))
-    .filter(e => { const k = e.url || e.title; return !seen.has(k) && seen.add(k); }).slice(0, 10);
+  const items = newest(events, 10);
   $('wire').replaceChildren(...items.map(e => {
     const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
     kind.style.color = colors[e.category.split('.')[0]];
@@ -49,31 +32,116 @@ function renderWire(events, labels, colors) {
     return el('li', {}, el('a', { href: `/map.html`, className: 'wire-item' },
       el('span', { className: 'slug' }, `${dateline(e)} · `, kind),
       el('span', { className: 'headline', textContent: e.title || labels[e.category] }),
-      el('span', { className: 'line' }, el('span', { className: 'num', textContent: `${e.event_time.slice(11, 16)}Z · ${ago(e)}` }),
+      el('span', { className: 'line' }, el('span', { className: 'num', textContent: `${stamp(e)} · ${ago(e)}` }),
          el('span', { className: 'sourcing' }, mark, EV[e.evidence] || e.evidence))));
   }));
   if (!items.length) $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'No reports yet: the server is still collecting.' }));
 }
 
-getJSON(`/api/meta?${new URLSearchParams(range)}`).then(async m => {
-  const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot');
-  const by = Object.fromEntries(LEVELS.map(ev => [ev, cats.reduce((s, c) => s + (c.evidence[ev] || 0), 0)]));
-  const total = LEVELS.reduce((s, ev) => s + by[ev], 0);
-  for (const ev of LEVELS) document.querySelector(`[data-count="${ev}"]`).textContent = by[ev].toLocaleString();
-  document.querySelector('[data-count="all"]').textContent = total.toLocaleString();
-  $('total').textContent = total.toLocaleString();
+// ---- the log: placed reports grouped by the UTC hour, each numbered as on the chart
+function renderLog(items, labels, colors) {
+  const hours = new Map();
+  items.forEach((e, i) => { e.n = i + 1; const h = e.event_time.slice(0, 13); hours.set(h, [...(hours.get(h) || []), e]); });
+  const thisHour = nowStore().slice(0, 13);
+  $('log').replaceChildren(...[...hours].map(([h, es]) => {
+    const li = el('li', { className: 'hour' },
+      el('time', { className: 'hour-mark num', dateTime: `${h.replace(' ', 'T')}:00Z`, textContent: `${h.slice(11)}:00Z` }),
+      el('ol', { className: 'entries' }, ...es.map(e => {
+        const c = colors[e.category.split('.')[0]];
+        const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
+        kind.style.color = c;
+        const row = el('li', { className: 'entry' },
+          el('span', { className: 'n num', textContent: e.n }),
+          el('div', { className: 'entry-body' },
+            el('p', { className: 'dl' }, `${dateline(e)} · `, kind),
+            headline(e, labels[e.category]),
+            el('p', { className: 'tag' }, el('span', { className: 'num', textContent: stamp(e) }),
+              el('span', { className: 'sourcing' }, evMark(e.evidence, c), EV[e.evidence] || e.evidence),
+              el('span', { className: `placed${e.located === 'point' ? '' : ' approx'}`, textContent: PLACED[e.located] || e.located }),
+              el('span', { textContent: sourceName(e) }))));
+        row.dataset.n = e.n; row.dataset.located = e.located;
+        return row;
+      })));
+    if (h === thisHour) li.classList.add('now');
+    return li;
+  }));
+  if (!items.length) $('log').replaceChildren(el('li', { className: 'log-empty', textContent: 'No placed reports in the last 24 hours yet.' }));
+  Field.marks(items.map(e => ({ n: e.n, lat: e.lat, lng: e.lng })));
+}
+
+// the signature move: the entry under the pointer or focus lamps its number on the chart and its rung on the ladder
+function lamp(row, items) {
+  const n = row ? Number(row.dataset.n) : null;
+  for (const r of document.querySelectorAll('.entry')) r.classList.toggle('lit', r === row);
+  $('log').toggleAttribute('data-lit', !!row);
+  for (const r of document.querySelectorAll('.rungs li')) r.toggleAttribute('data-on', !!row && r.dataset.located === row.dataset.located);
+  const e = row && items[n - 1];
+  $('chart-caption').textContent = e ? `${n} · ${dateline(e)} · ${PLACED[e.located] || e.located}` : 'Point at a report to light its place.';
+  Field.lamp(n);
+}
+function wireLamp(items) {
+  const log = $('log'), pick = t => t.closest && t.closest('.entry');
+  log.addEventListener('pointerover', ev => { const r = pick(ev.target); if (r) lamp(r, items); });
+  log.addEventListener('pointerleave', () => { if (!log.contains(document.activeElement)) lamp(null, items); });
+  log.addEventListener('focusin', ev => lamp(pick(ev.target), items));
+  log.addEventListener('focusout', ev => { if (!log.contains(ev.relatedTarget)) lamp(null, items); });
+}
+
+// ---- national news that names no place: listed, never drawn
+function renderNationwide(events, count, labels) {
+  $('nat-count').textContent = count ? count.toLocaleString() : '';
+  const items = newest(events, NAT_SHOWN);
+  $('nat-list').replaceChildren(...items.map(e => el('li', {}, headline(e, labels[e.category]),
+    el('span', { className: 'nat-meta' }, `${sourceName(e)} · `, el('span', { className: 'num', textContent: stamp(e) })))));
+  if (!items.length) $('nat-list').replaceChildren(el('li', { className: 'nat-empty', textContent: 'None in the last 24 hours.' }));
+}
+
+// ---- the ladder: five rungs with the day's counts, each with its share of the total
+function renderLadder(located) {
+  const total = Object.values(located).reduce((a, b) => a + b, 0);
+  for (const r of document.querySelectorAll('.rungs li')) {
+    const n = located[r.dataset.located] || 0;
+    r.querySelector('b').textContent = n.toLocaleString();
+    r.style.setProperty('--share', total ? n / total : 0);
+  }
+  return total;
+}
+
+// ---- copy buttons in Run your own
+for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', () => {
+  const said = b.querySelector('span');
+  navigator.clipboard.writeText($(b.dataset.copy).textContent)
+    .then(() => { said.textContent = 'Copied'; }, () => { said.textContent = 'Select and copy'; })
+    .then(() => setTimeout(() => { said.textContent = 'Copy'; }, 2000));
+});
+
+getJSON(`/api/meta?${new URLSearchParams(range)}`).then(m => {
+  const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot').map(c => c.id).join(',');
   const labels = Object.fromEntries(m.categories.map(c => [c.id, c.label]));
   const colors = Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)]));
-  const q = { ...range, categories: cats.map(c => c.id).join(','), bbox: '110,0,140,28' };  // the Philippines and its waters
-  getJSON(`/api/events?${new URLSearchParams({ ...q, zoom: '2' })}`).then(evs => renderWire(evs, labels, colors));
-  // the hero's chart shows the same week, on a finer grid than the strip map so the glows fall where things happened
-  getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '7' })}`).then(c => Field.hot(c));
-  const zoom = String(Math.max(2, Math.round(map.getZoom())));
-  const got = await Promise.all(LEVELS.map(ev => getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom, evidence: ev })}`)));
-  LEVELS.forEach((ev, i) => { cells[ev] = got[i]; });
-  peak = Math.log1p(Math.max(1, ...sumCells(LEVELS).values()));
-  show(shown);
+  const q = { ...range, categories: cats, bbox: '110,0,140,28' };  // the Philippines and its waters
+  return Promise.all([
+    getJSON(`/api/meta?${new URLSearchParams({ ...range, categories: cats })}`),
+    getJSON(`/api/events?${new URLSearchParams({ ...q, zoom: '2' })}`),
+    getJSON(`/api/events?${new URLSearchParams({ ...range, categories: cats, scope: 'nationwide' })}`),
+  ]).then(([counted, evs, nat]) => {
+    const located = counted.located, total = renderLadder(located);
+    const placed = total - (located.country || 0);
+    const items = newest(evs, LOG_SHOWN);
+    $('live-text').replaceChildren(el('b', { className: 'num', textContent: total.toLocaleString() }),
+      ` reports in the last 24 hours${items.length ? `, the newest ${ago(items[0])}` : ''}`);
+    renderWire(evs, labels, colors);
+    renderLog(items, labels, colors);
+    wireLamp(items);
+    renderNationwide(nat, located.country || 0, labels);
+    if (placed > items.length) $('log-rest').textContent =
+      `The log shows the newest ${items.length}. The live map has all ${placed.toLocaleString()} placed reports from the last 24 hours, and every day before.`;
+    getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '7' })}`).then(c => Field.hot(c));
+  });
 }).catch(() => {
-  $('total').textContent = 'No';
-  $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'The map server is not answering. Start it with python server.py.' }));
+  const down = 'The map server is not answering. Start it with python server.py.';
+  $('live-text').textContent = down;
+  $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: down }));
+  $('log').replaceChildren(el('li', { className: 'log-empty', textContent: down }));
+  for (const b of document.querySelectorAll('.rungs b')) b.textContent = '–';
 });
