@@ -72,9 +72,9 @@
 .entry { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 8px; padding: 12px 16px; transition: opacity .15s var(--ease), background-color .15s var(--ease); }
 .entry + .entry { border-top: 1px solid var(--rule); }
 .entry .n { padding-top: 1px; font: 600 13px/1.5 var(--mono); color: var(--ink-3); text-align: right; }
-.entry-body { display: grid; gap: 2px; min-width: 0; }
+.entry-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
 .dl { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink-3); }
-.hl { font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--ink); text-decoration: none; }
+.hl { font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
 .tag { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; font-size: 12px; color: var(--ink-3); }
 .placed { color: var(--ink-2); }
@@ -93,7 +93,7 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
 .badge { padding: 0 6px; border-radius: 4px; background: var(--raised); font: 600 12px/20px var(--mono); color: var(--ink-2); }
 .nat-why { margin: 4px 0 0; padding: 0 16px 12px; font-size: 13px; line-height: 1.45; color: var(--ink-3); border-bottom: 1px solid var(--rule); }
 .nat-list { margin: 0; padding: 0; list-style: none; }
-.nat-list li { display: grid; gap: 2px; padding: 12px 16px; }
+.nat-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 12px 16px; }
 .nat-list li + li { border-top: 1px solid var(--rule); }
 .nat-list .hl { font-size: 14px; }
 .nat-meta, .nat-empty { font-size: 12px; color: var(--ink-3); }
@@ -105,7 +105,7 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
 .run { padding-top: clamp(64px, 11vh, 120px); }
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none;
          border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
-.steps li { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 24px; }
+.steps li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; min-width: 0; padding: 24px; }
 .steps li + li { border-left: 1px solid var(--rule); }
 .step-n { font: 600 13px/1 var(--mono); color: var(--ink-3); }
 .steps h3 { margin: 0; font-size: 18px; font-weight: 700; }
@@ -130,11 +130,11 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
   #chart { height: 460px; }
 }
 @media (max-width: 860px) {
-  .front, .section-head { grid-template-columns: 1fr; }
-  .steps { grid-template-columns: 1fr; }
+  .front, .section-head { grid-template-columns: minmax(0, 1fr); }
+  .steps { grid-template-columns: minmax(0, 1fr); }
   .steps li + li { border-left: 0; border-top: 1px solid var(--rule); }
   /* the chart sticks to the top while the log scrolls under it, so the lamp stays in view */
-  .watch-grid { grid-template-columns: 1fr; grid-template-areas: "chart" "log" "nat"; }
+  .watch-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chart" "log" "nat"; }
   .chart { position: sticky; top: 0; z-index: 2; margin: 0; padding: 8px 0; background: var(--ground); border-bottom: 1px solid var(--rule); }
   #chart { height: clamp(200px, 32vh, 300px); }
   .chart figcaption { margin-top: 4px; }
@@ -151,7 +151,7 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
   .wire-item { max-width: 300px; padding: 12px 24px 12px 16px; }
   .rungs li { padding: 12px 16px 16px; }
   .share { left: 16px; right: 16px; bottom: 6px; }
-  .hour { grid-template-columns: 1fr; }
+  .hour { grid-template-columns: minmax(0, 1fr); }
   .hour-mark { position: static; padding: 8px 0 0; border-right: 0; }
   .entry { padding: 12px 0; }
   .log-more .btn { flex: 1 1 100%; }
