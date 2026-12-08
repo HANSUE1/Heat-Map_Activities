@@ -397,6 +397,13 @@
       "name": "segmented-range",
       "html": "<div class=\"ds-seg\"><button>24h</button><button class=\"on\">7d</button><button>30d</button><button>All</button></div>",
       "css": ".ds-seg{display:inline-flex;border:1px solid #3d2f29;border-radius:6px;overflow:hidden}.ds-seg button{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;min-height:34px;padding:0 12px;border:0;border-right:1px solid #2b211d;background:none;color:#b8a897;font-size:13px}.ds-seg button.on{background:#201714;color:#e6d9c8;box-shadow:inset 0 -2px 0 #ff5a3c}"
+    },
+    {
+      "name": "log-entry",
+      "kind": "custom",
+      "description": "Landing watch-log entry. Hover or focus lamps its numeral, its ring on the chart and its ladder rung, dims other entries to 55% and other chart labels to 35%. An approximate placement is prefixed ≈.",
+      "html": "<div class=\"ds-ent\"><b class=\"n\">3</b><div><b class=\"d\">CEBU CITY</b><span class=\"h\">Flood waters cut two roads</span><span class=\"t\">≈ Town named · News headline · Sunstar</span></div></div>",
+      "css": ".ds-ent{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;display:grid;grid-template-columns:32px 1fr;gap:0 8px;padding:12px 16px;background:#17110f;color:#e6d9c8;width:360px}.ds-ent .n{font:600 12px 'Atkinson Hyperlegible Mono',monospace;color:#948376}.ds-ent:hover,.ds-ent:focus-within{background:#201714}.ds-ent:hover .n,.ds-ent:focus-within .n{color:#ff5a3c}.ds-ent .d{display:block;font-size:12px;letter-spacing:.04em;color:#948376}.ds-ent .h{display:block;font-size:15px;font-weight:600;line-height:1.35}.ds-ent .t{display:block;font-size:12px;color:#948376}"
     }
   ],
   "narrative": {
