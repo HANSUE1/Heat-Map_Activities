@@ -72,7 +72,7 @@ FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden
                      r"Lebanon|Yemen|Saudi|Qatar|UAE|Dubai|Egypt|Nigeria|Sudan|Kenya|Africa|African|India|Pakistan|"
                      r"Bangladesh|Afghanistan|China|Chinese|Tsina|Beijing|Xi|Hong Kong|Taiwan|Japan|Japanese|Tokyo|"
                      r"Korea|Korean|Seoul|Vietnam|Thailand|Bangkok|Indonesia|Jakarta|Malaysia|Singapore|Myanmar|"
-                     r"Cambodia|Australia|Australian|New Zealand|Hollywood|Olympics?|Golden Globes?|Oscars?)\b")
+                     r"Cambodia|Australia|Australian|New Zealand|Hollywood|Bollywood|Telugu|Tamil|Hindi|Olympics?|Golden Globes?|Oscars?)\b")
 # Regional papers: feed key -> gazetteer key of the city their unplaced stories come from. SunStar runs one edition per
 # city under its own path (/cebu/, /davao/); its /manila/ edition is national, so it has none.
 OUTLET_HOME = {"freeman": "cebu", "panaynews": "iloilo", "leytesamar": "tacloban", "edgedavao": "davao",

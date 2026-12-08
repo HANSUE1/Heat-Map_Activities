@@ -216,6 +216,14 @@ class Social(unittest.TestCase):
             self.assertIsNone(social.social_row("mastodon", "1", "disaster.earthquake", when, relay, None), relay)
         self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.earthquake", when, "Felt a strong earthquake in Manila", None))
 
+    def test_posts_naming_a_small_town_need_a_philippine_word(self):
+        places._gazetteer |= {"san antonio": (30_000, 14.95, 120.09, "San Antonio")}
+        row = lambda text: social.social_row("bluesky", "1", "crime.violent", "2026-12-07 10:00:00", text, None)
+        self.assertIsNone(row("ICE officer shoots man in San Antonio"))  # Texas, not Zambales
+        self.assertIsNotNone(row("Shooting in San Antonio, Zambales, Philippines"))
+        self.assertIsNotNone(row("Shooting in Manila tonight"))  # a big city stands on its own
+        self.assertIsNone(row("US Embassy in Manila? no, Manila Hills, USA"))  # a foreign word sinks even a big city
+
     def test_bluesky_searches_logged_out_then_falls_back_to_login(self):
         import urllib.error
         since = datetime(2026, 11, 30, 3, tzinfo=timezone.utc)

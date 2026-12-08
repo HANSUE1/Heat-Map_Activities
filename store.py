@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sources.keywords import NEWS_WORDS, word_category
 from sources.news import DATELINE, NATIONAL_DESKS, place_of
+from sources.social import philippine
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
 
@@ -69,7 +70,7 @@ def evidence_of(source):
     return "social" if source in SOCIAL_SOURCES else "official"
 
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     source         TEXT NOT NULL,
@@ -146,6 +147,7 @@ def _migrate(con):
             _refile(con)
             if {"located", "place", "detail"} <= cols:
                 _replace(con)
+                _drop_foreign_posts(con)
             _group(con)
             con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         con.commit()
@@ -187,6 +189,13 @@ def _replace(con):
             con.execute("UPDATE events SET lat = ?, lng = ?, located = ?, place = ? WHERE rowid = ?", (*loc, rowid))
         else:
             con.execute("DELETE FROM events WHERE rowid = ?", (rowid,))
+
+
+def _drop_foreign_posts(con):
+    """v6 -> v7: posts placed on a Philippine town that only shares a foreign place's name are dropped (social.philippine)."""
+    rows = con.execute("SELECT rowid, place, title, detail FROM events WHERE evidence = 'social' AND located = 'name'").fetchall()
+    con.executemany("DELETE FROM events WHERE rowid = ?",
+                    [(i,) for i, place, t, d in rows if not philippine(f"{d or t or ''}", place or "")])
 
 
 # Two reports are one story when their titles share STORY_OVERLAP of their words (Jaccard), they are placed within

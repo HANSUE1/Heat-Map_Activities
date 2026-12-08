@@ -14,8 +14,8 @@ from urllib.parse import urlencode
 
 from .common import dedup, get, iso, strip_html, ts
 from .keywords import SOCIAL_WORDS, word_category
-from .news import parse_feed
-from .places import locate
+from .news import FOREIGN, NATIONAL, parse_feed
+from .places import BIG_CITY, gazetteer, locate
 
 # Several instances: one may be down or blocked (mastodon.social resets connections from some networks).
 # Federated posts keep one uri everywhere, so dedup() merges the copies.
@@ -33,12 +33,23 @@ YEAR = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
 MAGNITUDE = re.compile(r"\bM[a-z]{0,2}\s?\d\.\d|\b\d\.\d\s?(?:M\b|magnitude)|\bmag(?:nitude)?\s*:?\s*\d", re.I)
 
 
+# Posts come from a worldwide stream, so a town's name alone does not place one: San Francisco, San Antonio and Santa
+# Cruz are also abroad. Measured on a week of posts (8 Dec 2026): 76 of 81 placed by a name were foreign (NWS
+# advisories for San Francisco CA, ICE in San Antonio TX). A post keeps a named place only beside a Philippine-only word,
+# or when the place is a big city and the post names no foreign one.
+def philippine(text, place):
+    if NATIONAL.search(text):
+        return True
+    town = gazetteer().get(place.lower())
+    return not FOREIGN.search(text) and bool(town) and town[0] >= BIG_CITY
+
+
 def social_row(source, sid, cat, when, text, url, raw="", author=None):
     if text and (RETROSPECTIVE.search(text) or any(int(y) < int(when[:4]) for y in YEAR.findall(text))
                  or (cat == "disaster.earthquake" and MAGNITUDE.search(text))):
         return None
     loc = text and locate(text, raw)
-    if not loc:
+    if not loc or (loc[2] == "name" and not philippine(text, loc[3])):
         return None
     return {"source": source, "source_id": sid, "category": cat, "event_time": when, "time_kind": "posted",
             "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3],
