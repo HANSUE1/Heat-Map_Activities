@@ -9,8 +9,9 @@ is installed, it is used for TLS.
 python server.py     # open http://localhost:8000
 ```
 
-- `/` is the landing page: the week drawn as a night chart of the islands with the busiest place marked, the newest
-  reports in a row, and a strip map of each sourcing level.
+- `/` is the landing page: how the last 24 hours' reports were placed (exact point, town, province, outlet's city,
+  Nationwide), the newest reports in a row, and a log of the day's placed reports numbered against a chart of the
+  islands (pointing at one lights its place), with national news that names no place in its own column.
 - `/map.html` is the map, framed on the Philippines with its border outlined. The reports column opens with the
   status of the country: today's report activity against the week's average, reports per day and per topic. Pointing
   at a report lights its place on the map.

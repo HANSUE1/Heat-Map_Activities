@@ -18,9 +18,15 @@ function newest(events, n) {
   return events.filter(e => e.time_precision === 'exact' && e.event_time <= now)
     .filter(e => { const k = e.story || e.url || e.title; return !seen.has(k) && seen.add(k); }).slice(0, n);
 }
+// posts carry emoji and bare links: the log shows the words only, cut at 140 characters
+const words = t => {
+  const s = (t || '').replace(/https?:\/\/\S+|\b\S+\.(?:com|net|org|ph|ly|gl)\/\S*/g, '')
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F3FB}-\u{1F3FF}]/gu, '').replace(/\s+/g, ' ').trim();
+  return s.length > 140 ? `${s.slice(0, 139).trimEnd()}…` : s;
+};
 const headline = (e, label) => e.url
-  ? el('a', { className: 'hl', href: e.url, target: '_blank', rel: 'noopener', textContent: e.title || label })
-  : el('span', { className: 'hl', textContent: e.title || label });
+  ? el('a', { className: 'hl', href: e.url, target: '_blank', rel: 'noopener', textContent: words(e.title) || label })
+  : el('span', { className: 'hl', textContent: words(e.title) || label });
 
 // ---- the wire: the newest reports, set as wire items
 function renderWire(events, labels, colors) {
@@ -31,7 +37,7 @@ function renderWire(events, labels, colors) {
     const mark = evMark(e.evidence, colors[e.category.split('.')[0]]);
     return el('li', {}, el('a', { href: `/map.html`, className: 'wire-item' },
       el('span', { className: 'slug' }, `${dateline(e)} · `, kind),
-      el('span', { className: 'headline', textContent: e.title || labels[e.category] }),
+      el('span', { className: 'headline', textContent: words(e.title) || labels[e.category] }),
       el('span', { className: 'line' }, el('span', { className: 'num', textContent: `${stamp(e)} · ${ago(e)}` }),
          el('span', { className: 'sourcing' }, mark, EV[e.evidence] || e.evidence))));
   }));

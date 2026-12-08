@@ -99,16 +99,21 @@ const Field = (() => {
       ctx.fillStyle = pool; ctx.fillRect(on.x - 90, on.y - 90, 180, 180);
     }
     ctx.font = MONO; ctx.textBaseline = 'middle';
+    const taken = [], clear = (x, y, w) => !taken.some(r => x < r.x + r.w + 4 && r.x < x + w + 4 && Math.abs(r.y - y) < 16);
     for (const g of [...gs.filter(g => g !== on), ...(on ? [on] : [])]) {  // the lit one last, on top
       const hot = g === on, text = hot ? `${lit}${g.ns.length > 1 ? ` +${g.ns.length - 1}` : ''}` : label(g.ns);
-      ctx.globalAlpha = on && !hot ? .5 : 1;
+      ctx.globalAlpha = on && !hot ? .35 : 1;
       ctx.strokeStyle = hot ? LAMP : INK2; ctx.lineWidth = hot ? 2 : 1.5;
       ctx.beginPath(); ctx.arc(g.x, g.y, hot ? 8 : 4, 0, 2 * Math.PI); ctx.stroke();
-      const w = ctx.measureText(text).width, left = g.x + 12 + w > W - 4;
-      const tx = left ? g.x - 12 - w : g.x + 12;
-      ctx.fillStyle = GROUND; ctx.globalAlpha = on && !hot ? .5 : .85;
+      // a label goes right of its ring, else left; an unlit one with no room on either side keeps only its ring
+      const w = ctx.measureText(text).width;
+      const sides = [g.x + 12, g.x - 12 - w].filter(x => x > 2 && x + w < W - 2);
+      const tx = sides.find(x => clear(x, g.y, w)) ?? (hot ? sides[0] ?? g.x + 12 : null);
+      if (tx === null) continue;
+      taken.push({ x: tx, y: g.y, w });
+      ctx.fillStyle = GROUND; ctx.globalAlpha = on && !hot ? .35 : .85;
       ctx.fillRect(tx - 3, g.y - 8, w + 6, 16);
-      ctx.globalAlpha = on && !hot ? .5 : 1;
+      ctx.globalAlpha = on && !hot ? .35 : 1;
       ctx.fillStyle = hot ? LAMP : INK2; ctx.fillText(text, tx, g.y + .5);
     }
     ctx.globalAlpha = 1;

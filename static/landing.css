@@ -15,10 +15,9 @@
          padding-top: clamp(40px, 8vh, 88px); padding-bottom: clamp(40px, 7vh, 72px); }
 .front-copy { display: grid; gap: 24px; }
 .front h1 { margin: 0; max-width: 13em; font-size: clamp(40px, 5.2vw, 76px); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; }
-.lit { color: var(--lamp); }
 .lede { margin: 0; max-width: 36em; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.55; color: var(--ink-2); }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.live-line { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; }
+.live-line { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; }
 .live-line b { font-weight: 700; color: var(--ink); }
 .live-dot { --c: var(--ok); }
 .new-dot { --c: var(--lamp); }
@@ -29,7 +28,7 @@
 .rungs li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 16px 24px 20px; }
 .rungs li + li { border-top: 1px solid var(--rule); }
 .rung-name { font-size: 15px; font-weight: 600; }
-.rungs b { font: 600 20px/1.2 var(--mono); }
+.rungs b { font: 600 20px/1.35 var(--mono); }
 .rung-how { grid-column: 1 / -1; margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
 /* the rung's share of the day, a hairline along its foot */
 .share { position: absolute; left: 24px; right: 24px; bottom: 8px; height: 2px; background: var(--rule); }
@@ -43,9 +42,9 @@
 .ticker { display: flex; align-items: stretch; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--panel); }
 .ticker-label { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 24px; border-right: 1px solid var(--rule);
                 font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; }
-.ticker-window { flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.ticker-window { flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scroll-snap-type: x proximity; }
 .wire { display: flex; width: max-content; margin: 0; padding: 0; list-style: none; }
-.wire li { flex: none; }
+.wire li { flex: none; scroll-snap-align: start; }
 .wire-item { display: grid; gap: 2px; max-width: 420px; padding: 16px 32px 16px 24px; color: var(--ink); text-decoration: none; border-right: 1px solid var(--rule); }
 .wire-item:hover { background: var(--raised); }
 .slug { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink-3); }
@@ -119,7 +118,7 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
 
 /* ---- the close ---- */
 .close { margin-top: clamp(64px, 11vh, 120px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px;
-         padding-top: clamp(40px, 6vh, 64px); padding-bottom: clamp(40px, 6vh, 64px); border-top: 1px solid var(--rule); }
+         padding-top: clamp(56px, 8vh, 88px); padding-bottom: clamp(40px, 6vh, 64px); border-top: 1px solid var(--rule); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .site-foot { padding-top: 24px; padding-bottom: 40px; font-size: 12px; color: var(--ink-3); }
 .site-foot p { margin: 0; max-width: 62ch; }
@@ -148,7 +147,7 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
   .masthead-cta svg { display: none; }
   .btn.big { flex: 1 1 100%; }
   .ticker-label { padding: 0 16px; }
-  .wire-item { max-width: 300px; padding: 12px 24px 12px 16px; }
+  .wire-item { width: 78vw; max-width: none; padding: 12px 24px 12px 16px; }
   .rungs li { padding: 12px 16px 16px; }
   .share { left: 16px; right: 16px; bottom: 6px; }
   .hour { grid-template-columns: minmax(0, 1fr); }

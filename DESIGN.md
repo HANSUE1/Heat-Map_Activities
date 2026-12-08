@@ -123,7 +123,7 @@ It replaced the night console (neon LED glow and Oxanium, November 2026), which 
 Warm, low-blue and low-luminance: a palette chosen for a dark-adapted eye, with one red light.
 
 ### Primary
-- **Lamp Red** (#ff5a3c): focus rings, the current page and time range (a 2 px underline), today's day column, the primary button, the "New" tag, the lamp's ring on the map and on the landing's busiest place. Also the failed and surging states, always with words.
+- **Lamp Red** (#ff5a3c): focus rings, the current page and time range (a 2 px underline), today's day column, the primary button, the "New" tag, the lamp's ring on the map, and on the landing the log entry under the pointer (its numeral, its ring on the chart, its ladder rung and the current hour mark). Also the failed and surging states, always with words.
 
 ### Secondary
 - **Watch Amber** (#f2a641): warnings and the Rising status; also the hazards topic and the fifth heat band.
@@ -171,7 +171,7 @@ Warm, low-blue and low-luminance: a palette chosen for a dark-adapted eye, with 
 The working pages are a chart table in columns on an 8 px cell: every gap and padding is a multiple of 8.
 - **Top bar** (56 px, both pages): mark and name, Live map, then page tools: time range, Live, sources.
 - **Map page:** a grid of rail (288 px), chart (fluid) and reports column (400 px). Below 1180 px: 240 / fluid / 340. On phones the chart fills the screen, the rail becomes one sideways strip over it, and the reports become a bottom sheet (peek, half, full).
-- **Landing:** the week drawn as a chart of the Philippines behind the headline (equirectangular, land in dots, a 5-degree graticule, the lamp on the busiest place), then the newest reports in one still row, the sourcing levels under a large night chart, a close and the footer, 1320 px wide at most.
+- **Landing:** headline and calls on the left, a placement ladder on the right (five rungs: exact point, town or city named, province named, outlet's home city, Nationwide; live 24-hour counts in Mono, a 2 px share hairline under each rung). Then the Incoming row, then the watch log (UTC hour marks in Mono, numbered entries) beside a sticky chart of the islands (land in dots, a 5-degree graticule, the day's heat in the six bands, numbered rings) and a Nationwide column. Then Run your own (three steps with copy buttons), a close and the footer, 1320 px wide at most. On phones the chart sticks to the top above the log. The landing does not load Leaflet.
 
 ## Elevation & Depth
 
@@ -182,7 +182,7 @@ Flat by default, tonal layers for structure: ground, then panel, then raised. On
 
 ## Shapes
 
-Square-ish: 6 px on controls, 8 px on panels, popups and sheets, 4 px on tags and badges, round only for dots, marks and the pill hint. Hairline (1 px) rules; the only thicker line is the 2 px lamp underline on the current page, time range and chosen sourcing level.
+Square-ish: 6 px on controls, 8 px on panels, popups and sheets, 4 px on tags and badges, round only for dots, marks and the pill hint. Hairline (1 px) rules; the only thicker line is the 2 px lamp underline on the current page and time range, and the 2 px share hairline under each placement rung on the landing.
 
 ## Components
 
@@ -191,6 +191,7 @@ Square-ish: 6 px on controls, 8 px on panels, popups and sheets, 4 px on tags an
 - **Segmented time range:** hairline-separated buttons; the pressed one is raised with the lamp underline.
 - **Report row:** dateline in small caps of the source place, the type in its topic colour, the headline, then the time (Mono), sourcing mark and source. Hover or focus puts a lamp dot beside the dateline, lights the place on the map, and dims every other row to 55%.
 - **The lamp (map):** a warm pool of light, 280 px, on the report's place with a 20 px lamp-red ring at its centre, over the heat and under the place names; heat, dots and bubbles dim to 55% while it is on. It follows the pointer on rows and dots and stays on an open popup.
+- **Log entry (landing):** a numeral, the dateline, headline and a tag line; an approximate placement is prefixed "≈". Hover or focus lamps its numeral red, rings its place on the chart with the lamp's warm pool, lights its ladder rung, dims every other entry to 55% and every other chart label to 35%.
 - **Count bubbles:** dark discs ringed in Ink 2 with the count; the lamp fills the one under the pointer.
 - **Status (country report):** level in its colour (Surging lamp red, Rising amber, Steady sage, Easing Ink 2, Quiet unlit), three counts, the week as solid columns at one scale with today in lamp red, topic rows with thin share lines.
 - **Chart:** Esri's dark grey canvas warmed and darkened by a CSS filter, the graticule every 30 by 15 degrees, heat and dots added with the screen blend.
