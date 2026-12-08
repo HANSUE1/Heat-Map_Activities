@@ -6,7 +6,7 @@
 .masthead-cta { min-height: 36px; }
 .front, .watch, .run, .close, .site-foot { max-width: 1320px; margin: 0 auto; padding-left: clamp(16px, 4vw, 48px); padding-right: clamp(16px, 4vw, 48px); }
 .section-head { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; margin-bottom: 32px; }
-.section-head h2, .close h2 { margin: 0; font-size: clamp(44px, 5.6vw, 84px); font-stretch: 62%; font-weight: 900; text-transform: uppercase; letter-spacing: .005em; line-height: .92; }
+.section-head h2, .close h2 { margin: 0; font-size: clamp(44px, 5.6vw, 84px); font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; letter-spacing: .005em; line-height: .92; }
 .section-head p { margin: 0; max-width: 46ch; color: var(--ink-2); font-size: 17px; }
 .btn.big { min-height: 52px; padding: 0 24px; font-size: 16px; }
 
@@ -14,7 +14,7 @@
 .front { display: grid; grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr); gap: clamp(32px, 5vw, 80px); align-items: center;
          padding-top: clamp(40px, 8vh, 88px); padding-bottom: clamp(40px, 7vh, 72px); }
 .front-copy { display: grid; gap: 24px; }
-.front h1 { margin: 0; max-width: 12em; font-size: clamp(56px, 6.6vw, 96px); font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: .9; letter-spacing: .005em; }
+.front h1 { margin: 0; max-width: 12em; font-size: clamp(56px, 6.6vw, 96px); font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: .9; letter-spacing: .005em; }
 .front h1 .hit { color: var(--lamp); }  /* the promise, in the tarp's yellow */
 .lede { margin: 0; max-width: 36em; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.55; color: var(--ink-2); }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
@@ -25,12 +25,12 @@
 
 .ladder { border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
 .ladder { border-top: 4px solid var(--lamp); border-radius: 0 0 var(--r-sheet) var(--r-sheet); }  /* a cut strip, square at the top */
-.ladder h2 { margin: 0; padding: 16px 24px; border-bottom: 1px solid var(--rule); font-size: 26px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1; }
+.ladder h2 { margin: 0; padding: 16px 24px; border-bottom: 1px solid var(--rule); font-size: 26px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: 1; }
 .rungs { margin: 0; padding: 0; list-style: none; }
 .rungs li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 16px 24px 20px; }
 .rungs li + li { border-top: 1px solid var(--rule); }
 .rung-name { font-size: 15px; font-weight: 600; }
-.rungs b { font-size: 34px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1; }
+.rungs b { font-size: 34px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: 1; }
 .rung-how { grid-column: 1 / -1; margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
 /* the rung's share of the day, a hairline along its foot */
 .share { position: absolute; left: 24px; right: 24px; bottom: 8px; height: 2px; background: var(--rule); }
@@ -45,7 +45,7 @@
 /* ---- incoming: the newest reports in one row, newest first; it scrolls sideways and never moves on its own ---- */
 .ticker { display: flex; align-items: stretch; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--panel); }
 .ticker-label { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 24px; border-right: 1px solid var(--rule);
-                font-size: 24px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+                font-size: 24px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
 .ticker-window { flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scroll-snap-type: x proximity; }
 .wire { display: flex; width: max-content; margin: 0; padding: 0; list-style: none; }
 .wire li { flex: none; scroll-snap-align: start; }
@@ -68,7 +68,7 @@
               gap: 0 32px; align-items: start; border-top: 1px solid var(--rule); }
 .log { grid-area: log; margin: 0; padding: 0; list-style: none; }
 .hour { display: grid; grid-template-columns: 72px minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
-.hour-mark { padding: 14px 0; border-right: 1px solid var(--rule); font-size: 20px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1.2; color: var(--ink-3); }
+.hour-mark { padding: 14px 0; border-right: 1px solid var(--rule); font-size: 20px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: 1.2; color: var(--ink-3); }
 .hour-mark { position: sticky; top: 0; align-self: start; }
 .hour.now .hour-mark { color: var(--lamp); }
 .entries { margin: 0; padding: 0; list-style: none; }
@@ -76,7 +76,7 @@
          animation: unroll .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 28ms); }  /* the day's log unrolls in once it arrives */
 @keyframes unroll { from { clip-path: inset(0 100% 0 0); } }
 .entry + .entry { border-top: 1px solid var(--rule); }
-.entry .n { font-size: 22px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1; color: var(--ink-3); text-align: right; }
+.entry .n { font-size: 22px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: 1; color: var(--ink-3); text-align: right; }
 .entry-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
 .dl { margin: 0; font-size: 15px; font-stretch: 70%; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
 .hl { font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
@@ -84,7 +84,7 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
 .tag { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; font-size: 12px; color: var(--ink-3); }
 .placed { color: var(--ink-2); }
 .placed.approx::before { content: "≈ "; }
-.log[data-lit] .entry:not(.lit) { opacity: .55; }
+.log[data-lit] .entry:not(.lit) { opacity: .7; }
 .entry.lit { background: var(--raised); opacity: 1; }
 .entry.lit .n { color: var(--lamp); }
 .log-empty { padding: 24px 0; color: var(--ink-3); }
@@ -95,7 +95,7 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
 
 .nat { grid-area: nat; margin-top: 24px; border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
 .nat { border-top: 4px solid var(--lamp); border-radius: 0 0 var(--r-sheet) var(--r-sheet); }
-.nat h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 16px 0; font-size: 28px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1; }
+.nat h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 16px 0; font-size: 28px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: 1; }
 .badge { padding: 0 8px; border-radius: 4px; background: var(--raised); font: 800 16px/24px var(--sans); font-stretch: 62%; color: var(--ink); }
 .nat-why { margin: 4px 0 0; padding: 0 16px 12px; font-size: 13px; line-height: 1.45; color: var(--ink-3); border-bottom: 1px solid var(--rule); }
 .nat-list { margin: 0; padding: 0; list-style: none; }
@@ -113,8 +113,8 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
          border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
 .steps li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; min-width: 0; padding: 24px; }
 .steps li + li { border-left: 1px solid var(--rule); }
-.step-n { font-size: 56px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: .9; color: var(--lamp); }
-.steps h3 { margin: 0; font-size: 28px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1; }
+.step-n { font-size: 56px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: .9; color: var(--lamp); }
+.steps h3 { margin: 0; font-size: 28px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: 1; }
 .steps p { margin: 0; color: var(--ink-2); font-size: 14px; }
 .cmd { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--rule-2); border-radius: var(--r-ctl); background: var(--ground); }
 .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 400 13px/1.6 var(--mono); color: var(--ink); }

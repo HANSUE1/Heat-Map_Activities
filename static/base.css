@@ -49,7 +49,7 @@ input { caret-color: var(--lamp); }
 .num { font-variant-numeric: tabular-nums lining-nums; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* the tarp voice: extra-condensed black caps */
-.tarp { font-stretch: 62%; font-weight: 900; text-transform: uppercase; letter-spacing: .005em; line-height: .92; }
+.tarp { font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; letter-spacing: .005em; line-height: .92; }
 
 /* a status dot: --c sets the colour; .off is unlit */
 .led { --c: var(--ink-3); display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c); }
@@ -68,7 +68,7 @@ input { caret-color: var(--lamp); }
             background: var(--lamp); color: var(--on-lamp); --ink: var(--on-lamp); --ink-2: #1d2a55; --ink-3: #34406a;
             --rule: rgba(10, 19, 48, .25); --rule-2: var(--on-lamp); --panel: rgba(10, 19, 48, .08); --raised: rgba(10, 19, 48, .14); }
 .masthead :focus-visible { outline-color: var(--on-lamp); }
-.wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 25px; font-stretch: 62%; font-weight: 900; text-transform: uppercase;
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 25px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase;
             letter-spacing: .01em; color: var(--on-lamp); text-decoration: none; white-space: nowrap; }
 .wordmark:hover { color: var(--on-lamp); }
 /* the mark: a pin ring with the arrival magenta at its centre */

@@ -54,7 +54,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .filterbar { grid-area: rail; display: flex; flex-direction: column; gap: 24px; min-height: 0; overflow: auto; padding: 16px;
              border-right: 1px solid var(--rule); background: var(--ground); }
 .axis { display: grid; gap: 8px; }
-.axis-label { margin: 0; padding: 0 8px; font-size: 20px; font-stretch: 62%; font-weight: 900; letter-spacing: .02em; line-height: 1; text-transform: uppercase; color: var(--ink); }
+.axis-label { margin: 0; padding: 0 8px; font-size: 20px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; letter-spacing: .02em; line-height: 1; text-transform: uppercase; color: var(--ink); }
 .gchips { display: grid; gap: 2px; }
 .gchip { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px;
          border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-3); font-size: 14px; font-weight: 500; text-align: left;
@@ -117,7 +117,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
          border-left: 1px solid var(--rule); background: var(--ground); }
 .bar { display: flex; align-items: flex-end; gap: 16px; padding: 16px 16px 8px; }
 .title { min-width: 0; flex: 1; }
-.wire-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 26px; font-stretch: 62%; font-weight: 900; text-transform: uppercase;
+.wire-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 26px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase;
                letter-spacing: .01em; line-height: 1.1; }
 .badge { padding: 0 8px; border: 1px solid var(--rule-2); border-radius: 4px; color: var(--ink); font: 800 16px/22px var(--sans); font-stretch: 62%; }
 .badge:empty { display: none; }
@@ -133,11 +133,11 @@ body:has(#panel.loading) #progress { visibility: visible; }
               border-bottom: 4px solid var(--lamp); }  /* stays in view: the list scrolls under the headline it drives */
 /* the signature: the place in view announced like a tarp headline; pointing at a report swaps in its place */
 .place-bar { display: grid; gap: 2px; margin: 0; overflow: hidden; }
-#place-name { display: block; height: 1em; font-size: 56px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1;
+#place-name { display: block; height: 1em; font-size: 56px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; line-height: 1;
               letter-spacing: .005em; color: var(--ink); white-space: nowrap; }
 #place-name.swap { animation: unroll-down .32s var(--ease); }
 #place-count { font-size: 14px; font-weight: 600; color: var(--ink-2); }
-#place-count b { font-size: 22px; font-stretch: 62%; font-weight: 900; color: var(--lamp); margin-right: 4px; }
+#place-count b { font-size: 22px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; color: var(--lamp); margin-right: 4px; }
 @keyframes unroll-down { from { clip-path: inset(0 0 100% 0); transform: translateY(-6px); } }
 .summary { margin: 0; font-size: 13px; color: var(--ink-2); }
 .history { margin-top: 8px; }
@@ -159,7 +159,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .report::before { content: ""; position: absolute; left: 10px; top: 18px; width: 6px; height: 6px; border-radius: 50%; background: transparent; }
 .report:hover::before, .report:focus-visible::before { background: var(--lamp); }
 .report:focus-visible { outline-offset: -2px; }
-.report-list:has(.report:hover) .report:not(:hover), .report-list:has(.report:focus-visible) .report:not(:focus-visible) { opacity: .55; }
+.report-list:has(.report:hover) .report:not(:hover), .report-list:has(.report:focus-visible) .report:not(:focus-visible) { opacity: .7; }
 /* a report that just arrived unrolls from the left in arrival magenta, then settles */
 .report.fresh { animation: unroll .9s var(--ease) both; }
 @keyframes unroll { from { clip-path: inset(0 100% 0 0); background: var(--fresh); } 35% { clip-path: inset(0); background: rgba(229, 0, 126, .45); }
@@ -185,7 +185,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .nat-head:hover { background: var(--panel); }
 .nat-head svg { width: 12px; height: 12px; flex: none; color: var(--ink-3); transform: rotate(90deg); transition: transform .2s var(--ease); }
 .nationwide[open] .nat-head svg { transform: rotate(180deg); }
-.nat-title { font-size: 20px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
+.nat-title { font-size: 20px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; letter-spacing: .02em; }
 .nat-why { min-width: 0; margin-left: auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nationwide .report-list { border-top: 1px solid var(--rule); max-height: 360px; overflow: auto; }
 .nationwide .report-list li:last-child { border-bottom: 0; }
@@ -244,7 +244,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 
 /* count bubbles: dark discs ringed in chart ink; the lamp lights the one under the pointer */
 .bubble { display: grid; place-items: center; border-radius: 50%; background: rgba(10, 19, 48, .9); border: 1.5px solid var(--ink-2);
-          color: var(--ink); font-size: 15px; font-stretch: 62%; font-weight: 900; cursor: pointer;
+          color: var(--ink); font-size: 15px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; cursor: pointer;
           transition: background-color .15s var(--ease), color .15s var(--ease), transform .15s var(--ease); }
 .bubble.minor { background: rgba(10, 19, 48, .7); border: 1px solid var(--ink-3); }
 .bubble:hover, .bubble:focus-visible { background: var(--lamp); border-color: var(--lamp); color: var(--on-lamp); }
@@ -285,7 +285,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .pop-panel:popover-open, #cats:not([hidden]) { animation: drop .24s var(--ease); }
 .pop-panel-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 16px 0 8px;
                   background: var(--panel); border-bottom: 1px solid var(--rule); }
-.pop-panel-head h2 { margin: 0; font-size: 26px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; }
+.pop-panel-head h2 { margin: 0; font-size: 26px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; }
 .pop-panel .icon-btn { display: grid; width: 32px; height: 32px; }
 #sources { list-style: none; margin: 4px 0 0; padding: 0; }
 .src { display: grid; grid-template-columns: 8px 1fr auto; gap: 2px 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); }
@@ -311,13 +311,13 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .status[data-level="easing"] { --lvl: var(--ink-2); }
 .status-head { display: flex; align-items: center; gap: 8px; }
 .status-led { width: 10px; height: 10px; }
-.status-level { margin: 0; font-size: 24px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; color: var(--lvl); }
+.status-level { margin: 0; font-size: 24px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; text-transform: uppercase; letter-spacing: .02em; color: var(--lvl); }
 .status-tag { margin-left: auto; font-size: 12px; color: var(--ink-3); }
 .status-why { margin: 0; font-size: 12px; color: var(--ink-3); }
 .status-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
 .status-stats div + div { padding-left: 12px; border-left: 1px solid var(--rule); }
 .status-stats dt { font-size: 12px; color: var(--ink-3); }
-.status-stats dd { margin: 2px 0 0; font-size: 32px; font-stretch: 62%; font-weight: 900; line-height: 1.05; color: var(--ink); font-variant-numeric: tabular-nums; }
+.status-stats dd { margin: 2px 0 0; font-size: 32px; font-stretch: 62%; font-weight: 900; word-spacing: .12em; line-height: 1.05; color: var(--ink); font-variant-numeric: tabular-nums; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 80px; margin: 0; padding: 0; list-style: none; }
 .days li { display: grid; grid-template-rows: 1fr auto; gap: 4px; min-width: 0; font-size: 11px; text-align: center; color: var(--ink-3); }
 .days .col { display: flex; align-items: flex-end; border-bottom: 1px solid var(--rule-2); }
@@ -326,6 +326,10 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 @keyframes grow { from { transform: scaleY(0); } }
 .days .today i { background: var(--lamp); opacity: 1; }
 .days .today { color: var(--lamp); font-weight: 700; }
+/* folded: the column is for reports, so the per-topic split waits behind one line */
+.status-more summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.status-more summary:hover { color: var(--ink); }
+.status-more[open] summary { margin-bottom: 8px; }
 .status-topics { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .status-topics li { display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--ink-2); }
 .status-topics b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -379,7 +383,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .wire-meta { padding: 8px 12px 12px; }
   .status { padding: 12px; }
   .scale { top: 64px; left: var(--gap); right: 56px; bottom: auto; width: auto; padding: 8px 12px; }
-  .scale-axis span:nth-child(2) { display: none; }
+  .scale-axis span:nth-child(2), #hint { display: none; }  /* the ramp alone on phones: the note covered the map */
   .leaflet-top .leaflet-control { margin-top: 64px; }
   .leaflet-bottom { bottom: var(--sheet, 72px); }
   body[data-sheet="full"] .leaflet-bottom { display: none; }
