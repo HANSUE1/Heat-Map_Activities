@@ -24,7 +24,7 @@
 .new-dot { --c: var(--fresh); }
 
 .ladder { border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
-.ladder { border-top: 4px solid var(--lamp); }
+.ladder { border-top: 4px solid var(--lamp); border-radius: 0 0 var(--r-sheet) var(--r-sheet); }  /* a cut strip, square at the top */
 .ladder h2 { margin: 0; padding: 16px 24px; border-bottom: 1px solid var(--rule); font-size: 26px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1; }
 .rungs { margin: 0; padding: 0; list-style: none; }
 .rungs li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 16px 24px 20px; }
@@ -94,7 +94,7 @@ a.hl:hover { text-decoration: underline; text-decoration-color: var(--lamp); }
 .chart figcaption { margin-top: 8px; min-height: 20px; font: 400 12px/1.5 var(--mono); color: var(--ink-2); }
 
 .nat { grid-area: nat; margin-top: 24px; border: 1px solid var(--rule); border-radius: var(--r-sheet); background: var(--panel); }
-.nat { border-top: 4px solid var(--lamp); }
+.nat { border-top: 4px solid var(--lamp); border-radius: 0 0 var(--r-sheet) var(--r-sheet); }
 .nat h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 16px 0; font-size: 28px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1; }
 .badge { padding: 0 8px; border-radius: 4px; background: var(--raised); font: 800 16px/24px var(--sans); font-stretch: 62%; color: var(--ink); }
 .nat-why { margin: 4px 0 0; padding: 0 16px 12px; font-size: 13px; line-height: 1.45; color: var(--ink-3); border-bottom: 1px solid var(--rule); }
