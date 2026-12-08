@@ -1,0 +1,62 @@
+{
+  "title": "Choose the landing page's structure",
+  "question": "Same Night Watch look for all three; they differ in how the page proves that every report sits where it happened. Lock one, or re-roll.",
+  "options": [
+    {
+      "id": "assigned",
+      "kind": "assigned",
+      "label": "The Watch Log",
+      "kicker": "THE ROLL",
+      "lineage": "a night-shift duty log, hour by hour",
+      "thesis": "The landing is tonight's log: the last 24 hours of real reports down the page, each logged with its dateline and how it was placed; reports with no place go in the log's own Nationwide column, never on a guess.",
+      "palette": ["#0d0a09", "#17110f", "#e6d9c8", "#ff5a3c", "#f2a641"],
+      "materials": ["ruled log columns", "Mono hour marks", "lamp-red current hour"],
+      "viewport": "Headline and the two buttons (Open the live map, Run your own) top left; under them the log begins: hour rail on the left, entries in the middle (dateline, headline, placement tag), a small chart on the right that lamps the entry under the pointer. A Nationwide column sits beside the log.",
+      "risk": "Reads as an app screen, not a pitch, if the headline is set small; the log must stay a demonstration, not the product.",
+      "raised": [
+        {
+          "from": "patent drawing sheet",
+          "raise": "Every log entry ties to its place with one numbered reference, the same numeral on the entry and on the chart, so placement is checkable at a glance."
+        }
+      ],
+      "html": ".impeccable/mocks/decision/assigned.html"
+    },
+    {
+      "id": "dealt-chart",
+      "kind": "dealt",
+      "label": "Chart and Margin",
+      "lineage": "an annotated nautical chart with margin notes",
+      "thesis": "The Philippines is the page: a full-bleed night chart with the headline in the chart's title block, and the newest reports written in the margins with leader lines to where they happened. Unplaced national news gets its own margin box: Nationwide, no fix.",
+      "palette": ["#120d0b", "#0d0a09", "#e6d9c8", "#ff5a3c", "#b2341f"],
+      "materials": ["chart graticule", "hairline leader lines", "title cartouche"],
+      "viewport": "The islands fill the viewport, land in dots, the week's heat in six bands. Title block top left holds the headline, lede and both buttons. Six margin notes on the right, each a real headline with a leader to its place; a Nationwide box bottom right.",
+      "risk": "Leader lines crowd on phones; they collapse to numbered pins and a list below the chart.",
+      "raised": [
+        {
+          "from": "patent drawing sheet",
+          "raise": "Leaders are numbered and taut: selecting a margin note thickens its leader and lamps the place, the one interaction the page has."
+        }
+      ],
+      "html": ".impeccable/mocks/decision/dealt-chart.html"
+    },
+    {
+      "id": "dealt-place",
+      "kind": "dealt",
+      "label": "Read It, Place It",
+      "lineage": "a copy-desk proof marked up by an editor",
+      "thesis": "The hero is the placement engine at work: a real headline with the place word lit in lamp red, and the chart beside it lamping that place. Step through the newest reports and watch each one land: town, province, outlet's city, or the Nationwide shelf.",
+      "palette": ["#0d0a09", "#201714", "#e6d9c8", "#ff5a3c", "#8dbb6c"],
+      "materials": ["proof marks under the place word", "placement ladder", "dot chart of the islands"],
+      "viewport": "Left: headline, lede, Open the live map and Run your own. Right: the chart with the lamp on one place, and above it the report card whose place word is underlined in lamp red, with its placement rung named (Town named in the headline). Prev and next step through six live reports.",
+      "risk": "Familiar split-hero bones; it earns its place only if the place-word mark and the lamp move together.",
+      "raised": [
+        {
+          "from": "patent drawing sheet",
+          "raise": "The placement ladder is drawn as one labelled figure, five rungs with a live count each, the chosen report's rung held in lamp red."
+        }
+      ],
+      "html": ".impeccable/mocks/decision/dealt-place.html"
+    }
+  ],
+  "reroll": { "registers": ["safer", "bolder"] }
+}
