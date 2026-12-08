@@ -1,17 +1,18 @@
-/* The live map, the country report: a chart table in three columns. Filters in the rail on the left, the chart in the
-   middle under a graticule, the reports on the right. The lamp pools on the place of the report under the eye and the
-   rest of the chart dims a step. base.css loads first. */
+/* The live map in three columns: filters in the rail on the left, the map in the middle under a graticule, the reports
+   on the right under the place headline. Pointing at a report announces its place in the headline and lights it on the
+   map; a report that just arrived unrolls in magenta and ripples on its place. base.css loads first. */
 html, body.desk { height: 100%; }
 body.desk { display: flex; flex-direction: column; overflow: hidden; }
 
 /* ---- top bar extras: time range, live, sources ---- */
 .when { position: relative; margin-left: auto; }
-.seg { display: flex; border: 1px solid var(--rule-2); border-radius: var(--r-ctl); overflow: hidden; }
-.seg button { min-height: 34px; padding: 0 12px; border: 0; border-right: 1px solid var(--rule); background: none; color: var(--ink-2);
-              font-size: 13px; font-weight: 500; }
+.seg { display: flex; border: 2px solid var(--on-lamp); border-radius: var(--r-ctl); overflow: hidden; }
+.seg button { min-height: 32px; padding: 0 14px; border: 0; border-right: 2px solid var(--on-lamp); background: none; color: var(--on-lamp);
+              font-size: 16px; font-stretch: 62%; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
+              transition: background-color .15s var(--ease), color .15s var(--ease); }
 .seg button:last-child { border-right: 0; }
-.seg button:hover { color: var(--ink); background: var(--panel); }
-.seg button[aria-pressed="true"] { color: var(--ink); background: var(--raised); box-shadow: inset 0 -2px 0 var(--lamp); }
+.seg button:hover { background: rgba(10, 19, 48, .12); }
+.seg button[aria-pressed="true"] { color: var(--lamp); background: var(--on-lamp); }
 .dates { position: absolute; z-index: 1300; top: calc(100% + 8px); right: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
          width: 320px; padding: 16px; color: var(--ink); background: var(--panel); border: 1px solid var(--rule-2);
          border-radius: var(--r-card); box-shadow: var(--lift); }
@@ -19,20 +20,21 @@ body.desk { display: flex; flex-direction: column; overflow: hidden; }
 .dates label { font-size: 12px; font-weight: 600; color: var(--ink-3); }
 input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px var(--mono); border: 1px solid var(--rule-2); border-radius: var(--r-ctl);
                    background: var(--chart); color: var(--ink); color-scheme: dark; }
-.live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
-.live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.dates { --ink: #f4f1e8; --ink-3: #8d97b5; --rule-2: #33498a; --panel: #13204a; --chart: #081029; animation: drop .22s var(--ease); }
+.live { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--on-lamp); }
+.live::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--fresh); }
 .live.arrived::before { animation: arrived 1.4s var(--ease); }  /* once, only when a refresh brought new reports */
 .live[data-state="paused"] { color: var(--ink-3); }
 .live[data-state="paused"]::before { background: var(--rule-2); }
-@keyframes arrived { from { box-shadow: 0 0 0 0 rgba(141, 187, 108, .7); } to { box-shadow: 0 0 0 10px rgba(141, 187, 108, 0); } }
-.health { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; border: 1px solid var(--rule-2);
-          border-radius: var(--r-ctl); background: none; color: var(--ink); font-size: 13px; font-weight: 600; }
-.health:hover { background: var(--panel); border-color: var(--ink-3); }
+@keyframes arrived { from { box-shadow: 0 0 0 0 rgba(229, 0, 126, .8); } to { box-shadow: 0 0 0 12px rgba(229, 0, 126, 0); } }
+.health { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; border: 2px solid var(--on-lamp);
+          border-radius: var(--r-ctl); background: none; color: var(--on-lamp); font-size: 14px; font-weight: 700; }
+.health:hover { background: rgba(10, 19, 48, .12); }
 .health .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule-2); }
 .health[data-state="ok"] .dot { background: var(--ok); }
-.health[data-state="failed"] { border-color: var(--danger); color: var(--danger); }
+.health[data-state="failed"] { border-color: var(--on-lamp); background: var(--on-lamp); color: #fff; }
 .health[data-state="failed"] .dot { background: var(--danger); }
-.health-label { color: var(--ink-3); font-weight: 500; }
+.health-label { color: inherit; font-weight: 500; }
 
 /* loading: a thin lamp-red line runs along the bar's foot while the view loads (#panel carries .loading) */
 #progress { height: 2px; flex: none; margin-top: -2px; position: relative; z-index: 1101; visibility: hidden;
@@ -52,7 +54,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .filterbar { grid-area: rail; display: flex; flex-direction: column; gap: 24px; min-height: 0; overflow: auto; padding: 16px;
              border-right: 1px solid var(--rule); background: var(--ground); }
 .axis { display: grid; gap: 8px; }
-.axis-label { margin: 0; padding: 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.axis-label { margin: 0; padding: 0 8px; font-size: 20px; font-stretch: 62%; font-weight: 900; letter-spacing: .02em; line-height: 1; text-transform: uppercase; color: var(--ink); }
 .gchips { display: grid; gap: 2px; }
 .gchip { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px;
          border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-3); font-size: 14px; font-weight: 500; text-align: left;
@@ -61,9 +63,10 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .gchip[aria-pressed="true"] { color: var(--ink); background: var(--panel); }
 .gchip[aria-pressed="mixed"] { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-2); }   /* some types of it are on */
 .gchip .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gchip .n { font: 12px var(--mono); color: var(--ink-3); }
+.gchip .n { font-size: 16px; font-stretch: 62%; font-weight: 800; color: var(--ink-3); }
+.gchip[aria-pressed="true"] .n { color: var(--lamp); }
 .gchip .n:empty { display: none; }
-.gchip .dot { width: 12px; height: 12px; border-radius: 3px; }
+.gchip .dot { width: 12px; height: 12px; border-radius: 2px; }
 .gchip[aria-pressed="false"] .dot { opacity: .25; }
 .gchip .ev { --c: currentColor; }
 .filter-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 8px; }
@@ -114,8 +117,9 @@ body:has(#panel.loading) #progress { visibility: visible; }
          border-left: 1px solid var(--rule); background: var(--ground); }
 .bar { display: flex; align-items: flex-end; gap: 16px; padding: 16px 16px 8px; }
 .title { min-width: 0; flex: 1; }
-.wire-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.015em; line-height: 1.15; }
-.badge { padding: 0 8px; border: 1px solid var(--rule-2); border-radius: 4px; color: var(--ink-2); font: 500 12px/20px var(--mono); }
+.wire-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 26px; font-stretch: 62%; font-weight: 900; text-transform: uppercase;
+               letter-spacing: .01em; line-height: 1.1; }
+.badge { padding: 0 8px; border: 1px solid var(--rule-2); border-radius: 4px; color: var(--ink); font: 800 16px/22px var(--sans); font-stretch: 62%; }
 .badge:empty { display: none; }
 #status { margin-top: 2px; font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #status.error { color: var(--danger); }
@@ -125,13 +129,19 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .icon-btn svg { width: 16px; height: 16px; transition: transform .25s var(--ease); }
 #panel.collapsed #body, #panel.collapsed .foot { display: none; }
 #body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.wire-meta { display: grid; gap: 4px; padding: 8px 16px 16px; border-bottom: 1px solid var(--rule); }
-.place-bar { margin: 0; font-size: 13px; color: var(--ink-3); }
-#place-name { margin-right: 8px; font-size: 16px; font-weight: 700; color: var(--ink); }
+.wire-meta { display: grid; gap: 4px; padding: 12px 16px 16px; background: var(--panel); border-bottom: 4px solid var(--lamp); }
+/* the signature: the place in view announced like a tarp headline; pointing at a report swaps in its place */
+.place-bar { display: grid; gap: 2px; margin: 0; overflow: hidden; }
+#place-name { display: block; height: 1em; font-size: 56px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1;
+              letter-spacing: .005em; color: var(--ink); white-space: nowrap; }
+#place-name.swap { animation: unroll-down .32s var(--ease); }
+#place-count { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+#place-count b { font-size: 22px; font-stretch: 62%; font-weight: 900; color: var(--lamp); margin-right: 4px; }
+@keyframes unroll-down { from { clip-path: inset(0 0 100% 0); transform: translateY(-6px); } }
 .summary { margin: 0; font-size: 13px; color: var(--ink-2); }
 .history { margin-top: 8px; }
 .meter { height: 3px; border-radius: 2px; background: var(--rule); overflow: hidden; }
-.meter i { display: block; height: 100%; width: 0; background: var(--ink-2); transition: width .6s var(--ease); }
+.meter i { display: block; height: 100%; width: 0; background: var(--lamp); transition: width .6s var(--ease); }
 .note { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
 .note:empty { display: none; }
 .note code { font: 12px var(--mono); color: var(--ink); background: var(--chart); border: 1px solid var(--rule); border-radius: 4px;
@@ -149,7 +159,12 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .report:hover::before, .report:focus-visible::before { background: var(--lamp); }
 .report:focus-visible { outline-offset: -2px; }
 .report-list:has(.report:hover) .report:not(:hover), .report-list:has(.report:focus-visible) .report:not(:focus-visible) { opacity: .55; }
-.slug { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink-3); }
+/* a report that just arrived unrolls from the left in arrival magenta, then settles */
+.report.fresh { animation: unroll .9s var(--ease) both; }
+@keyframes unroll { from { clip-path: inset(0 100% 0 0); background: var(--fresh); } 35% { clip-path: inset(0); background: rgba(229, 0, 126, .45); }
+                    to { clip-path: inset(0); } }
+.slug { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 15px; font-stretch: 70%; font-weight: 800; letter-spacing: .04em;
+        text-transform: uppercase; color: var(--ink-3); }
 .slug .kind { color: var(--c); letter-spacing: 0; }
 .headline { font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--ink); text-wrap: pretty;
             display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -158,7 +173,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .sourcing { display: inline-flex; align-items: center; gap: 6px; }
 .tag { display: inline-flex; align-items: center; padding: 0 6px; font-size: 12px; font-weight: 600; border: 1px solid var(--rule-2);
        border-radius: 4px; color: var(--ink-2); }
-.tag.new { border-color: var(--lamp); color: var(--lamp); }
+.tag.new { border-color: var(--fresh); background: var(--fresh); color: #fff; letter-spacing: .04em; }
 .tag.danger { border-color: var(--danger); color: var(--danger); }
 .empty-note { padding: 24px 16px; font-size: 13px; color: var(--ink-3); }
 /* the Nationwide shelf: national news that names no place, folded under its count until opened */
@@ -169,7 +184,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .nat-head:hover { background: var(--panel); }
 .nat-head svg { width: 12px; height: 12px; flex: none; color: var(--ink-3); transform: rotate(90deg); transition: transform .2s var(--ease); }
 .nationwide[open] .nat-head svg { transform: rotate(180deg); }
-.nat-title { font-size: 15px; font-weight: 700; }
+.nat-title { font-size: 20px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
 .nat-why { min-width: 0; margin-left: auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nationwide .report-list { border-top: 1px solid var(--rule); max-height: 360px; overflow: auto; }
 .nationwide .report-list li:last-child { border-bottom: 0; }
@@ -183,17 +198,26 @@ body:has(#panel.loading) #progress { visibility: visible; }
 /* ---- the chart: a warm night basemap under a graticule; heat and dots add light over it (screen) ---- */
 .leaflet-container { background: var(--chart); font: inherit; }
 /* Esri's dark grey canvas, warmed and darkened to the chart ground; the place names a little brighter than the land */
-.leaflet-tile-pane { filter: sepia(.6) hue-rotate(-14deg) saturate(1.1) brightness(.58) contrast(1.15); }
-.leaflet-labels-pane { filter: sepia(.5) hue-rotate(-14deg) brightness(.95); pointer-events: none; opacity: .85; }
+.leaflet-tile-pane { filter: sepia(1) hue-rotate(180deg) saturate(2.4) brightness(.5) contrast(1.2); }
+.leaflet-labels-pane { filter: sepia(1) hue-rotate(180deg) saturate(.8) brightness(1.15); pointer-events: none; opacity: .9; }
 .leaflet-overlay-pane, .leaflet-lamp-pane { mix-blend-mode: screen; }
 .leaflet-lamp-pane { pointer-events: none; }
-.leaflet-heatmap-layer { opacity: .78; }  /* the warm bands cover a lot of land: let the chart show through */
+.leaflet-heatmap-layer { opacity: .8; }  /* the bands cover a lot of land: let the map show through */
+/* a new time range or filter eases the heat in rather than snapping it (app.js adds .reheat) */
+.leaflet-heatmap-layer.reheat { animation: reheat .7s var(--ease); }
+@keyframes reheat { from { opacity: .1; filter: blur(8px); } }
+/* a report that just arrived ripples once on its place */
+.ripple { pointer-events: none; }
+.ripple::before, .ripple::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--fresh);
+                                  animation: ripple 1.6s var(--ease) both; }
+.ripple::after { animation-delay: .35s; }
+@keyframes ripple { from { transform: scale(.1); opacity: 1; } to { transform: scale(1); opacity: 0; } }
 .leaflet-overlay-pane, .leaflet-marker-pane { transition: opacity .25s var(--ease); }
 body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity: .55; }
 /* the lamp: a warm pool of light on the place, its centre ringed in lamp red */
 .lamp { pointer-events: none; }
 .lamp i { position: absolute; inset: 0; border-radius: 50%; animation: lamp-in .25s var(--ease);
-          background: radial-gradient(circle, rgba(255, 226, 192, .42) 0, rgba(255, 170, 120, .2) 20%, rgba(255, 120, 80, .08) 42%, transparent 66%); }
+          background: radial-gradient(circle, rgba(255, 236, 150, .42) 0, rgba(255, 210, 31, .2) 20%, rgba(0, 168, 232, .07) 42%, transparent 66%); }
 .lamp::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
                border: 2px solid var(--lamp); }
 @keyframes lamp-in { from { opacity: 0; transform: scale(.85); } }
@@ -207,23 +231,26 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
                                        border-color: var(--rule) !important; font-weight: 400; }
 .leaflet-bar a:hover { background: var(--raised); }
 .leaflet-bar a.leaflet-disabled { background: var(--panel); color: var(--rule-2); }
-.leaflet-control-attribution { background: rgba(13, 10, 9, .85) !important; color: var(--ink-3); font-size: 12px; border-radius: 4px 0 0 0; }
+.leaflet-control-attribution { background: rgba(10, 19, 48, .85) !important; color: var(--ink-3); font-size: 12px; border-radius: 4px 0 0 0; }
 .leaflet-control-attribution a { color: var(--ink-3); }
-.leaflet-popup-content-wrapper { background: var(--panel); color: var(--ink); border: 1px solid var(--rule-2); border-radius: var(--r-card); box-shadow: var(--lift); }
+.leaflet-popup-content-wrapper { background: var(--panel); color: var(--ink); border: 1px solid var(--rule-2); border-radius: var(--r-card); box-shadow: var(--lift);
+                                  animation: drop .22s var(--ease); transform-origin: 50% 100%; }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
 .leaflet-popup-tip { background: var(--panel); border: 1px solid var(--rule-2); }
 .leaflet-popup-content { margin: 16px; font-size: 13px; line-height: 1.5; }
 .leaflet-container a.leaflet-popup-close-button { color: var(--ink-3); font-size: 20px; top: 6px; right: 6px; }
 .leaflet-container a.leaflet-popup-close-button:hover { color: var(--ink); }
 
 /* count bubbles: dark discs ringed in chart ink; the lamp lights the one under the pointer */
-.bubble { display: grid; place-items: center; border-radius: 50%; background: rgba(13, 10, 9, .88); border: 1.5px solid var(--ink-2);
-          color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
-.bubble.minor { background: rgba(13, 10, 9, .7); border: 1px solid var(--ink-3); }
-.bubble:hover, .bubble:focus-visible { background: var(--lamp); border-color: var(--lamp); color: #1d0a05; }
+.bubble { display: grid; place-items: center; border-radius: 50%; background: rgba(10, 19, 48, .9); border: 1.5px solid var(--ink-2);
+          color: var(--ink); font-size: 15px; font-stretch: 62%; font-weight: 900; cursor: pointer;
+          transition: background-color .15s var(--ease), color .15s var(--ease), transform .15s var(--ease); }
+.bubble.minor { background: rgba(10, 19, 48, .7); border: 1px solid var(--ink-3); }
+.bubble:hover, .bubble:focus-visible { background: var(--lamp); border-color: var(--lamp); color: var(--on-lamp); }
 
 /* popups: the full report */
 .pop { max-width: 320px; }
-.pop-title { margin: 0 0 8px; font-size: 16px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.pop-title { margin: 0 0 8px; font-size: 17px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
 .pop-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .chip { padding: 0 8px; font-size: 12px; font-weight: 600; border: 1px solid var(--rule-2); border-radius: 4px; color: var(--ink-2); }
 .chip.cat { border-color: var(--c); color: var(--c); font-weight: 700; }
@@ -235,14 +262,14 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .pop-row dd { margin: 0; }
 .pop-detail { max-height: 9.5em; overflow: auto; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--rule); color: var(--ink-2); }
 .pop-meta { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
-.pop-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 16px; background: var(--lamp); color: #1d0a05 !important;
+.pop-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 16px; background: var(--lamp); color: var(--on-lamp) !important;
             font-weight: 700; text-decoration: none; border-radius: var(--r-ctl); }
-.pop-link:hover { background: #ff7458; }
+.pop-link:hover { background: #ffe066; }
 .pop-link svg { width: 14px; height: 14px; }
 
 /* the legend: bottom left of the chart */
 .scale { position: absolute; z-index: 900; left: var(--gap); bottom: var(--gap); width: 304px; padding: 12px 16px; border-radius: var(--r-card);
-         background: rgba(23, 17, 15, .94); border: 1px solid var(--rule); box-shadow: var(--lift); }
+         background: rgba(19, 32, 74, .94); border: 1px solid var(--rule); box-shadow: var(--lift); }
 .scale-bands { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; height: 8px; }
 .scale-bands i { border-radius: 1px; }
 .scale-axis { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
@@ -254,9 +281,10 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .pop-panel { position: fixed; inset: 64px 16px auto auto; width: 400px; max-height: calc(100% - 88px); margin: 0; padding: 0 16px 8px;
              overflow: auto; color: var(--ink); background: var(--panel); border: 1px solid var(--rule-2); border-radius: var(--r-sheet); box-shadow: var(--lift); }
 .pop-panel::backdrop { background: rgba(0, 0, 0, .5); }
+.pop-panel:popover-open, #cats:not([hidden]) { animation: drop .24s var(--ease); }
 .pop-panel-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 16px 0 8px;
                   background: var(--panel); border-bottom: 1px solid var(--rule); }
-.pop-panel-head h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.pop-panel-head h2 { margin: 0; font-size: 26px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; }
 .pop-panel .icon-btn { display: grid; width: 32px; height: 32px; }
 #sources { list-style: none; margin: 4px 0 0; padding: 0; }
 .src { display: grid; grid-template-columns: 8px 1fr auto; gap: 2px 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); }
@@ -282,17 +310,19 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .status[data-level="easing"] { --lvl: var(--ink-2); }
 .status-head { display: flex; align-items: center; gap: 8px; }
 .status-led { width: 10px; height: 10px; }
-.status-level { margin: 0; font-size: 18px; font-weight: 800; color: var(--lvl); }
+.status-level { margin: 0; font-size: 24px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; color: var(--lvl); }
 .status-tag { margin-left: auto; font-size: 12px; color: var(--ink-3); }
 .status-why { margin: 0; font-size: 12px; color: var(--ink-3); }
 .status-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
 .status-stats div + div { padding-left: 12px; border-left: 1px solid var(--rule); }
 .status-stats dt { font-size: 12px; color: var(--ink-3); }
-.status-stats dd { margin: 2px 0 0; font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.status-stats dd { margin: 2px 0 0; font-size: 32px; font-stretch: 62%; font-weight: 900; line-height: 1.05; color: var(--ink); font-variant-numeric: tabular-nums; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 80px; margin: 0; padding: 0; list-style: none; }
 .days li { display: grid; grid-template-rows: 1fr auto; gap: 4px; min-width: 0; font-size: 11px; text-align: center; color: var(--ink-3); }
 .days .col { display: flex; align-items: flex-end; border-bottom: 1px solid var(--rule-2); }
-.days i { display: block; width: 100%; background: var(--ink-3); opacity: .55; border-radius: 2px 2px 0 0; }
+.days i { display: block; width: 100%; background: var(--ink-3); opacity: .55; border-radius: 2px 2px 0 0; transform-origin: bottom;
+          animation: grow .6s var(--ease) both; }
+@keyframes grow { from { transform: scaleY(0); } }
 .days .today i { background: var(--lamp); opacity: 1; }
 .days .today { color: var(--lamp); font-weight: 700; }
 .status-topics { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -320,7 +350,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .desk-body { display: block; --gap: 8px; }
   .map-area { position: absolute; inset: 0; }
   .filterbar { position: absolute; z-index: 1050; top: var(--gap); left: var(--gap); right: var(--gap); flex-direction: row; gap: 16px;
-               padding: 8px; overflow-x: auto; scrollbar-width: none; background: rgba(23, 17, 15, .94); border: 1px solid var(--rule);
+               padding: 8px; overflow-x: auto; scrollbar-width: none; background: rgba(19, 32, 74, .95); border: 1px solid var(--rule);
                border-radius: var(--r-card); box-shadow: var(--lift); }
   .axis { display: flex; align-items: center; flex: none; }
   .axis-label { padding: 0; }
@@ -334,7 +364,8 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
            padding-bottom: env(safe-area-inset-bottom); }
   .bar { position: relative; padding: 16px 12px 8px; touch-action: none; }
   .bar::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: var(--rule-2); }
-  .wire-title { font-size: 19px; }
+  .wire-title { font-size: 22px; }
+  #place-name { font-size: 40px; }
   .icon-btn { display: grid; }
   #panel[data-sheet="peek"] { height: auto; }
   #panel[data-sheet="peek"] .wire-meta, #panel[data-sheet="peek"] .foot, #panel[data-sheet="peek"] #reports-count,

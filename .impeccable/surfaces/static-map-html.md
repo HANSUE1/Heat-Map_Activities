@@ -5,17 +5,17 @@ primary_target: "static/map.html"
 related_targets: ["static/index.html"]
 ---
 
-Scope: the whole UI: static/map.html (Operate, primary) and static/index.html (landing). Night Watch, replacing the night console (neon LED glow). Philippines only since 30 Nov 2026: the globe and country search were removed.
+Scope: the whole UI: static/map.html (Operate, primary) and static/index.html (landing, its own brief for structure). Barangay Tarp, replacing Night Watch (warm black chart, red lamp) on 8 Dec 2026. Philippines only.
 
 Audience: analysts, journalists, NGO, disaster-office and security staff watching the Philippines on long night shifts in dim ops rooms; responders checking on phones.
 Task: scan what is happening where, narrow by topic, sourcing and time, read the newest reports, reach the original source.
-Constraints: map, topic and evidence filters, views, edit grid, time range, history, the Philippines' status, sources health, live updates, phone use. No build step. Leaflet from CDN.
+Constraints: map, topic and evidence filters, views, edit grid, time range, history, the Philippines' status, sources health, live updates, Nationwide shelf, phone sheet. No build step. Leaflet from CDN. Dark (pinned by the user). Motion only when real data changes or the user acts (user's choice: live-data motion).
 
 ## Direction contract
 
-THESIS: The map is a chart kept on night watch: dark-adapted and warm, and the lamp lights only what needs the eye. Refuses the category's dark dashboard with one neon accent and glowing panels.
-OWN-WORLD: Warm black chart ground (#0d0a09), panels a step up (#17110f), chart-paper ink (#e6d9c8) in three levels, lamp red (#ff5a3c) for focus, current and today, amber for warnings; topics in a low-blue night set (amber, rose, brass, lilac, warm grey); heat runs maroon to chart-white. Atkinson Hyperlegible Next for everything, its Mono for times and counts. Square-ish 6 px corners, hairline rules, a graticule on the map. Nothing glows except the lamp pool.
-STORY: The analyst opens the map, scans warm density, hovers a report and the lamp pools on its place while every other row and mark dims one step; one click reaches the source.
-FIRST VIEWPORT: Map page: 56 px top bar (mark and name, Live map, time range, Live and sources). Left rail 288 px: What happened, How we know, view and type editor. The stored date range sits in the reports column's foot (one place on desktop and in the phone sheet, where the rail becomes a strip). Map between, graticule, legend bottom left. Right column 400 px: Reports, place line, status (level, three counts, the week at one fixed scale, today in lamp red), then the list.
-FORM: Night Watch chart room, list position 7 of 7 (the roll). Signature move: the lamp pool on the map for the report under the eye, with focus dimming the rest; raises: panels snap to an 8 px cell; one type family; fixed-scale day columns. seed:b3ea63632cf2bac8
+THESIS: Every place speaks like a barangay tarpaulin: the place in view is announced in huge condensed caps, and news arrives as printed strips. Refuses the grey dashboard with one neon accent and stat tiles.
+OWN-WORLD: Night tarp blue ground (#0a1330), panels a step up (#13204a); process yellow (#ffd21f) owns the top bar, focus, the chosen control and the place headline; process magenta (#e5007e) marks what just arrived; cyan, orange, violet, green topic set; heat runs blue to cyan to yellow to white. One family, Archivo: extra-condensed black caps for headlines, place names and counts, normal width for reading. 4 px corners, hairline rules.
+STORY: The analyst opens the map, reads the place headline and the heat, watches a new report unroll in magenta at the top of the list while a ripple marks its place, points at a row and the map lights that place.
+FIRST VIEWPORT: 56 px process-yellow bar (name, Live map, time range, Live, sources). Left rail 288 px on night blue: What happened, How we know, View. Map between. Right column 400 px: the place headline in giant condensed caps with its count, status, Nationwide, then the reports.
+FORM: Barangay Tarp, grounded list position 7 of 7 (the roll's assignment; user delegated the pick). Signature move: the place headline plus the magenta arrival strip and map ripple. Raises: one control eases the whole heat (variable type specimen); one face at many sizes (Emigre); nothing labelled twice (catalog sleeve); phones page report by report (vertical feed); cancelled, not vanished, kept for when expiry data exists (ticket wallet). seed:aff9a9e11a588b6f
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

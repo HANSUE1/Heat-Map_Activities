@@ -16,6 +16,17 @@ const utc = t => new Date(t.replace(' ', 'T') + 'Z');
 const tzParam = () => String(new Date().getTimezoneOffset());
 const lastWeek = () => { const now = new Date(); return { start: day(new Date(now - 6 * 864e5)), end: day(now), tz: tzParam() }; };
 
+// a count that changes rolls to its new value (motion only when the data moved); anything not a plain number is set
+function roll(node, text) {
+  const to = Number(String(text).replace(/,/g, '')), from = Number(node.textContent.replace(/,/g, ''));
+  if (!/^[\d,]+$/.test(String(text)) || !node.textContent || Number.isNaN(from) || from === to
+      || matchMedia('(prefers-reduced-motion: reduce)').matches) { node.textContent = text; return; }
+  const t0 = performance.now(), ms = 600;
+  const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
+                      node.textContent = Math.round(from + (to - from) * e).toLocaleString(); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
 // the API answers errors as {"error": "..."}: reject with that message, else the HTTP status text
 const getJSON = url => fetch(url).then(r => r.ok ? r.json()
   : r.json().then(b => b.error || r.statusText, () => r.statusText).then(msg => Promise.reject(new Error(msg))));

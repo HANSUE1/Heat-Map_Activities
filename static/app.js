@@ -239,7 +239,23 @@ const popupOpts = () => phone.matches
   : { autoPanPaddingTopLeft: [24, 24], autoPanPaddingBottomRight: [24, 24] };
 const zulu = e => e.time_precision === 'exact' ? `${e.event_time.slice(11, 16)}Z` : e.event_time.slice(5, 10).replace('-', '/');
 const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
-let shownKeys = new Set(), shownNewest = '';
+let shownKeys = new Set(), shownNewest = '', placeCounts = new Map();
+// a report that just arrived ripples once on its place (app.css .ripple), then the marker goes
+const ripple = at => { const m = L.marker(at, { pane: 'lamp', interactive: false, keyboard: false,
+                                               icon: L.divIcon({ className: 'ripple', iconSize: [96, 96] }) }).addTo(map);
+                       setTimeout(() => m.remove(), 2200); };
+// the signature: the place headline announces the place of the report under the eye, else the country
+function announce(e) {
+  const name = $('place-name'), text = e ? dateline(e) : 'Philippines';
+  if (name.textContent.toUpperCase() !== text.toUpperCase()) {
+    name.textContent = text;
+    name.style.fontSize = '';
+    if (name.scrollWidth > name.clientWidth) name.style.fontSize = `${Math.max(24, parseFloat(getComputedStyle(name).fontSize) * name.clientWidth / name.scrollWidth)}px`;
+    name.classList.remove('swap'); void name.offsetWidth; name.classList.add('swap');
+  }
+  const n = e && placeCounts.get(dateline(e));
+  $('place-count').replaceChildren(...(n ? [el('b', { className: 'num', textContent: n }), n === 1 ? 'report here in this list' : 'reports here in this list'] : []));
+}
 function renderReports(all, live) {
   // one row per story (the server groups outlets carrying the same report), and GDELT often codes one article as
   // several events: list it once
@@ -257,13 +273,16 @@ function renderReports(all, live) {
   list.replaceChildren();
   const n = Math.min(evs.length, REPORTS_SHOWN);
   // the server sends at most 1000 (before the article dedup above): a full answer means there are more
-  $('reports-badge').textContent = evs.length ? (all.length >= 1000 ? '1k+' : evs.length.toLocaleString()) : '';
+  roll($('reports-badge'), evs.length ? (all.length >= 1000 ? '1k+' : evs.length.toLocaleString()) : '');
+  placeCounts = new Map();
+  for (const e of evs) if (e.located !== 'country') placeCounts.set(dateline(e), (placeCounts.get(dateline(e)) || 0) + 1);
   $('reports-count').textContent = evs.length > n ? `Showing the newest ${n}.` : '';
   if (!evs.length) list.append(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
   for (const e of evs.slice(0, n)) {
     const fresh = isNew(e);
     arrived ||= fresh;
     list.append(reportRow(e, fresh));
+    if (fresh && e.located !== 'country') ripple([e.lat, e.lng]);
   }
   if (arrived) {  // restart the one-shot pulse on the Live chip
     $('live').classList.remove('arrived'); void $('live').offsetWidth; $('live').classList.add('arrived');
@@ -297,10 +316,11 @@ function reportRow(e, fresh = false) {
     });
     return li;
   }
-  b.addEventListener('pointerenter', () => lampOn([e.lat, e.lng]));
-  b.addEventListener('focus', () => lampOn([e.lat, e.lng]));
-  b.addEventListener('pointerleave', lampOff);
-  b.addEventListener('blur', lampOff);
+  if (fresh) b.classList.add('fresh');
+  b.addEventListener('pointerenter', () => { lampOn([e.lat, e.lng]); announce(e); });
+  b.addEventListener('focus', () => { lampOn([e.lat, e.lng]); announce(e); });
+  b.addEventListener('pointerleave', () => { lampOff(); announce(null); });
+  b.addEventListener('blur', () => { lampOff(); announce(null); });
   b.addEventListener('click', () => {
     if (phone.matches) setCollapsed(true);
     // open once the flight lands: auto-pan is skipped mid-flight, which left popups under the filter sheet
@@ -321,13 +341,13 @@ function loadNationwide(q, force) {
     if (key !== nationwideFor) return;
     const seen = new Set(), evs = rows.filter(e => !seen.has(e.story) && seen.add(e.story));
     $('nationwide').hidden = !evs.length;
-    $('nat-badge').textContent = rows.length >= 1000 ? '1k+' : evs.length.toLocaleString();
+    roll($('nat-badge'), rows.length >= 1000 ? '1k+' : evs.length.toLocaleString());
     $('nat-reports').replaceChildren(...evs.slice(0, NATIONWIDE_SHOWN).map(e => reportRow(e)));
   }).catch(() => { $('nationwide').hidden = true; });
 }
 
 // ---- loading
-let seq = 0, timer;
+let seq = 0, timer, heatScope = '';
 function refresh() { clearTimeout(timer); timer = setTimeout(load, 250); }  // debounce pans and clicks
 const setStatus = (text, error = false) => { $('status').textContent = text; $('status').classList.toggle('error', error); };
 
@@ -370,6 +390,10 @@ async function load(live = false) {
     if (id !== seq) return;  // a newer request superseded this one
     const max = Math.log1p(cells.reduce((m, c) => Math.max(m, c[2]), 1));
     heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
+    // a new time range or filter eases the heat in; a pan, a zoom or a live tick redraws it in place
+    const scope = `${rangeParams().start}|${rangeParams().end}|${q.get('categories')}|${q.get('evidence')}`;
+    if (scope !== heatScope && heat._canvas) { heat._canvas.classList.remove('reheat'); void heat._canvas.offsetWidth; heat._canvas.classList.add('reheat'); }
+    heatScope = scope;
     drawBubbles(showPoints ? [] : cells);  // close in, single-event dots take over
     renderReports(found, live);
     points.clearLayers();
@@ -764,7 +788,7 @@ async function countryStatus(f) {
     box.dataset.level = level.toLowerCase();
     $('status-why').textContent = `${why} Counts are reports placed inside the border; today is your calendar day so far.`;
     const fmt = n => Math.round(n).toLocaleString();
-    $('st-week').textContent = fmt(week); $('st-today').textContent = fmt(today); $('st-avg').textContent = fmt(avg);
+    roll($('st-week'), fmt(week)); roll($('st-today'), fmt(today)); roll($('st-avg'), fmt(avg));
     const top = Math.max(1, ...perDay), wd = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
     $('st-days').replaceChildren(...perDay.map((n, i) => {
       const bar = el('i');

@@ -1,59 +1,57 @@
-/* Night Watch: shared by every page. The map is a chart kept on night watch: a warm black ground, chart-paper ink
-   at three levels, and one lamp (red) that lights only what needs the eye: focus, the current page, today, the report
-   under the pointer. Colour that means data belongs to the heat bands and the topics. Nothing else glows. */
+/* Barangay Tarp: shared by every page. The map speaks like a barangay tarpaulin set for the night shift: a night-blue
+   ground, process yellow on the top bar, the chosen control and the place headline, process magenta on what just
+   arrived, and the place in view announced in extra-condensed black caps. Colour that means data belongs to the heat
+   bands and the topics. Motion happens only when data arrives or the user acts. */
 
-/* Atkinson Hyperlegible Next and Mono (SIL OFL 1.1, fonts/OFL-Atkinson.txt), variable 200-800, Latin and Latin Extended:
-   drawn for legibility at low acuity, which is what a dim room at 3 a.m. asks of type. */
-@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext.woff2") format("woff2");
-             font-weight: 200 800; font-display: swap;
+/* Archivo (SIL OFL 1.1, fonts/OFL-Archivo.txt), variable: width 62-125, weight 100-900, Latin and Latin Extended.
+   One family at every size: extra-condensed black caps for places and counts, normal width for reading. */
+@font-face { font-family: "Archivo"; src: url("fonts/Archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%;
+             font-display: swap;
              unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext-ext.woff2") format("woff2");
-             font-weight: 200 800; font-display: swap;
-             unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("fonts/AtkinsonHyperlegibleMono.woff2") format("woff2");
-             font-weight: 200 800; font-display: swap;
-             unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("fonts/AtkinsonHyperlegibleMono-ext.woff2") format("woff2");
-             font-weight: 200 800; font-display: swap;
-             unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Archivo"; src: url("fonts/Archivo-ext.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%;
+             font-display: swap;
+             unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 :root {
   color-scheme: dark;
-  --ground: #0d0a09;  --chart: #120d0b;  --panel: #17110f;  --raised: #201714;   /* the table, the chart, a panel, a hover */
-  --ink: #e6d9c8;  --ink-2: #b8a897;  --ink-3: #948376;                       /* chart paper at night: 13:1, 8:1, 5:1 on a panel */
-  --rule: #2b211d;  --rule-2: #3d2f29;                                         /* hairlines and control outlines */
-  --lamp: #ff5a3c;  --lamp-wash: rgba(255, 90, 60, .12);                       /* the one light: focus, current, today, chosen */
-  --amber: #f2a641;  --ok: #8dbb6c;  --danger: #ff5a3c;                        /* warnings, healthy, failed */
-  /* density, dim to bright: maroon to chart-white. Brighter is more. */
-  --b1: #3a1512; --b2: #6e1f16; --b3: #b2341f; --b4: #e0672c; --b5: #f2a641; --b6: #f6e3c4;
-  /* topics, a low-blue night set */
-  --t-disaster: #f2a641; --t-conflict: #e2748f; --t-unrest: #d3c26a; --t-crime: #c58fd6; --t-news: #a39686;
-  --t-health: #63c7a1; --t-politics: #a49cf0; --t-mobility: #6fa8dc;
-  --sans: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
-  --mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --ground: #0a1330;  --chart: #081029;  --panel: #13204a;  --raised: #1b2c5e;   /* the night field, the map, a panel, a hover */
+  --ink: #f4f1e8;  --ink-2: #c3cae3;  --ink-3: #8d97b5;                       /* tarp white and two steps down: 16:1, 10:1, 5.4:1 on a panel */
+  --rule: #22336b;  --rule-2: #33498a;                                         /* hairlines and control outlines */
+  --lamp: #ffd21f;  --lamp-wash: rgba(255, 210, 31, .14);  --on-lamp: #0a1330; /* process yellow: focus, current, chosen; navy on it */
+  --fresh: #e5007e;                                                            /* process magenta: what just arrived */
+  --amber: #ff9a1f;  --ok: #2fd18b;  --danger: #ff4d5e;                        /* warnings, healthy, failed */
+  /* density, dim to bright: night blue to tarp white. Brighter is more. */
+  --b1: #1d2f6f; --b2: #2251b8; --b3: #00a8e8; --b4: #8fe08a; --b5: #ffd21f; --b6: #fff6d8;
+  /* topics, process colours */
+  --t-disaster: #ff9a1f; --t-conflict: #ff3d9a; --t-unrest: #b98cff; --t-crime: #00b8ff; --t-news: #9aa6c8;
+  --t-health: #2fd18b; --t-politics: #ff7a6b; --t-mobility: #e8e3d3;
+  --sans: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --mono: "Archivo", "Segoe UI", system-ui, sans-serif;                        /* times and counts: the same face, tabular */
   --ease: cubic-bezier(.16, 1, .3, 1);
   --cell: 8px;                                                                 /* every gap and padding is a multiple */
-  --r-ctl: 6px;  --r-card: 8px;  --r-sheet: 8px;  --r-pill: 999px;
-  --lift: 0 16px 40px -16px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4);   /* panels that float over the chart */
+  --r-ctl: 4px;  --r-card: 4px;  --r-sheet: 6px;  --r-pill: 999px;
+  --lift: 0 18px 40px -18px rgba(0, 0, 0, .85), 0 2px 6px rgba(0, 0, 0, .45);  /* panels that float over the map */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ground); }
-body { font: 400 14px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-       font-feature-settings: "tnum" 0; }
+body { font: 400 14px/1.5 var(--sans); font-stretch: 100%; color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+       font-variant-numeric: tabular-nums; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1, h2, h3 { text-wrap: balance; }
 a { color: var(--ink); text-decoration-thickness: 1px; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
 a:hover { text-decoration-color: var(--lamp); }
 :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
-::selection { background: rgba(255, 90, 60, .35); color: #fff4ea; }
+::selection { background: rgba(255, 210, 31, .4); color: #fff; }
 input { caret-color: var(--lamp); }
 * { scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; }
 ::placeholder { color: var(--ink-3); opacity: 1; }
 .num { font-variant-numeric: tabular-nums lining-nums; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the tarp voice: extra-condensed black caps */
+.tarp { font-stretch: 62%; font-weight: 900; text-transform: uppercase; letter-spacing: .005em; line-height: .92; }
 
-/* a status dot: --c sets the colour; .off is unlit. Flat: on this chart only the lamp gives light. */
+/* a status dot: --c sets the colour; .off is unlit */
 .led { --c: var(--ink-3); display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c); }
 .led.off { background: var(--rule-2); }
 
@@ -65,29 +63,34 @@ input { caret-color: var(--lamp); }
 .ev[data-ev="coded"] { border: 2px dashed var(--c); }
 .ev[data-ev="social"] { width: 8px; height: 8px; margin: 1px; border: 1.5px solid var(--c); }
 
-/* ---- the top bar ---- */
+/* ---- the top bar: the tarp's yellow band, navy ink on it ---- */
 .masthead { position: relative; z-index: 1100; display: flex; align-items: center; gap: 24px; min-height: 56px; padding: 0 16px;
-            background: var(--ground); border-bottom: 1px solid var(--rule); }
-.wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; letter-spacing: -.01em;
-            color: var(--ink); text-decoration: none; white-space: nowrap; }
-.wordmark:hover { color: var(--ink); }
-/* the mark: a chart ring with the lamp at its centre */
-.mark { position: relative; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink-3); flex: none; }
-.mark::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--lamp); }
+            background: var(--lamp); color: var(--on-lamp); --ink: var(--on-lamp); --ink-2: #1d2a55; --ink-3: #34406a;
+            --rule: rgba(10, 19, 48, .25); --rule-2: var(--on-lamp); --panel: rgba(10, 19, 48, .08); --raised: rgba(10, 19, 48, .14); }
+.masthead :focus-visible { outline-color: var(--on-lamp); }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 25px; font-stretch: 62%; font-weight: 900; text-transform: uppercase;
+            letter-spacing: .01em; color: var(--on-lamp); text-decoration: none; white-space: nowrap; }
+.wordmark:hover { color: var(--on-lamp); }
+/* the mark: a pin ring with the arrival magenta at its centre */
+.mark { position: relative; width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--on-lamp); flex: none; }
+.mark::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--fresh); }
 .nav { display: flex; gap: 4px; }
 .nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--r-ctl);
-         font-size: 14px; font-weight: 500; color: var(--ink-3); text-decoration: none; }
-.nav a:hover { color: var(--ink); background: var(--panel); }
-.nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 -2px 0 var(--lamp); }  /* where you are */
+         font-size: 14px; font-weight: 600; color: var(--on-lamp); text-decoration: none; }
+.nav a:hover { background: rgba(10, 19, 48, .1); }
+.nav a[aria-current="page"] { background: var(--on-lamp); color: var(--lamp); }
 
-/* buttons. Primary is the lamp itself; plain is a panel with a hairline */
+/* buttons. Primary is process yellow; plain is a panel with a hairline. On the yellow bar, primary turns navy. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px;
        border: 1px solid var(--rule-2); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink);
-       font: 600 14px var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer;
-       transition: background-color .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease); }
+       font: 700 14px var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer;
+       transition: background-color .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease), transform .15s var(--ease); }
 .btn:hover { background: var(--raised); border-color: var(--ink-3); color: var(--ink); }
-.btn.primary { background: var(--lamp); border-color: var(--lamp); color: #1d0a05; }
-.btn.primary:hover { background: #ff7458; border-color: #ff7458; color: #1d0a05; }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--lamp); border-color: var(--lamp); color: var(--on-lamp); }
+.btn.primary:hover { background: #ffe066; border-color: #ffe066; color: var(--on-lamp); }
+.masthead .btn.primary { background: var(--on-lamp); border-color: var(--on-lamp); color: var(--lamp); }
+.masthead .btn.primary:hover { background: #1b2c5e; border-color: #1b2c5e; color: var(--lamp); }
 .btn.ghost { background: transparent; }
 .btn svg { width: 16px; height: 16px; }
 
