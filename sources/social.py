@@ -49,6 +49,7 @@ def philippine(text, place):
 
 
 def social_row(source, sid, cat, when, text, url, raw="", author=None):
+    text = text and text[:1000]  # judged on the text stored, as store.replace_all judges it again at each start
     if text and (RETROSPECTIVE.search(text) or any(int(y) < int(when[:4]) for y in YEAR.findall(text))
                  or (cat == "disaster.earthquake" and MAGNITUDE.search(text))):
         return None
