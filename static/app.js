@@ -189,7 +189,6 @@ function when(e) {
   if (e.time_precision === 'week') return `Week of ${fmtDay.format(d)}`;
   return e.time_precision === 'day' ? `${fmtDay.format(d)} (time not given)` : fmtExact.format(d);
 }
-const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
 function since(e) {
   const h = (utc(e.event_time) - Date.now()) / 36e5;
   if (e.time_precision !== 'exact') return Math.abs(h) < 24 * 30 ? rel.format(Math.round(h / 24), 'day') : fmtDay.format(utc(e.event_time));
@@ -531,8 +530,9 @@ const evidenceOn = () => [...$('echips').children].filter(b => b.getAttribute('a
 const countOf = (cat, evs) => evs.reduce((sum, v) => sum + ((counts[cat] || {})[v] || 0), 0);
 
 function layerRow(c) {
-  // satellite hotspots outnumber everything else ~50:1, so they start off to keep the other layers readable
-  const checked = c.count > 0 && c.id !== 'disaster.fire_hotspot';
+  // satellite hotspots outnumber everything else ~50:1, so they start off to keep the other layers readable.
+  // An empty layer starts on too: on a fresh store every layer is empty, and its first reports must show without a reload.
+  const checked = c.id !== 'disaster.fire_hotspot';
   const input = el('input', { type: 'checkbox', value: c.id, checked });
   input.dataset.default = String(checked);
   const only = el('button', { type: 'button', className: 'link only', textContent: 'Only' });

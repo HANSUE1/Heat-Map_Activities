@@ -99,7 +99,7 @@ def parse_feed(xml, local_as_utc=0):
         when = text(el, "pubDate", "date", "published", "updated")
         try:
             t = (parsedate_to_datetime(re.sub(r"([+-]\d\d):(\d\d)$", r"\1\2", when))  # it reads RFC 822 "+09:00" as no zone
-                 if when[:1].isalpha() else datetime.fromisoformat(when.replace("Z", "+00:00")))
+                 if not when[:4].isdigit() else datetime.fromisoformat(when.replace("Z", "+00:00")))  # ISO starts with the year; RFC 822 may skip the weekday
         except (TypeError, ValueError):
             continue
         yield text(el, "title"), text(el, "link", "guid"), ts(t - timedelta(hours=local_as_utc)), strip_html(text(el, "description", "summary"))

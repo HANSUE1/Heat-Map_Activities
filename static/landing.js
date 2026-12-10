@@ -7,7 +7,6 @@ const EV = { official: 'Official', headline: 'Headline', coded: 'Coded', social:
 const LOG_SHOWN = 24, NAT_SHOWN = 8;
 const range = { start: day(new Date(Date.now() - 864e5)), end: day(new Date()), tz: tzParam(), hours: '24' };
 
-const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
 const ago = e => { const m = Math.round((utc(e.event_time) - Date.now()) / 6e4);
                    return Math.abs(m) < 60 ? rel.format(m, 'minute') : rel.format(Math.round(m / 60), 'hour'); };
 const stamp = e => `${e.event_time.slice(11, 16)}Z`;
@@ -142,7 +141,7 @@ getJSON(`/api/meta?${new URLSearchParams(range)}`).then(m => {
     renderNationwide(nat, located.country || 0, labels);
     if (placed > items.length) $('log-rest').textContent =
       `The log shows the newest ${items.length}. The live map has all ${placed.toLocaleString()} placed reports from the last 24 hours, and every day before.`;
-    getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '7' })}`).then(c => Field.hot(c));
+    getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '7' })}`).then(c => Field.hot(c), () => {});  // no heat: the chart keeps its land and numbers
   });
 }).catch(() => {
   const down = 'The map server is not answering. Start it with python server.py.';

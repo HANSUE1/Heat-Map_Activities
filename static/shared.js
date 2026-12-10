@@ -14,7 +14,8 @@ const BAND_GRADIENT = Object.fromEntries(BANDS.flatMap((c, i) => [[i / BANDS.len
 const day = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const utc = t => new Date(t.replace(' ', 'T') + 'Z');
 const tzParam = () => String(new Date().getTimezoneOffset());
-const lastWeek = () => { const now = new Date(); return { start: day(new Date(now - 6 * 864e5)), end: day(now), tz: tzParam() }; };
+const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
+const lastWeek =() => { const now = new Date(); return { start: day(new Date(now - 6 * 864e5)), end: day(now), tz: tzParam() }; };
 
 // a count that changes rolls to its new value (motion only when the data moved); anything not a plain number is set
 function roll(node, text) {

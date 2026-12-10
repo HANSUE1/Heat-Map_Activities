@@ -318,6 +318,9 @@ def newest(con, source):
     return con.execute("SELECT MAX(event_time) FROM events WHERE source = ?", (source,)).fetchone()[0]
 
 
+OLDEST = date(1900, 1, 1)
+
+
 def parse_filters(qs):
     """Validate query-string params (dict of lists, from urllib.parse.parse_qs). Raises ValueError.
     start and end are days in the viewer's time zone; tz is its offset as JavaScript gives it (minutes, UTC - local)."""
@@ -332,6 +335,9 @@ def parse_filters(qs):
     start = date.fromisoformat(one("start", (end - timedelta(days=7)).isoformat()))
     if start > end:
         raise ValueError("start after end")
+    # a year typed digit by digit into a date input passes through 0002, 0020, 0202: each would queue history back to it
+    if start < OLDEST:
+        raise ValueError(f"start before {OLDEST}")
     cats = [c for c in one("categories", "").split(",") if c] or list(CATEGORIES)
     bad = [c for c in cats if c not in CATEGORIES]
     if bad:

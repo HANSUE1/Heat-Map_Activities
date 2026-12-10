@@ -400,6 +400,14 @@ class Times(unittest.TestCase):
         self.assertEqual(common.iso("2026-11-27T15:00:00+05:00"), "2026-11-27 10:00:00")
         self.assertEqual(common.iso("2026-11-27T10:00:00Z"), "2026-11-27 10:00:00")
 
+    def test_feed_dates_without_a_weekday_are_kept(self):
+        # RFC 822 makes the weekday optional; ISO times still parse
+        xml = (b"<rss><channel><item><title>A</title><pubDate>08 Dec 2026 10:00:00 +0800</pubDate></item>"
+               b"<item><title>B</title><pubDate>Mon, 08 Dec 2026 10:00:00 +0800</pubDate></item>"
+               b"<item><title>C</title><pubDate>2026-12-08T10:00:00+08:00</pubDate></item></channel></rss>")
+        self.assertEqual([(t, w) for t, _, w, _ in news.parse_feed(xml)],
+                         [("A", "2026-12-08 02:00:00"), ("B", "2026-12-08 02:00:00"), ("C", "2026-12-08 02:00:00")])
+
     def test_get_retries_connection_errors(self):
         calls = []
         def boom(*a, **k):
@@ -672,7 +680,9 @@ class Store(unittest.TestCase):
 
     def test_parse_filters_rejects_bad_input(self):
         for qs in ({"categories": "drop table"}, {"start": "2026-13-01"}, {"start": "2026-11-02", "end": "2026-11-01"},
-                   {"bbox": "1,2,3"}, {"zoom": "x"}):
+                   {"bbox": "1,2,3"}, {"zoom": "x"},
+                   # a year typed digit by digit into a date input: 0002 would queue history back to year 2
+                   {"start": "0002-12-01", "end": "2026-11-01"}, {"start": "0001-01-01", "end": "2026-11-01", "tz": "-480"}):
             with self.assertRaises(ValueError):
                 self.f(**qs)
 
