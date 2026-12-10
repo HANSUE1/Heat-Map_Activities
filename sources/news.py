@@ -30,6 +30,8 @@ NEWS_FEEDS = {
     "gma/nation": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/nation/feed.xml"),
     "manilabulletin": ("Manila Bulletin", "https://mb.com.ph/rss/news"),
     "ptv": ("PTV News", "https://ptvnews.ph/feed/"),
+    "bworld": ("BusinessWorld", "https://www.bworldonline.com/feed/"),
+    "politiko": ("Politiko", "https://politiko.com.ph/feed/"),
     # Tagalog tabloids: crime and local incidents the broadsheets skip
     "abante": ("Abante", "https://www.abante.com.ph/feed/"),
     "bandera": ("Bandera", "https://bandera.inquirer.net/feed"),
