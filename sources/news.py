@@ -117,8 +117,9 @@ def place_of(title, summary):
     Batangas), else a regional dateline, else the biggest place the title and summary name.
     A national desk's dateline is skipped, so a story that names no other place is None."""
     loc = locate(title)
-    if loc and loc[2] == "name":
-        return loc
+    if loc and loc[2] == "name":  # the text may name its district: "Fire in Manila" ... "in Tondo, Manila"
+        whole = locate(f"{title}. {summary}")
+        return whole if whole and whole[3].endswith(", " + loc[3]) else loc
     m = DATELINE.match(summary or "")
     if m:
         summary = summary[m.end():]

@@ -37,12 +37,15 @@ PLACE_STOP = {"police", "union", "liberty", "victory", "progress", "paradise", "
               "lourdes", "mina", "loyola", "baka", "cebuano", "luzon",
               # names that placed headlines in Dec 2026 but meant people or things: Sen. Joel Villanueva, ex-Chief Justice
               # Panganiban, people named Allen and Alfonso, Stephen Curry, Ninoy Aquino airport, Upsilon Sigma Phi
-              "villanueva", "panganiban", "allen", "alfonso", "curry", "ninoy", "sigma"}
+              "villanueva", "panganiban", "allen", "alfonso", "curry", "ninoy", "sigma",
+              # the re-scan of 11 Dec 2026: bare "Quezon" is the province ("Quezon City" still matches), "Pag-asa" is hope
+              # (a 4Ps slogan; "Pag-asa Island" is skipped anyway), Andres Bonifacio the hero, abaca the fibre, Caraga the region
+              "quezon", "pag-asa", "andres bonifacio", "abaca", "caraga"}
 
 # A name inside a longer one is not that place: "San Jose del Monte" is not San Jose. The Philippines shares its Spanish
 # names with California and Latin America, so "San Fernando Valley", "Santa Cruz Islands" and the like are skipped too.
 # A province or hero's name inside a longer one is not the province either: "Jose Rizal", "Rizal Park", "Sulu Sea".
-BEFORE = {"New", "West", "East", "North", "South", "Los", "Las", "El", "La", "Real", "Jose", "José", "Dr"}
+BEFORE = {"New", "West", "East", "North", "South", "Los", "Las", "El", "La", "Real", "Jose", "José", "Dr", "del"}  # "Gregorio del Pilar"
 AFTER = {"Beach", "County", "Valley", "Mountains", "Islands", "Island", "del", "de", "Park", "Avenue", "Street", "Day",
          "Monument", "Sea", "Strait"}
 
