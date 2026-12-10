@@ -71,7 +71,7 @@ def evidence_of(source):
     return "social" if source in SOCIAL_SOURCES else "official"
 
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     source         TEXT NOT NULL,
@@ -120,6 +120,8 @@ def _migrate(con):
     again without it, and dropped if they name no other place (_replace), as a pull now does.
     v5 -> v6: the search adapter's headlines were filed official, so never grouped: _refile files and regroups them.
     v7 -> v8: rows on names now in PLACE_STOP are placed again, Google News reposts of social posts go (_replace_names).
+    v8 -> v9: headlines on Manila are placed again on the district they name (places.DISTRICTS); all-capitals posts
+    naming a foreign city go (_replace_names).
     The server opens several connections at once, so the check and the upgrade run under one write lock: a second
     connection waits, then sees the new version. (Without it, two upgrades in a row emptied the backup.)"""
     if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
@@ -211,7 +213,7 @@ def _replace_names(con):
     rows = con.execute("SELECT rowid, source, url, title, detail, place FROM events WHERE evidence = 'headline' "
                        "AND located = 'name'").fetchall()
     for rowid, source, url, title, detail, place in rows:
-        if (place or "").lower() not in PLACE_STOP:
+        if (place or "").lower() not in PLACE_STOP and place != "Manila":  # Manila: its district, if one is named
             continue
         loc = place_of(title or "", detail or "") or unplaced(source, url, title or "", detail or "")
         if loc:

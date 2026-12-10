@@ -47,6 +47,14 @@ AFTER = {"Beach", "County", "Valley", "Mountains", "Islands", "Island", "del", "
          "Monument", "Sea", "Strait"}
 
 
+# Manila's districts (GeoNames' ADM3 points): most are listed with no population, so the 1,000 floor drops them and "a bar
+# in Intramuros, Manila" landed on the city's centre. A district beats Manila, never another town ("Santa Ana, Cagayan").
+DISTRICTS = {"intramuros": (14.5904, 120.97533), "binondo": (14.60108, 120.97541), "ermita": (14.58384, 120.98229),
+             "malate": (14.56834, 120.9907), "tondo": (14.61667, 120.96667), "quiapo": (14.59852, 120.98595),
+             "pandacan": (14.58988, 121.00641), "port area": (14.58884, 120.96508), "sampaloc": (14.60532, 121.00363),
+             "santa cruz": (14.61174, 120.98265), "paco": (14.58464, 120.99561), "san nicolas": (14.59905, 120.96802),
+             "santa ana": (14.581, 121.014), "santa mesa": (14.601, 121.0151)}
+
 COORDS = re.compile(r"(?:[?&](?:q|ll|query)=|/@|#map=\d+/|geo:)(-?\d{1,2}\.\d+)(?:,|%2C|/)\s*(-?\d{1,3}\.\d+)")
 
 
@@ -132,7 +140,7 @@ def locate(text, raw=""):
             return float(lat), float(lng), "point", None
     # shortcut: capitalized Latin-script names only, biggest place wins; lowercase names are missed
     words = re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text)
-    gaz, provinces, town, area = gazetteer(), areas(), None, None
+    gaz, provinces, town, area, district = gazetteer(), areas(), None, None, None
     for n in (3, 2, 1):
         for i in range(len(words) - n + 1):
             seq = words[i:i + n]
@@ -141,11 +149,15 @@ def locate(text, raw=""):
                 continue
             key = " ".join(seq).lower()
             key = ALIASES.get(key, key)
+            if key in DISTRICTS:
+                district = district or (*DISTRICTS[key], " ".join(seq).title() + ", Manila")
             t, a = gaz.get(key), provinces.get(key)
             if a and (not t or t[0] < BIG_CITY):
                 area = max(area or a, a)
             elif t:
                 town = max(town or t, t)
+    if district and (not town or town[3] == "Manila"):
+        return district[0], district[1], "name", district[2]
     if town:
         return town[1], town[2], "name", town[3]
     return (area[1], area[2], "area", area[3]) if area else None

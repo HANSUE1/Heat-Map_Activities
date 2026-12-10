@@ -164,6 +164,17 @@ class Social(unittest.TestCase):
         self.assertIsNone(places.locate("protest in manila today"))  # lowercase names are not matched
         self.assertIsNone(places.locate("Big earthquake", "geo:95.0,10.0"))  # out-of-range coords ignored
 
+    def test_a_manila_district_beats_the_city_but_not_another_town(self):
+        self.assertEqual(places.locate("Student slashed at a bar in Intramuros, Manila"),
+                         (14.5904, 120.97533, "name", "Intramuros, Manila"))
+        self.assertEqual(places.locate("Fire in TONDO")[3], "Tondo, Manila")
+        places._gazetteer |= {"santa ana": (30_000, 18.4, 122.1, "Santa Ana")}
+        self.assertEqual(places.locate("Flood in Santa Ana, Cagayan")[3], "Santa Ana")  # the town, not the district
+        self.assertEqual(places.locate("Flood in Santa Ana, Manila")[3], "Santa Ana, Manila")
+        self.assertTrue(social.philippine("Fire in Tondo tonight", "Tondo, Manila"))  # a district stands as Manila
+        # a weather bot writes in capitals: its foreign cities still sink its "MANILA"
+        self.assertFalse(social.philippine("ALERT: HOT NIGHT 26C MANILA, 26C DILI; HAZARDOUS SMOKE BEIJING", "Manila"))
+
     def test_locate_skips_a_name_inside_a_longer_one(self):
         places._gazetteer["san jose"] = places._gazetteer["san fernando"] = (30_000, 15.0, 120.7, "San Jose")
         self.assertIsNone(places.locate("Storm hits San Jose del Monte"))
@@ -816,7 +827,7 @@ class Store(unittest.TestCase):
         finally:
             places._gazetteer = None
         self.assertEqual(con.execute("SELECT source_id, place, story IS NOT NULL FROM events ORDER BY source_id").fetchall(),
-                         [("2", "Cebu City", 1), ("3", "Manila", 1)])  # 1 named no place but the desk's: dropped
+                         [("2", "Cebu City", 1), ("3", "Tondo, Manila", 1)])  # 1 named no place but the desk's: dropped; 3 its district
         con.close()
 
     def test_v5_upgrade_files_search_rows_as_headlines_and_groups_them(self):

@@ -38,11 +38,13 @@ MAGNITUDE = re.compile(r"\bM[a-z]{0,2}\s?\d\.\d|\b\d\.\d\s?(?:M\b|magnitude)|\bm
 # advisories for San Francisco CA, ICE in San Antonio TX). A post keeps a named place only beside a Philippine-only word,
 # or when the place is a big city and the post names no foreign one.
 def philippine(text, place):
-    if FOREIGN.search(text):  # before the Philippine names: "Marcos" is also a surname abroad
+    # before the Philippine names: "Marcos" is also a surname abroad. An all-capitals post ("HOT NIGHT 26C MANILA, 26C
+    # DILI ... BEIJING") is read in title case too: the names are matched as written.
+    if FOREIGN.search(text) or (text.isupper() and FOREIGN.search(text.title())):
         return False
     if NATIONAL.search(text):
         return True
-    town = gazetteer().get(place.lower())
+    town = gazetteer().get("manila" if place.endswith(", Manila") else place.lower())  # a district is Manila (places.DISTRICTS)
     return not FOREIGN.search(text) and bool(town) and town[0] >= BIG_CITY
 
 
