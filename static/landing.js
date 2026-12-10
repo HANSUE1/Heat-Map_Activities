@@ -5,6 +5,7 @@
 const PLACED = { point: 'Exact point', name: 'Town named', area: 'Province named', country: 'Nationwide' };
 const EV = { official: 'Official', headline: 'Headline', coded: 'Coded', social: 'Post' };
 const LOG_SHOWN = 24, NAT_SHOWN = 8;
+const LOG_REST = $('log-rest').textContent;
 // the last 24 hours, taken again at every refresh so the page keeps following the clock
 const lastDay = () => ({ start: day(new Date(Date.now() - 864e5)), end: day(new Date()), tz: tzParam(), hours: '24' });
 
@@ -123,12 +124,17 @@ for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('cl
     .then(() => setTimeout(() => { said.textContent = 'Copy'; }, 2000));
 });
 
+// the categories, their labels and colours never change while the server runs: asked once, again only after a failure
+let setup = null;
+const getSetup = () => setup ||= getJSON('/api/meta').then(m => ({
+  cats: m.categories.filter(c => c.id !== 'disaster.fire_hotspot').map(c => c.id).join(','),
+  labels: Object.fromEntries(m.categories.map(c => [c.id, c.label])),
+  colors: Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)])),
+}));
+
 function load(first) {
   const range = lastDay();
-  return getJSON(`/api/meta?${new URLSearchParams(range)}`).then(m => {
-    const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot').map(c => c.id).join(',');
-    const labels = Object.fromEntries(m.categories.map(c => [c.id, c.label]));
-    const colors = Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)]));
+  return getSetup().then(({ cats, labels, colors }) => {
     const q = { ...range, categories: cats, bbox: '110,0,140,28' };  // the Philippines and its waters
     return Promise.all([
       getJSON(`/api/meta?${new URLSearchParams({ ...range, categories: cats })}`),
@@ -144,11 +150,13 @@ function load(first) {
       renderLog(items, labels, colors);
       logItems = items;
       renderNationwide(nat, located.country || 0, labels);
-      if (placed > items.length) $('log-rest').textContent =
-        `The log shows the newest ${items.length}. The live map has all ${placed.toLocaleString()} placed reports from the last 24 hours, and every day before.`;
+      $('log-rest').textContent = placed > items.length  // back to the page's own note when the log holds them all
+        ? `The log shows the newest ${items.length}. The live map has all ${placed.toLocaleString()} placed reports from the last 24 hours, and every day before.`
+        : LOG_REST;
       getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '7' })}`).then(c => Field.hot(c), () => {});  // no heat: the chart keeps its land and numbers
     });
   }).catch(() => {
+    setup = null;  // the server may have been down: ask for the categories again next time
     if (!first) return;  // a missed refresh keeps the last log on screen
     const down = 'The map server is not answering. Start it with python server.py.';
     $('live-text').textContent = down;
