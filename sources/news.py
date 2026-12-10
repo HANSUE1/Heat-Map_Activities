@@ -84,7 +84,7 @@ SUNSTAR_EDITIONS = {"cebu": "cebu", "superbalita-cebu": "cebu", "davao": "davao"
                     "zamboanga": "zamboanga"}
 
 # Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
-LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8}
+LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8, "leytesamar": 8}
 
 
 def parse_feed(xml, local_as_utc=0):

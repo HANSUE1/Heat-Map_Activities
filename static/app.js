@@ -191,7 +191,10 @@ function when(e) {
 }
 function since(e) {
   const h = (utc(e.event_time) - Date.now()) / 36e5;
-  if (e.time_precision !== 'exact') return Math.abs(h) < 24 * 30 ? rel.format(Math.round(h / 24), 'day') : fmtDay.format(utc(e.event_time));
+  if (e.time_precision !== 'exact') {  // calendar days: a date stored at 12:00 UTC is 20:00 in Manila, not "tomorrow"
+    const d = Math.round((new Date(`${e.event_time.slice(0, 10)}T12:00`) - new Date(`${day(new Date())}T12:00`)) / 864e5);
+    return Math.abs(d) < 30 ? rel.format(d, 'day') : fmtDay.format(utc(e.event_time));
+  }
   if (Math.abs(h) < 1) return rel.format(Math.round(h * 60), 'minute');
   if (Math.abs(h) < 24) return rel.format(Math.round(h), 'hour');
   return Math.abs(h) < 24 * 60 ? rel.format(Math.round(h / 24), 'day') : fmtDay.format(utc(e.event_time));
@@ -236,7 +239,7 @@ function popup(e) {
 const popupOpts = () => phone.matches
   ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 110], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
   : { autoPanPaddingTopLeft: [24, 24], autoPanPaddingBottomRight: [24, 24] };
-const zulu = e => e.time_precision === 'exact' ? `${e.event_time.slice(11, 16)}Z` : e.event_time.slice(5, 10).replace('-', '/');
+const shortTime = e => e.time_precision === 'exact' ? hhmm(e.event_time) : e.event_time.slice(5, 10).replace('-', '/');
 const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
 let shownKeys = new Set(), shownNewest = '', placeCounts = new Map();
 // a report that just arrived ripples once on its place (app.css .ripple), then the marker goes
@@ -298,7 +301,7 @@ function reportRow(e, fresh = false) {
   kind.style.setProperty('--c', color(e.category));
   const slug = el('span', { className: 'slug' }, el('span', { className: 'dateline', textContent: dateline(e) }), ' · ', kind);
   const line = el('span', { className: 'line' },
-                  el('time', { className: 'num', textContent: `${zulu(e)} · ${since(e)}`, title: when(e) }),
+                  el('time', { className: 'num', textContent: `${shortTime(e)} · ${since(e)}`, title: when(e) }),
                   el('span', { className: 'sourcing' }, evMark(e.evidence, color(e.category)), `${evLabels[e.evidence] || e.evidence} · ${sourceName(e)}`));
   if (fresh) slug.prepend(el('span', { className: 'tag new', textContent: 'New' }));
   if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
@@ -436,7 +439,7 @@ function renderSources(st) {
     $('sources-btn').setAttribute('aria-label', 'Sources: not collecting');
     return;
   }
-  const live = st.live.running ? 'Pulling now.' : st.live.next_at ? `Next pull at ${st.live.next_at.slice(11, 16)} UTC.` : '';
+  const live = st.live.running ? 'Pulling now.' : st.live.next_at ? `Next pull at ${hhmm(st.live.next_at)}.` : '';
   $('sources-note').textContent = `Sources are pulled every ${st.every_min} min while the server runs: earthquakes every 2 min, fire hotspots and volcano reports less often. Delay is the median time from event to map, for each source's newest pull. ${live}`;
   const names = [...new Set([...Object.keys(SOURCES).filter(n => n !== 'collector'), ...Object.keys(st.sources)])]
     .filter(n => n !== 'collector' || st.sources.collector.state === 'failed');
@@ -461,7 +464,7 @@ function renderSources(st) {
       : s.rows != null ? `${s.rows.toLocaleString()} events` : s.state === 'waiting' ? 'waiting' : '';
     const sub = s.state === 'failed' ? el('small', { className: 'err', textContent: s.error })
       : el('small', { textContent: s.state === 'off' ? `${what}. ${s.error}`
-          : `${what}${s.at ? ` · ${s.at.slice(11, 16)} UTC` : ''}${s.delay_min != null ? ` · delay ${delayText(s.delay_min)}` : ''}` });
+          : `${what}${s.at ? ` · ${hhmm(s.at)}` : ''}${s.delay_min != null ? ` · delay ${delayText(s.delay_min)}` : ''}` });
     const row = el('li', { className: 'src' }, el('span', { className: 'dot' }), el('b', { textContent: label }),
                    el('span', { className: 'n num', textContent: n }), sub);
     row.dataset.state = s.state;

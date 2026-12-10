@@ -9,7 +9,8 @@ const range = { start: day(new Date(Date.now() - 864e5)), end: day(new Date()), 
 
 const ago = e => { const m = Math.round((utc(e.event_time) - Date.now()) / 6e4);
                    return Math.abs(m) < 60 ? rel.format(m, 'minute') : rel.format(Math.round(m / 60), 'hour'); };
-const stamp = e => `${e.event_time.slice(11, 16)}Z`;
+const stamp = e => hhmm(e.event_time);
+const hourOf = d => `${day(d)}T${String(d.getHours()).padStart(2, '0')}`;  // a local hour, as a datetime prefix
 const nowStore = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 // one row per story, timed to the minute, not in the future (an alert's expiry is not news)
 function newest(events, n) {
@@ -43,14 +44,14 @@ function renderWire(events, labels, colors) {
   if (!items.length) $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'No reports yet: the server is still collecting.' }));
 }
 
-// ---- the log: placed reports grouped by the UTC hour, each numbered as on the chart
+// ---- the log: placed reports grouped by the local hour, each numbered as on the chart
 function renderLog(items, labels, colors) {
   const hours = new Map();
-  items.forEach((e, i) => { e.n = i + 1; const h = e.event_time.slice(0, 13); hours.set(h, [...(hours.get(h) || []), e]); });
-  const thisHour = nowStore().slice(0, 13);
+  items.forEach((e, i) => { e.n = i + 1; const h = hourOf(utc(e.event_time)); hours.set(h, [...(hours.get(h) || []), e]); });
+  const thisHour = hourOf(new Date());
   $('log').replaceChildren(...[...hours].map(([h, es]) => {
     const li = el('li', { className: 'hour' },
-      el('time', { className: 'hour-mark num', dateTime: `${h.replace(' ', 'T')}:00Z`, textContent: `${h.slice(11)}:00Z` }),
+      el('time', { className: 'hour-mark num', dateTime: `${h}:00`, textContent: `${h.slice(11)}:00` }),
       el('ol', { className: 'entries' }, ...es.map(e => {
         const c = colors[e.category.split('.')[0]];
         const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });

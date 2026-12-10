@@ -15,6 +15,9 @@ const day = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0
 const utc = t => new Date(t.replace(' ', 'T') + 'Z');
 const tzParam = () => String(new Date().getTimezoneOffset());
 const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
+// a clock time in this browser's time zone, 24-hour: UTC read as local put the newest report 8 hours back in Manila
+const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const hhmm = t => clock.format(utc(t));
 const lastWeek =() => { const now = new Date(); return { start: day(new Date(now - 6 * 864e5)), end: day(now), tz: tzParam() }; };
 
 // a count that changes rolls to its new value (motion only when the data moved); anything not a plain number is set
