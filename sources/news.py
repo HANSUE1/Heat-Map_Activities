@@ -204,7 +204,7 @@ def fetch_news_feeds():
     def feed(item):
         name, (outlet, url) = item
         try:  # one dead feed must not drop the others
-            rows = list(parse_news(get(f"{url}{'&' if '?' in url else '?'}{bust}", tries=1),f"rss-{name.split('/')[0]}", outlet, LOCAL_AS_UTC.get(name, 0)))
+            rows = list(parse_news(get(f"{url}{'&' if '?' in url else '?'}{bust}", tries=1), f"rss-{name.split('/')[0]}", outlet, LOCAL_AS_UTC.get(name, 0)))
             if not rows:  # a feed that loads but places nothing looks healthy in the Sources tab: say so in the log
                 print(f"news-feeds: {name} placed no items", file=sys.stderr)
             return rows

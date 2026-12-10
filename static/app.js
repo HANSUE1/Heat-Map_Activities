@@ -181,7 +181,7 @@ const fmtDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const KIND = { occurred: 'Happened', observed: 'Last observed', detected: 'Detected', issued: 'Issued',
                reported: 'Reported', published: 'Published', posted: 'Posted' };
 const LOCATED = { point: 'Exact location from the source', area: 'Centre of the area or province the report names',
-                  name: 'Approximate: a city named in the text',
+                  name: 'Approximate: the centre of the town or district the text names',
                   country: 'Not on the map: the report names no place' };
 function when(e) {
   const d = utc(e.event_time);
@@ -295,6 +295,7 @@ function renderReports(all, live) {
 // One report in a list: dateline and type, the headline, then time, sourcing and tags. A placed report lights its place
 // and flies there; a nationwide one has no place to show, so it opens in the list itself, never on the map.
 const APPROX = { name: 'Approx. place' };
+const APPROX_M = { name: 2000, area: 25000 };  // ring radius, metres: about a town's or district's reach, a province's
 function reportRow(e, fresh = false) {
   const kind = el('span', { className: 'kind', textContent: labels[e.category] });
   kind.style.setProperty('--c', color(e.category));
@@ -398,7 +399,15 @@ async function load(live = false) {
     drawBubbles(showPoints ? [] : cells);  // close in, single-event dots take over
     renderReports(found, live);
     points.clearLayers();
+    const ringed = new Set();
     for (const e of showPoints ? found : []) {  // canvas dots (preferCanvas): the evidence mark in the topic's colour
+      // a report placed by a name sits on that town's or province's centre: from street level its dot read as the spot
+      // itself (a stabbing in Intramuros on Manila's centre). A ring the size of the place says how far off it may be.
+      if (APPROX_M[e.located] && !ringed.has(`${e.lat},${e.lng}`)) {
+        ringed.add(`${e.lat},${e.lng}`);
+        L.circle([e.lat, e.lng], { radius: APPROX_M[e.located], interactive: false, color: token('--ink-2'), weight: 1,
+                                   dashArray: '4 4', fillOpacity: .04 }).addTo(points);
+      }
       L.circleMarker([e.lat, e.lng], dotStyle(e))
         .bindPopup(() => popup(e), popupOpts())
         .on('mouseover', () => lampOn([e.lat, e.lng])).on('mouseout', lampOff).addTo(points);
