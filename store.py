@@ -7,9 +7,8 @@ import time as time_module  # `time` is the datetime class here
 from datetime import date, datetime, time, timedelta, timezone
 
 from sources.keywords import NEWS_WORDS, word_category
-from sources.news import DATELINE, NATIONAL_DESKS, SOCIAL_OUTLETS, place_of, unplaced
-from sources.places import PLACE_STOP
-from sources.social import philippine, social_row
+from sources.news import SOCIAL_OUTLETS, place_of, unplaced
+from sources.social import social_row
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
 
@@ -85,8 +84,8 @@ CREATE TABLE IF NOT EXISTS events (
     lat            REAL NOT NULL,
     lng            REAL NOT NULL,
     located        TEXT NOT NULL,  -- point (the source's coordinates), area (centre of a region or named province), name (a
-                                   -- city named in the text), outlet (a regional paper's home city: the text names no place),
-                                   -- country (nationwide: national news naming no place, kept off the heat and the bbox)
+                                   -- town or district named in the text), country (the text names no place: the Nationwide
+                                   -- shelf, kept off the heat and the bbox). outlet: a paper's home city, until Dec 2026
     title          TEXT,
     detail         TEXT,           -- the source's own description or summary
     place          TEXT,
@@ -116,12 +115,10 @@ def _migrate(con):
     again in the new shape: history months are forgotten so they are fetched anew.
     v2 -> v3: adds the evidence column and moves categories to topic.subtype, in place (_refile); nothing is fetched again.
     v3 -> v4: adds seen_at, in place; older rows keep NULL (their arrival time is unknown).
-    v4 -> v5: adds story and groups the stored rows (_group); headlines placed by a national desk's dateline are placed
-    again without it, and dropped if they name no other place (_replace), as a pull now does.
+    v4 -> v5: adds story and groups the stored rows (_group).
     v5 -> v6: the search adapter's headlines were filed official, so never grouped: _refile files and regroups them.
-    v7 -> v8: rows on names now in PLACE_STOP are placed again, Google News reposts of social posts go (_replace_names).
-    v8 -> v9: headlines on Manila are placed again on the district they name (places.DISTRICTS); all-capitals posts
-    naming a foreign city go (_replace_names).
+    v7 -> v8: Google News' reposts of Facebook or YouTube posts go.
+    Where a report sits is not an upgrade step: replace_all places every stored report again at each server start.
     The server opens several connections at once, so the check and the upgrade run under one write lock: a second
     connection waits, then sees the new version. (Without it, two upgrades in a row emptied the backup.)"""
     if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
@@ -149,10 +146,9 @@ def _migrate(con):
                 if stmt.strip():
                     con.execute(stmt)
             _refile(con)
-            if {"located", "place", "detail"} <= cols:
-                _replace(con)
-                _drop_foreign_posts(con)
-                _replace_names(con)
+            if "actors" in cols:  # v7 -> v8, as a pull now drops them (news.SOCIAL_OUTLETS)
+                con.execute(f"DELETE FROM events WHERE source = 'google-news' AND actors IN "
+                            f"({','.join('?' * len(SOCIAL_OUTLETS))})", tuple(SOCIAL_OUTLETS))
             _group(con)
             con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         con.commit()
@@ -179,48 +175,6 @@ def _refile(con):
     con.executemany("UPDATE events SET category = ? WHERE rowid = ?",
                     [(word_category(f"{t or ''} {d or ''}", NEWS_WORDS) or fallback.get(c.split(".")[1], "news.other"), i)
                      for i, c, t, d in rows])
-
-
-def _replace(con):
-    """v4 -> v5: headlines put on Manila by "MANILA, Philippines —" are placed again by place_of, or dropped."""
-    rows = con.execute("SELECT rowid, title, detail FROM events WHERE evidence = 'headline' AND located = 'name' "
-                       "AND place = 'Manila'").fetchall()
-    for rowid, title, detail in rows:
-        m = DATELINE.match(detail or "")
-        if not (m and m[1] in NATIONAL_DESKS):
-            continue
-        loc = place_of(title, detail)
-        if loc:
-            con.execute("UPDATE events SET lat = ?, lng = ?, located = ?, place = ? WHERE rowid = ?", (*loc, rowid))
-        else:
-            con.execute("DELETE FROM events WHERE rowid = ?", (rowid,))
-
-
-def _drop_foreign_posts(con):
-    """v6 -> v7: posts placed on a Philippine town that only shares a foreign place's name are dropped (social.philippine)."""
-    rows = con.execute("SELECT rowid, place, title, detail FROM events WHERE evidence = 'social' AND located = 'name'").fetchall()
-    con.executemany("DELETE FROM events WHERE rowid = ?",
-                    [(i,) for i, place, t, d in rows if not philippine(f"{d or t or ''}", place or "")])
-
-
-
-def _replace_names(con):
-    """v7 -> v8, as a pull now files them: headlines placed on a name now in PLACE_STOP ("Curry", "Villanueva") are
-    placed again, put on the Nationwide shelf or dropped; Google News' reposts of Facebook or YouTube posts are dropped;
-    posts are checked again (social.philippine now lets a foreign place outweigh a Philippine name)."""
-    con.execute(f"DELETE FROM events WHERE source = 'google-news' AND actors IN ({','.join('?' * len(SOCIAL_OUTLETS))})",
-                tuple(SOCIAL_OUTLETS))
-    rows = con.execute("SELECT rowid, source, url, title, detail, place FROM events WHERE evidence = 'headline' "
-                       "AND located = 'name'").fetchall()
-    for rowid, source, url, title, detail, place in rows:
-        if (place or "").lower() not in PLACE_STOP and place != "Manila":  # Manila: its district, if one is named
-            continue
-        loc = place_of(title or "", detail or "") or unplaced(source, url, title or "", detail or "")
-        if loc:
-            con.execute("UPDATE events SET lat = ?, lng = ?, located = ?, place = ? WHERE rowid = ?", (*loc, rowid))
-        else:
-            con.execute("DELETE FROM events WHERE rowid = ?", (rowid,))
-    _drop_foreign_posts(con)
 
 
 def replace_all(con):
@@ -482,7 +436,7 @@ def meta(con, f=None):
         "evidence": [{"id": k, "label": v} for k, v in EVIDENCE.items()],
         "categories": [{"id": k, "label": v, "topic": k.split(".")[0], "count": sum(by.get(k, {}).values()),
                         "evidence": by.get(k, {})} for k, v in CATEGORIES.items()],
-        "located": located,  # how the reports were placed: point, area, name, outlet, country -> stories
+        "located": located,  # how the reports were placed: point, area, name, country -> stories
         "first": first,
         "last": last,
     }

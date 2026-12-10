@@ -369,9 +369,11 @@ class Social(unittest.TestCase):
         store.upsert(con, [row("a", "Curry", "Stephen Curry scores 47"), row("b", "Villanueva", "Villanueva visits Manila"),
                            row("c", "Manila", "Fire in Manila", "Facebook", lat=2.0), row("d", "Manila", "Flood in Manila", lat=3.0),
                            row("e", "San Antonio", "ICE agent shot Jose Marcos in San Antonio, Texas", None, "bluesky", 4.0)])
-        store._replace_names(con)
+        con.execute("PRAGMA user_version = 7")
+        store._migrate(con)  # the Facebook repost goes
+        store.replace_all(con)  # as at the server's start: Curry names no place, the Texas post is foreign
         self.assertEqual(con.execute("SELECT source_id, place FROM events ORDER BY 1").fetchall(),
-                         [("a", "Nationwide"), ("b", "Manila"), ("d", "Manila")])  # Curry: no place named, so the shelf
+                         [("a", "Nationwide"), ("b", "Manila"), ("d", "Manila")])
 
     def test_every_stored_report_is_placed_again_with_todays_rules(self):
         con = store.connect(":memory:")
@@ -847,10 +849,12 @@ class Store(unittest.TestCase):
         places._gazetteer = {"manila": (1_600_000, 14.6, 120.98, "Manila"), "cebu city": (900_000, 10.3, 123.9, "Cebu City")}
         try:
             store._migrate(con)
+            store.replace_all(con)  # as at the server's start
         finally:
             places._gazetteer = None
+        # 1 names no place but the desk's: the Nationwide shelf; 2 its town, not the desk; 3 its district
         self.assertEqual(con.execute("SELECT source_id, place, story IS NOT NULL FROM events ORDER BY source_id").fetchall(),
-                         [("2", "Cebu City", 1), ("3", "Tondo, Manila", 1)])  # 1 named no place but the desk's: dropped; 3 its district
+                         [("1", "Nationwide", 1), ("2", "Cebu City", 1), ("3", "Tondo, Manila", 1)])
         con.close()
 
     def test_v5_upgrade_files_search_rows_as_headlines_and_groups_them(self):

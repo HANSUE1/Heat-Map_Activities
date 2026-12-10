@@ -30,14 +30,15 @@ def _load():
     if _land is None:
         with open(COUNTRIES_FILE, encoding="utf-8") as f:
             features = json.load(f)["features"]
-        _land = []
-        for ft in features:
+        land = []  # built whole, then published: the pull threads start together, and one reading a half-built list
+        for ft in features:  # took Taiwan's or Sabah's land for open sea inside PAR
             geo = ft["geometry"]
             for poly in [geo["coordinates"]] if geo["type"] == "Polygon" else geo["coordinates"]:
                 xs, ys = [p[0] for p in poly[0]], [p[1] for p in poly[0]]
                 box = (min(xs), min(ys), max(xs), max(ys))
                 if box[2] >= LNG_BOX[0] and box[0] <= LNG_BOX[1] and box[3] >= LAT_BOX[0] and box[1] <= LAT_BOX[1]:
-                    _land.append((ft["properties"]["iso"], box, poly[0], poly[1:]))
+                    land.append((ft["properties"]["iso"], box, poly[0], poly[1:]))
+        _land = land
     return _land
 
 
