@@ -34,7 +34,10 @@ PLACE_STOP = {"police", "union", "liberty", "victory", "progress", "paradise", "
               "sara", "aquino", "lacson", "roxas", "binay", "bato", "osmena", "osmeña", "laurel", "magsaysay", "ramos", "bautista",
               # people, a Filipino word ("baka", maybe) and a language seen placing headlines; "Luzon" means the island,
               # not the Mindanao village GeoNames lists under that name
-              "lourdes", "mina", "loyola", "baka", "cebuano", "luzon"}
+              "lourdes", "mina", "loyola", "baka", "cebuano", "luzon",
+              # names that placed headlines in Dec 2026 but meant people or things: Sen. Joel Villanueva, ex-Chief Justice
+              # Panganiban, people named Allen and Alfonso, Stephen Curry, Ninoy Aquino airport, Upsilon Sigma Phi
+              "villanueva", "panganiban", "allen", "alfonso", "curry", "ninoy", "sigma"}
 
 # A name inside a longer one is not that place: "San Jose del Monte" is not San Jose. The Philippines shares its Spanish
 # names with California and Latin America, so "San Fernando Valley", "Santa Cruz Islands" and the like are skipped too.

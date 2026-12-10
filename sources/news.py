@@ -4,7 +4,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode, urlparse
 
@@ -15,6 +15,8 @@ from .places import gazetteer, locate
 # Google News search, Philippines edition: one query per kind (disasters, unrest and conflict, crime), ~100 newest items
 # each, limited to stories that mention the Philippines.
 GNEWS_EDITIONS = ("PH",)
+# Pages Google News lists as outlets: a news page's repost of its own story, the post text as the headline
+SOCIAL_OUTLETS = {"Facebook", "YouTube", "Instagram", "TikTok", "X", "Threads"}
 
 
 # Philippine outlet feeds read directly: key (stored as source "rss-<key>") -> (outlet name, URL).
@@ -78,7 +80,8 @@ INSTITUTIONS = re.compile(r"\b(Senate|Senators?|Sen\.|House|Congress|Speaker|Omb
 # shortcut: the countries, capitals and people world news names most in Philippine feeds; extend when world news
 # lands on the Nationwide shelf
 FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden|Canada|Mexico|Brazil|Chile|Argentina|"
-                     r"Peru|Colombia|Venezuela|UK|U\.K\.|Britain|British|England|London|France|French|Paris|Germany|"
+                     r"Peru|Colombia|Venezuela|Texas|California|Florida|New York|Chicago|Hawaii|Hondura[ns]|UK|U\.K\.|Britain|British|"
+                     r"England|London|France|French|Paris|Germany|"
                      r"German|Italy|Italian|Spain|Spanish|Netherlands|Dutch|Europe|European|EU|NATO|Vatican|Pope|"
                      r"Ukraine|Russia|Russian|Putin|Zelensky|Israel|Israeli|Gaza|Hamas|Palestin\w*|Iran|Iraq|Syria|"
                      r"Lebanon|Yemen|Saudi|Qatar|UAE|Dubai|Egypt|Nigeria|Sudan|Kenya|Africa|African|India|Pakistan|"
@@ -155,6 +158,8 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
         if source == "google-news":
             if " - " in title:  # Google titles end in " - Outlet"
                 title, outlet = title.rsplit(" - ", 1)
+            if outlet in SOCIAL_OUTLETS:
+                continue
             summary = ""  # Google's description is the headline plus the outlet: "The Manila Times" would place it in Manila
         cat = word_category(f"{title} {summary}", NEWS_WORDS) or "news.other"  # every headline is kept; only unplaceable ones drop
         loc = place_of(title, summary) or unplaced(source, link, title, summary)
@@ -197,7 +202,10 @@ def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False, queries=()):
         pages = [p for p in pool.map(page, urls) if p]
     if not pages:
         raise RuntimeError("every Google News query failed")
-    return dedup(r for p in pages for r in parse_news(p, "google-news"))
+    # Google's "when:7d" still returns stories weeks old; they would fill past days at every pull
+    days = re.fullmatch(r"when:(\d+)d", when)
+    oldest = ts(datetime.now(timezone.utc) - timedelta(days=int(days[1]) + 1)) if days else ""
+    return dedup(r for p in pages for r in parse_news(p, "google-news") if r["event_time"] >= oldest)
 
 
 def fetch_news_feeds():

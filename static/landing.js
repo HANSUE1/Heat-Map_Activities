@@ -5,7 +5,8 @@
 const PLACED = { point: 'Exact point', name: 'Town named', area: 'Province named', outlet: "Outlet's city", country: 'Nationwide' };
 const EV = { official: 'Official', headline: 'Headline', coded: 'Coded', social: 'Post' };
 const LOG_SHOWN = 24, NAT_SHOWN = 8;
-const range = { start: day(new Date(Date.now() - 864e5)), end: day(new Date()), tz: tzParam(), hours: '24' };
+// the last 24 hours, taken again at every refresh so the page keeps following the clock
+const lastDay = () => ({ start: day(new Date(Date.now() - 864e5)), end: day(new Date()), tz: tzParam(), hours: '24' });
 
 const ago = e => { const m = Math.round((utc(e.event_time) - Date.now()) / 6e4);
                    return Math.abs(m) < 60 ? rel.format(m, 'minute') : rel.format(Math.round(m / 60), 'hour'); };
@@ -85,12 +86,13 @@ function lamp(row, items) {
   $('chart-caption').textContent = e ? `${n} · ${dateline(e)} · ${PLACED[e.located] || e.located}` : 'Point at a report to light its place.';
   Field.lamp(n);
 }
-function wireLamp(items) {
+let logItems = [];  // the log's reports as last drawn: the listeners below are added once and read it
+{
   const log = $('log'), pick = t => t.closest && t.closest('.entry');
-  log.addEventListener('pointerover', ev => { const r = pick(ev.target); if (r) lamp(r, items); });
-  log.addEventListener('pointerleave', () => { if (!log.contains(document.activeElement)) lamp(null, items); });
-  log.addEventListener('focusin', ev => lamp(pick(ev.target), items));
-  log.addEventListener('focusout', ev => { if (!log.contains(ev.relatedTarget)) lamp(null, items); });
+  log.addEventListener('pointerover', ev => { const r = pick(ev.target); if (r) lamp(r, logItems); });
+  log.addEventListener('pointerleave', () => { if (!log.contains(document.activeElement)) lamp(null, logItems); });
+  log.addEventListener('focusin', ev => lamp(pick(ev.target), logItems));
+  log.addEventListener('focusout', ev => { if (!log.contains(ev.relatedTarget)) lamp(null, logItems); });
 }
 
 // ---- national news that names no place: listed, never drawn
@@ -121,33 +123,39 @@ for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('cl
     .then(() => setTimeout(() => { said.textContent = 'Copy'; }, 2000));
 });
 
-getJSON(`/api/meta?${new URLSearchParams(range)}`).then(m => {
-  const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot').map(c => c.id).join(',');
-  const labels = Object.fromEntries(m.categories.map(c => [c.id, c.label]));
-  const colors = Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)]));
-  const q = { ...range, categories: cats, bbox: '110,0,140,28' };  // the Philippines and its waters
-  return Promise.all([
-    getJSON(`/api/meta?${new URLSearchParams({ ...range, categories: cats })}`),
-    getJSON(`/api/events?${new URLSearchParams({ ...q, zoom: '2' })}`),
-    getJSON(`/api/events?${new URLSearchParams({ ...range, categories: cats, scope: 'nationwide' })}`),
-  ]).then(([counted, evs, nat]) => {
-    const located = counted.located, total = renderLadder(located);
-    const placed = total - (located.country || 0);
-    const items = newest(evs, LOG_SHOWN);
-    $('live-text').replaceChildren(el('b', { className: 'num', textContent: total.toLocaleString() }),
-      ` reports in the last 24 hours${items.length ? `, the newest ${ago(items[0])}` : ''}`);
-    renderWire(evs, labels, colors);
-    renderLog(items, labels, colors);
-    wireLamp(items);
-    renderNationwide(nat, located.country || 0, labels);
-    if (placed > items.length) $('log-rest').textContent =
-      `The log shows the newest ${items.length}. The live map has all ${placed.toLocaleString()} placed reports from the last 24 hours, and every day before.`;
-    getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '7' })}`).then(c => Field.hot(c), () => {});  // no heat: the chart keeps its land and numbers
+function load(first) {
+  const range = lastDay();
+  return getJSON(`/api/meta?${new URLSearchParams(range)}`).then(m => {
+    const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot').map(c => c.id).join(',');
+    const labels = Object.fromEntries(m.categories.map(c => [c.id, c.label]));
+    const colors = Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)]));
+    const q = { ...range, categories: cats, bbox: '110,0,140,28' };  // the Philippines and its waters
+    return Promise.all([
+      getJSON(`/api/meta?${new URLSearchParams({ ...range, categories: cats })}`),
+      getJSON(`/api/events?${new URLSearchParams({ ...q, zoom: '2' })}`),
+      getJSON(`/api/events?${new URLSearchParams({ ...range, categories: cats, scope: 'nationwide' })}`),
+    ]).then(([counted, evs, nat]) => {
+      const located = counted.located, total = renderLadder(located);
+      const placed = total - (located.country || 0);
+      const items = newest(evs, LOG_SHOWN);
+      $('live-text').replaceChildren(el('b', { className: 'num', textContent: total.toLocaleString() }),
+        ` reports in the last 24 hours${items.length ? `, the newest ${ago(items[0])}` : ''}`);
+      renderWire(evs, labels, colors);
+      renderLog(items, labels, colors);
+      logItems = items;
+      renderNationwide(nat, located.country || 0, labels);
+      if (placed > items.length) $('log-rest').textContent =
+        `The log shows the newest ${items.length}. The live map has all ${placed.toLocaleString()} placed reports from the last 24 hours, and every day before.`;
+      getJSON(`/api/heatmap?${new URLSearchParams({ ...q, zoom: '7' })}`).then(c => Field.hot(c), () => {});  // no heat: the chart keeps its land and numbers
+    });
+  }).catch(() => {
+    if (!first) return;  // a missed refresh keeps the last log on screen
+    const down = 'The map server is not answering. Start it with python server.py.';
+    $('live-text').textContent = down;
+    $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: down }));
+    $('log').replaceChildren(el('li', { className: 'log-empty', textContent: down }));
+    for (const b of document.querySelectorAll('.rungs b')) b.textContent = '–';
   });
-}).catch(() => {
-  const down = 'The map server is not answering. Start it with python server.py.';
-  $('live-text').textContent = down;
-  $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: down }));
-  $('log').replaceChildren(el('li', { className: 'log-empty', textContent: down }));
-  for (const b of document.querySelectorAll('.rungs b')) b.textContent = '–';
-});
+}
+load(true);
+setInterval(() => document.hidden || load(false), 60e3);  // every minute, as the map; not in a hidden tab

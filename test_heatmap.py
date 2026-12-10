@@ -6,7 +6,7 @@ import threading
 import time
 import unittest
 from unittest import mock
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import ingest
 import store
@@ -223,6 +223,8 @@ class Social(unittest.TestCase):
         self.assertIsNotNone(row("Shooting in San Antonio, Zambales, Philippines"))
         self.assertIsNotNone(row("Shooting in Manila tonight"))  # a big city stands on its own
         self.assertIsNone(row("US Embassy in Manila? no, Manila Hills, USA"))  # a foreign word sinks even a big city
+        # a Philippine name ("Marcos") does not outweigh a foreign place: José Marcos Izaguirre was shot in Texas
+        self.assertIsNone(row("ICE agent shot José Marcos Izaguirre in San Antonio, Texas"))
 
     def test_bluesky_searches_logged_out_then_falls_back_to_login(self):
         import urllib.error
@@ -341,6 +343,16 @@ class Social(unittest.TestCase):
             news.fetch_google_news("when:7d", top=True)
         self.assertEqual(len(urls), 6)  # four crisis searches, top stories, national
         self.assertTrue(all("ceid=PH%3Aen" in u for u in urls))
+
+    def test_google_news_drops_reposts_and_stale_items(self):
+        now = datetime.now(timezone.utc)
+        item = lambda title, days: (f"<item><title>{title}</title><link>https://g.co/{days}</link>"
+                                    f"<pubDate>{(now - timedelta(days=days)):%a, %d %b %Y %H:%M:%S} GMT</pubDate></item>")
+        rss = (f"<rss><channel>{item('Flood in Manila - GMA News', 1)}{item('Fire in Manila - Facebook', 2)}"
+               f"{item('Protest in Manila - The Guardian', 20)}</channel></rss>").encode()
+        with mock.patch.object(news, "get", lambda url: rss):
+            rows = news.fetch_google_news("when:7d", queries=["x"])
+        self.assertEqual([r["title"] for r in rows], ["Flood in Manila"])  # a page's repost, and a story 20 days old, go
 
     def test_dateline_places_regional_desks_only(self):
         places._gazetteer |= {"cebu city": (900_000, 10.3, 123.9, "Cebu City"), "tacloban city": (250_000, 11.24, 125.0, "Tacloban City"),
