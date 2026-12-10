@@ -163,6 +163,10 @@ class Social(unittest.TestCase):
         self.assertEqual(places.locate("Riot near Manila Hills and Quezon City"), (14.65, 121.05, "name", "Quezon City"))
         self.assertIsNone(places.locate("protest in manila today"))  # lowercase names are not matched
         self.assertIsNone(places.locate("Big earthquake", "geo:95.0,10.0"))  # out-of-range coords ignored
+        places._gazetteer |= {"lucena": (270_000, 13.9, 121.6, "Lucena"), "batangas": (330_000, 13.75, 121.05, "Batangas")}
+        self.assertEqual(news.place_of("Rider caught with shabu in Batangas City", "LUCENA CITY — Police arrested")[3],
+                         "Batangas")  # the headline's town beats where the reporter filed
+        self.assertEqual(news.place_of("Rider caught with shabu", "LUCENA CITY — Police arrested")[3], "Lucena")
 
     def test_a_manila_district_beats_the_city_but_not_another_town(self):
         self.assertEqual(places.locate("Student slashed at a bar in Intramuros, Manila"),

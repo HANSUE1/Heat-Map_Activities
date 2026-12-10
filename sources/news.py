@@ -113,8 +113,12 @@ def parse_feed(xml, local_as_utc=0):
 
 
 def place_of(title, summary):
-    """locate() for a headline: a regional dateline first, else the biggest place the title and summary name.
+    """locate() for a headline: a town its title names first ("shabu in Batangas City", filed from Lucena, is
+    Batangas), else a regional dateline, else the biggest place the title and summary name.
     A national desk's dateline is skipped, so a story that names no other place is None."""
+    loc = locate(title)
+    if loc and loc[2] == "name":
+        return loc
     m = DATELINE.match(summary or "")
     if m:
         summary = summary[m.end():]
