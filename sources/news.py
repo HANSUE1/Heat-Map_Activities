@@ -80,7 +80,7 @@ INSTITUTIONS = re.compile(r"\b(Senate|Senators?|Sen\.|House|Congress|Speaker|Omb
 # shortcut: the countries, capitals and people world news names most in Philippine feeds; extend when world news
 # lands on the Nationwide shelf
 FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden|Canada|Mexico|Brazil|Chile|Argentina|"
-                     r"Peru|Colombia|Venezuela|Texas|California|Florida|New York|Chicago|Hawaii|Hondura[ns]|UK|U\.K\.|Britain|British|"
+                     r"Peru|Colombia|Venezuela|ICE|TX|Texas|California|Florida|New York|Chicago|Hawaii|Hondura[ns]|UK|U\.K\.|Britain|British|"
                      r"England|London|France|French|Paris|Germany|"
                      r"German|Italy|Italian|Spain|Spanish|Netherlands|Dutch|Europe|European|EU|NATO|Vatican|Pope|"
                      r"Ukraine|Russia|Russian|Putin|Zelensky|Israel|Israeli|Gaza|Hamas|Palestin\w*|Iran|Iraq|Syria|"

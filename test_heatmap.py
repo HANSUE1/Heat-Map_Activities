@@ -225,6 +225,7 @@ class Social(unittest.TestCase):
         self.assertIsNone(row("US Embassy in Manila? no, Manila Hills, USA"))  # a foreign word sinks even a big city
         # a Philippine name ("Marcos") does not outweigh a foreign place: José Marcos Izaguirre was shot in Texas
         self.assertIsNone(row("ICE agent shot José Marcos Izaguirre in San Antonio, Texas"))
+        self.assertIsNone(row("ICE shot José Marcos Izaguirre at a mall in San Antonio, TX"))  # capitals only: "ice" is no country
 
     def test_bluesky_searches_logged_out_then_falls_back_to_login(self):
         import urllib.error
@@ -343,6 +344,17 @@ class Social(unittest.TestCase):
             news.fetch_google_news("when:7d", top=True)
         self.assertEqual(len(urls), 6)  # four crisis searches, top stories, national
         self.assertTrue(all("ceid=PH%3Aen" in u for u in urls))
+
+    def test_stored_rows_on_stopped_names_and_reposts_are_cleaned(self):
+        con = store.connect(":memory:")
+        row = lambda sid, place, title, actors="GMA News", source="google-news", lat=1.0: {
+            "source": source, "source_id": sid, "category": "news.other", "event_time": "2026-12-10 10:00:00",
+            "time_kind": "published", "lat": lat, "lng": 1.0, "located": "name", "place": place, "title": title, "actors": actors}
+        store.upsert(con, [row("a", "Curry", "Stephen Curry scores 47"), row("b", "Villanueva", "Villanueva visits Manila"),
+                           row("c", "Manila", "Fire in Manila", "Facebook", lat=2.0), row("d", "Manila", "Flood in Manila", lat=3.0),
+                           row("e", "San Antonio", "ICE agent shot Jose Marcos in San Antonio, Texas", None, "bluesky", 4.0)])
+        store._replace_names(con)
+        self.assertEqual(con.execute("SELECT source_id, place FROM events ORDER BY 1").fetchall(), [("b", "Manila"), ("d", "Manila")])
 
     def test_google_news_drops_reposts_and_stale_items(self):
         now = datetime.now(timezone.utc)
