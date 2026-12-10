@@ -98,9 +98,11 @@ def pull(con, label, job, report=None):
     try:
         rows, seen = [r for r in job() if region.keep(r["lat"], r["lng"])], store.stamp()  # only the region's reports
         n = store.upsert(con, rows, seen)
-        print(f"{label}: {n} events", flush=True)
+        # feeds repeat their newest items on every pull: the count fetched stays alike, the new rows say what changed
+        new = con.execute("SELECT COUNT(*) FROM events WHERE seen_at = ?", (seen,)).fetchone()[0]
+        print(f"{label}: {n} events, {new} new", flush=True)
         if report:
-            report(label, "ok", n, None, store.delay_min(con, seen, {r["source"] for r in rows}))
+            report(label, "ok", n, None, store.delay_min(con, seen, {r["source"] for r in rows}), new=new)
         return n, None
     except Exception as e:
         err = f"{type(e).__name__}: {e}"

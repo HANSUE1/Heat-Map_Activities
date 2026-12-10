@@ -64,12 +64,13 @@ class Collector:
         threading.Thread(target=self._live, name="live", daemon=True).start()
         threading.Thread(target=self._history, name="history", daemon=True).start()
 
-    def report(self, name, state, rows=None, error=None, delay_min=None):
+    def report(self, name, state, rows=None, error=None, delay_min=None, new=None):
         with self.lock:
             prev = self.sources.get(name, {})
             self.sources[name] = {"state": state, "error": error, "at": utc_now().strftime("%Y-%m-%d %H:%M:%S"),
                                   # while running, keep showing the last result
                                   "rows": prev.get("rows") if state == "running" else rows,
+                                  "new": prev.get("new") if state == "running" else new,
                                   # a pull with no new rows says nothing about delay: keep the last known one
                                   "delay_min": prev.get("delay_min") if delay_min is None else delay_min}
 

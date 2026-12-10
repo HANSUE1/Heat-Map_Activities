@@ -456,7 +456,9 @@ function renderSources(st) {
     }
     const s = st.sources[name] || { state: 'waiting' };
     const [label, what] = sourceInfo(name);
-    const n = s.state === 'running' ? 'pulling…' : s.rows != null ? `${s.rows.toLocaleString()} events` : s.state === 'waiting' ? 'waiting' : '';
+    // feeds repeat their newest items every pull: how many were new says whether the source moved
+    const n = s.state === 'running' ? 'pulling…' : s.new != null ? `${s.new.toLocaleString()} new / ${s.rows.toLocaleString()}`
+      : s.rows != null ? `${s.rows.toLocaleString()} events` : s.state === 'waiting' ? 'waiting' : '';
     const sub = s.state === 'failed' ? el('small', { className: 'err', textContent: s.error })
       : el('small', { textContent: s.state === 'off' ? `${what}. ${s.error}`
           : `${what}${s.at ? ` · ${s.at.slice(11, 16)} UTC` : ''}${s.delay_min != null ? ` · delay ${delayText(s.delay_min)}` : ''}` });

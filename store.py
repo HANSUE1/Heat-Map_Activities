@@ -288,8 +288,13 @@ def upsert(con, rows, seen=None):
         if r["time_precision"] == "exact":  # nothing happened after we got it: GDELT stamps a slot's end, some feeds post-date
             r["event_time"] = min(r["event_time"], seen[:19])
         return r
+    # a headline or post keeps its first time: Google News re-dates a story it lists again, which put old stories back on
+    # top as new. Other kinds move on (EONET's time is its latest observation).
+    sets = [f"{c} = excluded.{c}" if c != "event_time" else
+            "event_time = CASE WHEN excluded.time_kind IN ('published', 'posted') "
+            "THEN MIN(events.event_time, excluded.event_time) ELSE excluded.event_time END" for c in COLUMNS[2:]]
     con.executemany(f"INSERT INTO events ({', '.join(COLUMNS)}, seen_at) VALUES ({', '.join(':' + c for c in COLUMNS)}, :seen_at) "
-                    f"ON CONFLICT (source, source_id) DO UPDATE SET {', '.join(f'{c} = excluded.{c}' for c in COLUMNS[2:])}",
+                    f"ON CONFLICT (source, source_id) DO UPDATE SET {', '.join(sets)}",
                     [row(r) for r in rows])
     _group(con)  # the new rows; a replaced row keeps its story
     con.commit()

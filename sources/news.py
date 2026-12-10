@@ -1,6 +1,7 @@
 """News headlines: Google News RSS search and outlet RSS/Atom feeds, placed by the city they name."""
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -19,8 +20,9 @@ GNEWS_EDITIONS = ("PH",)
 # Philippine outlet feeds read directly: key (stored as source "rss-<key>") -> (outlet name, URL).
 # Each stands alone: a dead URL is logged, the rest still load. Add any RSS/Atom feed here.
 NEWS_FEEDS = {
-    # Rappler's front-page feed is mostly opinion and lifestyle (0 of 10 placed when checked); its nation feed is the news
-    "rappler": ("Rappler", "https://www.rappler.com/nation/feed/"),
+    # Rappler's front-page feed is mostly opinion and lifestyle (0 of 10 placed when checked); its news section moved from
+    # /nation/ (frozen since 8 Dec 2026) to /philippines/
+    "rappler": ("Rappler", "https://www.rappler.com/philippines/feed/"),
     "inquirer": ("Inquirer", "https://newsinfo.inquirer.net/feed"),
     "inquirer-regions": ("Inquirer Regions", "https://newsinfo.inquirer.net/category/inquirer-headlines/regions/feed"),
     "gma": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/feed.xml"),
@@ -188,10 +190,14 @@ def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False, queries=()):
 
 
 def fetch_news_feeds():
+    # a changing query string skips a CDN's stale copy: Bombo Radyo's served a feed frozen for a week, and ignores
+    # Cache-Control: no-cache. Every feed here accepts the extra parameter.
+    bust = f"nocache={int(time.time())}"
+
     def feed(item):
         name, (outlet, url) = item
         try:  # one dead feed must not drop the others
-            rows = list(parse_news(get(url, tries=1), f"rss-{name.split('/')[0]}", outlet, LOCAL_AS_UTC.get(name, 0)))
+            rows = list(parse_news(get(f"{url}{'&' if '?' in url else '?'}{bust}", tries=1),f"rss-{name.split('/')[0]}", outlet, LOCAL_AS_UTC.get(name, 0)))
             if not rows:  # a feed that loads but places nothing looks healthy in the Sources tab: say so in the log
                 print(f"news-feeds: {name} placed no items", file=sys.stderr)
             return rows

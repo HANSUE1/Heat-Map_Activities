@@ -517,6 +517,37 @@ class History(unittest.TestCase):
         self.assertIsNone(store.delay_min(con, "2026-11-30 03:55:00.000001", {"usgs"}))  # no new rows in that pull
         con.close()
 
+    def test_a_redated_headline_keeps_its_first_time(self):
+        # Google News re-dates a story it lists again: the old story must not jump back to the top as new
+        con = store.connect(":memory:")
+        row = {"source": "google-news", "source_id": "a|x", "category": "news.other", "lat": 1, "lng": 1,
+               "time_kind": "published", "event_time": "2026-12-04 10:00:00"}
+        store.upsert(con, [row], "2026-12-04 10:05:00.000001")
+        store.upsert(con, [row | {"event_time": "2026-12-07 12:00:00"}], "2026-12-07 12:05:00.000001")
+        quake = {"source": "eonet", "source_id": "s", "category": "disaster.storm", "lat": 1, "lng": 1,
+                 "time_kind": "observed", "event_time": "2026-12-04 10:00:00"}
+        store.upsert(con, [quake], "2026-12-04 10:05:00.000001")
+        store.upsert(con, [quake | {"event_time": "2026-12-05 10:00:00"}], "2026-12-05 10:05:00.000001")  # a newer observation
+        self.assertEqual(con.execute("SELECT source, event_time FROM events ORDER BY source").fetchall(),
+                         [("eonet", "2026-12-05 10:00:00"), ("google-news", "2026-12-04 10:00:00")])
+        con.close()
+
+    def test_pull_reports_how_many_rows_are_new(self):
+        con, told = store.connect(":memory:"), []
+        row = {"source": "usgs", "category": "disaster.earthquake", "event_time": "2026-11-30 01:00:00", "lat": 14.6, "lng": 121.0}
+        report = lambda *a, **k: told.append((a, k))
+        ingest.pull(con, "usgs", lambda: [row | {"source_id": "a"}], report)
+        ingest.pull(con, "usgs", lambda: [row | {"source_id": "a"}, row | {"source_id": "b"}], report)
+        self.assertEqual([k.get("new") for a, k in told if a[1] == "ok"], [1, 1])  # 1 new, then 1 new of 2 fetched
+        con.close()
+
+    def test_outlet_feeds_skip_stale_cdn_copies(self):
+        urls = []
+        with mock.patch.object(news, "get", lambda url, **k: urls.append(url) or b"<rss/>"):
+            news.fetch_news_feeds()
+        self.assertEqual(len(urls), len(news.NEWS_FEEDS))
+        self.assertTrue(all("nocache=" in u for u in urls))
+
     def test_dedup_keeps_same_id_from_two_sources(self):
         rows = [{"source": "rss-a", "source_id": "Flood"}, {"source": "rss-b", "source_id": "Flood"}, {"source": "rss-a", "source_id": "Flood"}]
         self.assertEqual(len(common.dedup(rows)), 2)
