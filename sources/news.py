@@ -27,6 +27,12 @@ NEWS_FEEDS = {
     "inquirer-regions": ("Inquirer Regions", "https://newsinfo.inquirer.net/category/inquirer-headlines/regions/feed"),
     "gma": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/feed.xml"),
     "gma/regions": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/regions/feed.xml"),  # same source: links dedup
+    "gma/nation": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/nation/feed.xml"),
+    "manilabulletin": ("Manila Bulletin", "https://mb.com.ph/rss/news"),
+    "ptv": ("PTV News", "https://ptvnews.ph/feed/"),
+    # Tagalog tabloids: crime and local incidents the broadsheets skip
+    "abante": ("Abante", "https://www.abante.com.ph/feed/"),
+    "bandera": ("Bandera", "https://bandera.inquirer.net/feed"),
     "philstar": ("Philstar", "https://www.philstar.com/rss/headlines"),
     "philstar/nation": ("Philstar", "https://www.philstar.com/rss/nation"),
     "manilatimes": ("Manila Times", "https://www.manilatimes.net/news/feed/"),
@@ -36,6 +42,8 @@ NEWS_FEEDS = {
     # regional papers: the Visayas, Mindanao and the Cordillera, which the Manila outlets rarely cover
     "freeman": ("The Freeman", "https://www.philstar.com/rss/the-freeman"),  # Cebu
     "sunstar": ("SunStar", "https://www.sunstar.com.ph/feed"),
+    "cebudailynews": ("Cebu Daily News", "https://cebudailynews.inquirer.net/feed"),
+    "palawannews": ("Palawan News", "https://palawan-news.com/feed/"),
     "panaynews": ("Panay News", "https://www.panaynews.net/feed/"),  # Iloilo, Negros
     "leytesamar": ("Leyte Samar Daily Express", "https://leytesamardailynews.com/feed/"),
     "edgedavao": ("Edge Davao", "https://edgedavao.net/feed/"),
@@ -78,13 +86,14 @@ FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden
 # Regional papers: feed key -> gazetteer key of the city their unplaced stories come from. SunStar runs one edition per
 # city under its own path (/cebu/, /davao/); its /manila/ edition is national, so it has none.
 OUTLET_HOME = {"freeman": "cebu", "panaynews": "iloilo", "leytesamar": "tacloban", "edgedavao": "davao",
-               "mindanaotimes": "davao", "mindanews": "davao", "baguioherald": "baguio"}
+               "mindanaotimes": "davao", "mindanews": "davao", "baguioherald": "baguio",
+               "cebudailynews": "cebu", "palawannews": "puerto princesa"}
 SUNSTAR_EDITIONS = {"cebu": "cebu", "superbalita-cebu": "cebu", "davao": "davao", "superbalita-davao": "davao",
                     "bacolod": "bacolod", "cagayan-de-oro": "cagayan de oro", "baguio": "baguio", "iloilo": "iloilo",
                     "zamboanga": "zamboanga"}
 
 # Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
-LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8, "leytesamar": 8}
+LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8, "leytesamar": 8, "bandera": 8, "cebudailynews": 8}
 
 
 def parse_feed(xml, local_as_utc=0):
