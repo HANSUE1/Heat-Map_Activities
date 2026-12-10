@@ -73,6 +73,12 @@ if __name__ == "__main__":
     sys.stderr.reconfigure(errors="replace")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     port = int(args[0]) if args else 8000
+    con = store.connect()
+    try:  # the stored reports, placed again with today's rules: a gazetteer or filter fix reaches them too
+        moved, dropped = store.replace_all(con)
+    finally:
+        con.close()
+    print(f"reports re-placed: {moved} moved, {dropped} dropped", flush=True)
     if "--no-collect" not in sys.argv:
         COLLECTOR = Collector()
         COLLECTOR.start()

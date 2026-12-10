@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from sources.keywords import NEWS_WORDS, word_category
 from sources.news import DATELINE, NATIONAL_DESKS, SOCIAL_OUTLETS, place_of, unplaced
 from sources.places import PLACE_STOP
-from sources.social import philippine
+from sources.social import philippine, social_row
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
 
@@ -221,6 +221,33 @@ def _replace_names(con):
         else:
             con.execute("DELETE FROM events WHERE rowid = ?", (rowid,))
     _drop_foreign_posts(con)
+
+
+def replace_all(con):
+    """Every report placed from its own words (headlines, posts) is placed again with today's rules, so a fix to the
+    gazetteer or the filters reaches the stored reports too: server.py runs it at each start. One that names no place
+    goes on the Nationwide shelf (located 'country', never drawn); one a pull would now drop (world news, opinion, a
+    foreign post) goes. Points from a source's own coordinates (agencies, GDELT) are kept. Returns (moved, dropped)."""
+    rows = con.execute("SELECT rowid, source, source_id, category, evidence, event_time, url, title, detail, lat, lng, "
+                       "located, place FROM events WHERE (evidence = 'headline' AND located != 'point') "
+                       "OR (evidence = 'social' AND located IN ('name', 'area'))").fetchall()
+    moved, dropped = [], []
+    for rowid, source, sid, cat, evidence, when, url, title, detail, *was in rows:
+        title, detail = title or "", detail or ""
+        if evidence == "social":  # as the pull: the post's text is its detail when longer than a title, else its title
+            row = social_row(source, sid, cat, when, detail or title, url)
+            loc = row and (row["lat"], row["lng"], row["located"], row["place"])
+        else:
+            loc = place_of(title, detail) or unplaced(source, url, title, detail)
+        if not loc:
+            dropped.append((rowid,))
+        elif tuple(loc) != tuple(was):
+            moved.append((*loc, rowid))
+    with con:
+        con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
+        con.executemany("UPDATE events SET lat = ?, lng = ?, located = ?, place = ?, story = NULL WHERE rowid = ?", moved)
+        _group(con)  # a moved report joins the story at its new place
+    return len(moved), len(dropped)
 
 
 # Two reports are one story when their titles share STORY_OVERLAP of their words (Jaccard), they are placed within

@@ -134,7 +134,7 @@ class Social(unittest.TestCase):
         self.assertEqual(sorted(towns), ["cebu", "cebu city"])
         self.assertEqual(provinces, {"pampanga": (2586446, 1.0, 2.0, "Pampanga")})  # districts and cities are not provinces
 
-    def test_headlines_with_no_place_go_nationwide_to_the_outlet_city_or_nowhere(self):
+    def test_headlines_with_no_place_go_nationwide_or_nowhere(self):
         places._gazetteer |= {"cebu": (965_332, 10.32, 123.89, "Cebu City"), "iloilo": (473_728, 10.7, 122.56, "Iloilo")}
 
         def where(title, source="rss-inquirer", link="https://x.ph/news/a"):
@@ -147,14 +147,14 @@ class Social(unittest.TestCase):
         self.assertEqual(where("Philippines, Vietnam forging logistics deal"), ("country", "Nationwide"))
         self.assertIsNone(where("US Senate passes defense bill"))  # an institution abroad
         self.assertIsNone(where("Israel confirms Hamas leader killed in Gaza airstrike"))
-        self.assertIsNone(where("OIL PRICE WATCH as of Dec. 8"))  # a national paper, and nothing to go on
+        self.assertEqual(where("OIL PRICE WATCH as of Dec. 8"), ("country", "Nationwide"))  # names no place: the shelf
         self.assertIsNone(where("EDITORIAL — Give them help, not threats", "rss-freeman"))
         self.assertIsNone(where("Looking away", "rss-freeman", "https://www.philstar.com/opinion/2026/12/08/1/looking-away"))
         self.assertIsNone(where("SOUTH OF THE 8TH PARALLEL | Beyond the Island", "rss-mindanews"))
-        self.assertEqual(where("Christmas food park closes for 10 days", "rss-panaynews"), ("outlet", "Iloilo"))
+        # a regional paper's story naming no place is not pinned on the paper's city: it names no place
+        self.assertEqual(where("Christmas food park closes for 10 days", "rss-panaynews"), ("country", "Nationwide"))
         self.assertEqual(where("Food park closes", "rss-sunstar", "https://www.sunstar.com.ph/superbalita-cebu/x"),
-                         ("outlet", "Cebu City"))
-        self.assertIsNone(where("Food park closes", "rss-sunstar", "https://www.sunstar.com.ph/manila/x"))  # national edition
+                         ("country", "Nationwide"))
         self.assertIsNone(where("Chile nabs 14 French athletes", "rss-panaynews"))  # world news from a regional paper
 
     def test_locate_prefers_post_coordinates_then_biggest_city(self):
@@ -321,7 +321,8 @@ class Social(unittest.TestCase):
         </channel></rss>"""
         rows = common.dedup(news.parse_news(rss, "google-news"))  # same headline from two editions: one row
         self.assertEqual([(r["category"], r["event_time"], r["lat"]) for r in rows],
-                         [("disaster.flood", "2026-11-27 10:00:00", 14.6), ("crime.violent", "2026-11-27 10:00:00", 14.6)])
+                         [("disaster.flood", "2026-11-27 10:00:00", 14.6), ("politics.election", "2026-11-27 10:00:00", 12.8797),
+                          ("crime.violent", "2026-11-27 10:00:00", 14.6)])  # "Election results" names no place: the shelf
         rdf = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"
                    xmlns:dc="http://purl.org/dc/elements/1.1/"><item><title>Protest in Manila</title><link>https://gmanetwork.com/a</link>
                    <dc:date>2026-11-27T11:00:00Z</dc:date></item></rdf:RDF>"""
@@ -337,7 +338,7 @@ class Social(unittest.TestCase):
         outlet_city = b"""<rss><item><title>Clinic named among best - The Manila Times</title><link>https://g.co/5</link>
           <description>Clinic named among best &lt;font&gt;The Manila Times&lt;/font&gt;</description>
           <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"""
-        self.assertEqual(list(news.parse_news(outlet_city, "google-news")), [])  # the outlet's name is not where it happened
+        self.assertEqual(next(news.parse_news(outlet_city, "google-news"))["place"], "Nationwide")  # the outlet's name is not where it happened
         zoned = b"<rss><item><title>Flood in Manila</title><pubDate>Sun, 29 Nov 2026 20:35:45 +09:00</pubDate></item></rss>"
         self.assertEqual(next(news.parse_news(zoned, "rss-x"))["event_time"], "2026-11-29 11:35:45")  # "+09:00" offset applied
         manila = b"<rss><item><title>Flood in Manila</title><pubDate>Sun, 29 Nov 2026 20:10:00 +0000</pubDate></item></rss>"
@@ -365,7 +366,25 @@ class Social(unittest.TestCase):
                            row("c", "Manila", "Fire in Manila", "Facebook", lat=2.0), row("d", "Manila", "Flood in Manila", lat=3.0),
                            row("e", "San Antonio", "ICE agent shot Jose Marcos in San Antonio, Texas", None, "bluesky", 4.0)])
         store._replace_names(con)
-        self.assertEqual(con.execute("SELECT source_id, place FROM events ORDER BY 1").fetchall(), [("b", "Manila"), ("d", "Manila")])
+        self.assertEqual(con.execute("SELECT source_id, place FROM events ORDER BY 1").fetchall(),
+                         [("a", "Nationwide"), ("b", "Manila"), ("d", "Manila")])  # Curry: no place named, so the shelf
+
+    def test_every_stored_report_is_placed_again_with_todays_rules(self):
+        con = store.connect(":memory:")
+        row = lambda sid, place, title, located="name", evidence="headline", source="rss-gma", lat=14.6: {
+            "source": source, "source_id": sid, "category": "news.other", "evidence": evidence, "event_time": "2026-12-10 10:00:00",
+            "time_kind": "published", "lat": lat, "lng": 120.98, "located": located, "place": place, "title": title}
+        store.upsert(con, [row("tondo", "Manila", "Fire hit Tondo, Manila"),  # its district now
+                           row("same", "Manila", "Flood in Manila"),  # already right: untouched
+                           row("home", "Iloilo", "Food park closes", "outlet", lat=10.7),  # names no place: the shelf
+                           row("world", "Manila", "Chile nabs 14 French athletes"),  # world news: dropped
+                           row("bot", "Manila", "HOT NIGHT 26C MANILA, 26C DILI; SMOKE BEIJING", evidence="social", source="bluesky"),
+                           row("quake", "Davao", "M 4.1 near Davao", "point", "official", "usgs", 7.0)])  # own coordinates: kept
+        self.assertEqual(store.replace_all(con), (2, 2))
+        self.assertEqual(con.execute("SELECT source_id, place, located FROM events ORDER BY 1").fetchall(),
+                         [("home", "Nationwide", "country"), ("quake", "Davao", "point"), ("same", "Manila", "name"),
+                          ("tondo", "Tondo, Manila", "name")])
+        self.assertEqual(store.replace_all(con), (0, 0))  # a second start finds nothing to change
 
     def test_google_news_drops_reposts_and_stale_items(self):
         now = datetime.now(timezone.utc)
