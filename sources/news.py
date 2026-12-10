@@ -149,15 +149,19 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
             if outlet in SOCIAL_OUTLETS:
                 continue
             summary = ""  # Google's description is the headline plus the outlet: "The Manila Times" would place it in Manila
+        # Google lists one story per edition under different links, so its id is the headline plus outlet
+        sid = f"{title}|{outlet}".lower() if source == "google-news" else link or title
+        # placed from the text stored, no more: store.replace_all places it again from that text at each start, and a
+        # place past the cut moved ~20 reports back and forth between every pull and every start
+        title, summary = title[:200], summary[:600]
         cat = word_category(f"{title} {summary}", NEWS_WORDS) or "news.other"  # every headline is kept; only unplaceable ones drop
         loc = place_of(title, summary) or unplaced(source, link, title, summary)
         if not loc:
             continue
-        # Google lists one story per edition under different links, so its id is the headline plus outlet
-        yield {"source": source, "source_id": f"{title}|{outlet}".lower() if source == "google-news" else link or title,
+        yield {"source": source, "source_id": sid,
                "category": cat, "event_time": when, "time_kind": "published",
-               "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title[:200],
-               "detail": summary[:600] if summary and summary != title else None,
+               "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title,
+               "detail": summary if summary and summary != title else None,
                "actors": outlet or outlet_name or source.removeprefix("rss-").replace("-", " ").title(), "url": link}
 
 

@@ -394,12 +394,11 @@ class Social(unittest.TestCase):
 
     def test_a_pull_places_from_the_stored_text_so_a_restart_moves_nothing(self):
         long = "x " * 400  # Manila comes after the 600 characters stored: neither the pull nor the re-scan may use it
-        rss = (f"<rss><item><title>Flood in Cebu City</title><link>https://x.ph/1</link><description>{long}Manila"
+        rss = (f"<rss><item><title>Flood hits town</title><link>https://x.ph/1</link><description>{long}Manila"
                "</description><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>").encode()
-        places._gazetteer |= {"cebu city": (965_332, 10.32, 123.89, "Cebu City")}
         con = store.connect(":memory:")
         store.upsert(con, list(news.parse_news(rss, "rss-gma")))
-        self.assertEqual(con.execute("SELECT place FROM events").fetchone(), ("Cebu City",))
+        self.assertEqual(con.execute("SELECT place FROM events").fetchone(), ("Nationwide",))
         self.assertEqual(store.replace_all(con), (0, 0))
 
     def test_google_news_drops_reposts_and_stale_items(self):
