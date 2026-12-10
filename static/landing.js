@@ -2,7 +2,7 @@
 // Landing: the last 24 hours as a watch log. Every number is live from the server: how the day's reports were placed,
 // the newest reports in a row, the placed ones logged by the hour and numbered against the chart (field.js), and the
 // national news that names no place in its own column. Satellite fire hotspots are left out, as on the map.
-const PLACED = { point: 'Exact point', name: 'Town named', area: 'Province named', outlet: "Outlet's city", country: 'Nationwide' };
+const PLACED = { point: 'Exact point', name: 'Town named', area: 'Province named', country: 'Nationwide' };
 const EV = { official: 'Official', headline: 'Headline', coded: 'Coded', social: 'Post' };
 const LOG_SHOWN = 24, NAT_SHOWN = 8;
 // the last 24 hours, taken again at every refresh so the page keeps following the clock

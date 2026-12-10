@@ -182,8 +182,7 @@ const KIND = { occurred: 'Happened', observed: 'Last observed', detected: 'Detec
                reported: 'Reported', published: 'Published', posted: 'Posted' };
 const LOCATED = { point: 'Exact location from the source', area: 'Centre of the area or province the report names',
                   name: 'Approximate: a city named in the text',
-                  outlet: "Approximate: the outlet's home city (the report names no place)",
-                  country: 'Nationwide: the report names no place in the Philippines' };
+                  country: 'Not on the map: the report names no place' };
 function when(e) {
   const d = utc(e.event_time);
   if (e.time_precision === 'week') return `Week of ${fmtDay.format(d)}`;
@@ -295,7 +294,7 @@ function renderReports(all, live) {
 
 // One report in a list: dateline and type, the headline, then time, sourcing and tags. A placed report lights its place
 // and flies there; a nationwide one has no place to show, so it opens in the list itself, never on the map.
-const APPROX = { name: 'Approx. place', outlet: "Outlet's city" };
+const APPROX = { name: 'Approx. place' };
 function reportRow(e, fresh = false) {
   const kind = el('span', { className: 'kind', textContent: labels[e.category] });
   kind.style.setProperty('--c', color(e.category));
