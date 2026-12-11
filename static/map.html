@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#ffd21f">
+<meta name="theme-color" content="#061419">
 <title>Live map · Event Heat Map Philippines</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='3' fill='%23ffd21f'/%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='%230a1330' stroke-width='2.6'/%3E%3Ccircle cx='10' cy='10' r='2.4' fill='%23e5007e'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%23071a21'/%3E%3Ccircle cx='10' cy='10' r='6' fill='none' stroke='%23e6eee9' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='2.6' fill='%23e9559f'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/AtkinsonHyperlegibleNext.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/AtkinsonHyperlegibleMono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="base.css">
@@ -15,15 +16,15 @@
 </head>
 <body class="desk">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
-  <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
-  <symbol id="i-external" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-external" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
 <header class="masthead">
   <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Event Heat Map</a>
   <nav class="nav" aria-label="Pages">
-    <a href="/map.html" aria-current="page">Live map</a>
+    <a href="/map.html" aria-current="page">Philippines · live map</a>
   </nav>
   <div class="when">
     <div class="seg" role="group" aria-label="Time range">
@@ -44,7 +45,6 @@
   </button>
 </header>
 <div id="progress" aria-hidden="true"></div>
-
 
 <main class="desk-body">
   <aside class="filterbar" aria-label="Filters">
@@ -74,61 +74,76 @@
     </section>
   </aside>
   <div id="cats" hidden></div>
+
+  <div class="map-area">
+    <!-- the neatline: a chart's graduated border, filled by app.js (neatline) from the map's bounds -->
+    <div class="edge" data-edge="n" aria-hidden="true"></div><div class="edge" data-edge="s" aria-hidden="true"></div>
+    <div class="edge" data-edge="w" aria-hidden="true"></div><div class="edge" data-edge="e" aria-hidden="true"></div>
+    <div id="map" role="application" aria-label="Event heat map"></div>
+
+    <!-- the chart's title block: the place in view, what the map shows, and today's conditions -->
+    <section class="title-block" id="title-block" aria-label="Place in view">
+      <p class="place-bar" id="place-bar"><span id="place-name">Philippines</span></p>
+      <p id="place-count"></p>
+      <div id="status" role="status">Loading…</div>
+      <p class="summary" id="summary"></p>
+      <div class="cond" id="cond" hidden>
+        <p class="cond-level"><span class="led" id="status-led" aria-hidden="true"></span><b id="status-level">Reading…</b>
+          <small>report activity</small></p>
+        <p><b class="num" id="st-today">—</b><small>today</small></p>
+        <p><b class="num" id="st-avg">—</b><small>avg / day</small></p>
+        <ol class="spark" id="st-spark" aria-label="Reports per day, last 7 days"></ol>
+      </div>
+    </section>
+
+    <div id="scale" class="scale" aria-label="Density scale">
+      <div class="scale-bands" aria-hidden="true"></div>
+      <div class="scale-axis"><span>Fewer</span><span>Reports in view, log scale</span><span>More</span></div>
+      <label class="strength"><span>Heat strength</span>
+        <input type="range" id="heat-strength" min="0" max="100" value="50"></label>
+      <p id="hint"></p>
+    </div>
+  </div>
+
   <aside id="panel" aria-label="Reports">
     <header class="bar">
-      <div class="title">
-        <h1 id="feed-title" class="wire-title">Reports <span class="badge num" id="reports-badge"></span></h1>
-        <div id="status" role="status">Loading…</div>
+      <div class="tabs" role="tablist" aria-label="Panel">
+        <button type="button" role="tab" id="feed-title" aria-selected="true" aria-controls="tab-reports">Reports <span class="badge num" id="reports-badge"></span></button>
+        <button type="button" role="tab" id="tab-status" aria-selected="false" aria-controls="country-status" tabindex="-1">Status</button>
+        <button type="button" role="tab" id="tab-nat" aria-selected="false" aria-controls="nationwide" tabindex="-1" hidden>Nationwide <span class="badge num" id="nat-badge"></span></button>
       </div>
       <button type="button" id="toggle" class="icon-btn" aria-controls="body" aria-expanded="true" aria-label="Show or hide the reports">
         <svg aria-hidden="true"><use href="#i-chevron"/></svg>
       </button>
     </header>
     <div id="body">
-      <div class="wire-meta">
-        <p class="place-bar" id="place-bar"><span id="place-name">Philippines</span><span id="place-count"></span></p>
-        <p class="summary" id="summary"></p>
+      <section class="feed" id="tab-reports" role="tabpanel" aria-labelledby="feed-title">
         <div id="history" class="history" hidden>
           <div class="meter" aria-hidden="true"><i id="history-bar"></i></div>
           <p id="history-text" class="note" role="status"></p>
         </div>
-      </div>
-      <!-- the Philippines' status: report activity inside its border, last 7 days (app.js countryStatus) -->
-      <section class="status" id="country-status" hidden aria-labelledby="status-level">
-        <div class="status-head"><span class="led status-led" id="status-led" aria-hidden="true"></span>
-          <h2 class="status-level" id="status-level">Reading…</h2><span class="status-tag">report activity</span></div>
-        <p class="status-why" id="status-why"></p>
-        <dl class="status-stats">
-          <div><dt>Last 7 days</dt><dd class="num" id="st-week">—</dd></div>
-          <div><dt>Today</dt><dd class="num" id="st-today">—</dd></div>
-          <div><dt>Daily average</dt><dd class="num" id="st-avg">—</dd></div>
-        </dl>
-        <ol class="days" id="st-days" aria-label="Reports per day, last 7 days"></ol>
-        <details class="status-more"><summary>By topic, last 7 days</summary>
-          <ul class="status-topics" id="st-topics" aria-label="Reports by topic, last 7 days"></ul></details>
-      </section>
-      <!-- national news that names no place: listed here, never drawn, so it can't pile into a false hotspot -->
-      <details class="nationwide" id="nationwide" hidden>
-        <summary class="nat-head"><svg aria-hidden="true"><use href="#i-chevron"/></svg><span class="nat-title">Nationwide</span>
-          <span class="badge num" id="nat-badge"></span><span class="nat-why">names no place, so it is not on the map</span></summary>
-        <ul class="report-list" id="nat-reports"></ul>
-      </details>
-      <section class="feed" aria-labelledby="feed-title">
+        <!-- guide words, as at the head of a lexicon page: the span of reports in view, recomputed as the list scrolls -->
+        <p class="guide num" id="guide" aria-hidden="true"><span id="guide-span"></span><span id="guide-count"></span></p>
         <p class="note" id="reports-count"></p>
         <ul class="report-list" id="reports"></ul>
+      </section>
+      <!-- the Philippines' status: report activity inside its border, last 7 days (app.js countryStatus) -->
+      <section class="status" id="country-status" role="tabpanel" aria-labelledby="tab-status" hidden>
+        <h2 class="status-title">Report activity inside the border, last 7 days</h2>
+        <p class="status-why" id="status-why"></p>
+        <p class="status-week"><b class="num" id="st-week">—</b> reports this week</p>
+        <ol class="days" id="st-days" aria-label="Reports per day, last 7 days"></ol>
+        <h3 class="status-sub">By topic</h3>
+        <ul class="status-topics" id="st-topics" aria-label="Reports by topic, last 7 days"></ul>
+      </section>
+      <!-- national news that names no place: listed here, never drawn, so it can't pile into a false hotspot -->
+      <section class="nationwide" id="nationwide" role="tabpanel" aria-labelledby="tab-nat" hidden>
+        <p class="nat-why">National news that names no place. It is listed here and never drawn on the map.</p>
+        <ul class="report-list" id="nat-reports"></ul>
       </section>
     </div>
     <footer class="foot" id="updated"></footer>
   </aside>
-
-  <div class="map-area">
-    <div id="map" role="application" aria-label="Event heat map"></div>
-    <div id="scale" class="scale" aria-label="Density scale">
-      <div class="scale-bands" aria-hidden="true"></div>
-      <div class="scale-axis"><span>Fewer</span><span>Reports in view, log scale</span><span>More</span></div>
-      <p id="hint"></p>
-    </div>
-  </div>
 </main>
 
 <div id="sources-pop" class="pop-panel" popover aria-label="Sources">

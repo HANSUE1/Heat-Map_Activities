@@ -20,6 +20,8 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-d
 const hhmm = t => clock.format(utc(t));
 // a link from a feed, only if it is http(s): a "javascript:" link in a feed must never become a clickable href
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : null;
+// posts arrive in markdown ("**Magnitude:** 4.9"): show the words, not the asterisks
+const plain = t => (t || '').replace(/\*\*|__|`/g, '');
 
 // a count that changes rolls to its new value (motion only when the data moved); anything not a plain number is set
 function roll(node, text) {

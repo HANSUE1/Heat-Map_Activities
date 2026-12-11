@@ -74,6 +74,56 @@ for (let lng = 110; lng <= 140; lng += 5) meridians.push([[0, lng], [28, lng]]);
 for (let lat = 0; lat <= 25; lat += 5) parallels.push([[lat, 110], [lat, 140]]);
 L.polyline([...meridians, ...parallels], { pane: 'graticule', interactive: false, color: token('--ink-3'), weight: 1, opacity: .22 }).addTo(map);
 
+// ---- the neatline: a chart's graduated border. Alternating bars mark whole steps of latitude and longitude along each
+// edge, labelled in degrees and minutes; the pointer's position rides the border as a magenta tick with its fix.
+const NEAT_STEPS = [1 / 60, 1 / 30, 1 / 12, 1 / 6, 1 / 4, 1 / 2, 1, 2, 5, 10];  // degrees, finest first: 1′ to 10°
+const edges = {};
+for (const n of document.querySelectorAll('.edge')) {
+  edges[n.dataset.edge] = { marks: n.appendChild(el('div')), tick: n.appendChild(el('i')) };
+  edges[n.dataset.edge].tick.hidden = true;
+}
+const fixLabel = edges.s.tick.parentNode.appendChild(el('span', { className: 'fix', hidden: true }));
+const dm = (v, pos, neg, dec = 0) => {
+  const a = Math.abs(v); let d = Math.floor(a), m = +((a - d) * 60).toFixed(dec);
+  if (m >= 60) { d += 1; m = 0; }
+  const min = dec ? `${m.toFixed(dec).padStart(dec + 3, '0')}′` : m ? `${String(m).padStart(2, '0')}′` : '';
+  return `${d}°${min}${v >= 0 ? pos : neg}`;
+};
+function neatline() {
+  if (!$('map').previousElementSibling.offsetWidth) return;  // the edges are hidden on narrow screens
+  const b = map.getBounds(), size = map.getSize(), c = b.getCenter();
+  const axes = [
+    ['n', 's', b.getWest(), b.getEast(), size.x, v => map.latLngToContainerPoint([c.lat, v]).x, v => dm(v, 'E', 'W'), 'left', 'width'],
+    ['w', 'e', b.getSouth(), b.getNorth(), size.y, v => map.latLngToContainerPoint([v, c.lng]).y, v => dm(v, 'N', 'S'), 'top', 'height'],
+  ];
+  for (const [e1, e2, lo, hi, px, at, name, pos, len] of axes) {
+    const step = min => NEAT_STEPS.find(s => px * s / (hi - lo) >= min) || NEAT_STEPS.at(-1);
+    const bar = step(22), label = step(110);
+    let html = '';
+    for (let i = Math.floor(lo / bar); i * bar <= hi; i++) {
+      if (Math.abs(i) % 2) continue;  // every other step is filled, so the border alternates like a chart's
+      const a = at(i * bar), z = at((i + 1) * bar);
+      html += `<b style="${pos}:${Math.min(a, z).toFixed(1)}px;${len}:${Math.abs(z - a).toFixed(1)}px"></b>`;
+    }
+    for (let j = Math.ceil(lo / label); j * label <= hi; j++) {
+      const p = at(j * label);
+      if (p > 24 && p < px - 24) html += `<span style="${pos}:${p.toFixed(1)}px">${name(j * label)}</span>`;
+    }
+    edges[e1].marks.innerHTML = edges[e2].marks.innerHTML = html;  // numbers only: nothing from a feed
+  }
+}
+let neatFrame = 0;
+map.on('move zoom resize', () => { cancelAnimationFrame(neatFrame); neatFrame = requestAnimationFrame(neatline); });
+map.on('mousemove', ev => {
+  const { x, y } = ev.containerPoint;
+  for (const k of ['n', 's']) { edges[k].tick.hidden = false; edges[k].tick.style.left = `${x}px`; }
+  for (const k of ['w', 'e']) { edges[k].tick.hidden = false; edges[k].tick.style.top = `${y}px`; }
+  fixLabel.hidden = false;
+  fixLabel.style.left = `${Math.max(90, Math.min(map.getSize().x - 90, x))}px`;
+  fixLabel.textContent = `${dm(ev.latlng.lat, 'N', 'S', 1)}  ${dm(ev.latlng.lng, 'E', 'W', 1)}`;
+});
+map.on('mouseout', () => { for (const k in edges) edges[k].tick.hidden = true; fixLabel.hidden = true; });
+
 // ---- the lamp: the report under the eye lights its place on the chart, and everything else on the map dims a step
 map.createPane('lamp').style.zIndex = 430;  // over the heat, under the place names (450) and the dots and bubbles
 const lamp = L.marker([0, 0], { pane: 'lamp', interactive: false, keyboard: false,
@@ -152,6 +202,62 @@ $('feed-title').addEventListener('click', () => { if (phone.matches && sheet() =
 // keep the map's bottom controls and attribution above the sheet
 new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', `${$('panel').offsetHeight}px`)).observe($('panel'));
 
+// ---- the panel's tabs: Reports, Status, Nationwide (arrow keys move between them)
+const tabs = [...document.querySelectorAll('#panel [role="tab"]')];
+function selectTab(t) {
+  for (const x of tabs) {
+    const on = x === t;
+    x.setAttribute('aria-selected', String(on));
+    x.tabIndex = on ? 0 : -1;
+    $(x.getAttribute('aria-controls')).hidden = !on;
+  }
+  $('body').scrollTop = 0;
+  guide();
+}
+tabs.forEach(t => t.addEventListener('click', () => selectTab(t)));
+$('panel').querySelector('.tabs').addEventListener('keydown', e => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const on = tabs.filter(t => !t.hidden), i = on.indexOf(document.activeElement);
+  const next = e.key === 'Home' ? on[0] : e.key === 'End' ? on.at(-1)
+    : on[(i + (e.key === 'ArrowRight' ? 1 : -1) + on.length) % on.length];
+  e.preventDefault(); next.focus(); selectTab(next);
+});
+// Nationwide shows only when it has reports; if it empties while open, the reports come back
+function showNatTab(on) {
+  $('tab-nat').hidden = !on;
+  if (!on && $('tab-nat').getAttribute('aria-selected') === 'true') selectTab($('feed-title'));
+}
+
+// ---- guide words: the span of reports in view, as at the head of a lexicon page, recomputed as the list scrolls
+function guide() {
+  const rows = [...$('reports').querySelectorAll('li[data-topic]')];
+  if ($('tab-reports').hidden || !rows.length) { $('guide-span').textContent = $('guide-count').textContent = ''; return; }
+  const box = $('body').getBoundingClientRect(), top = box.top + $('guide').offsetHeight;
+  const seen = rows.filter(r => { const b = r.getBoundingClientRect(); return b.bottom > top + 8 && b.top < box.bottom - 8; });
+  if (!seen.length) return;
+  const t = r => r.querySelector('time').textContent.split(' · ')[0];
+  $('guide-span').textContent = `${t(seen[0])} → ${t(seen.at(-1))}`;
+  $('guide-count').textContent = `${rows.indexOf(seen[0]) + 1}–${rows.indexOf(seen.at(-1)) + 1} of ${$('reports-badge').textContent || rows.length}`;
+}
+let guideFrame = 0;
+$('body').addEventListener('scroll', () => { cancelAnimationFrame(guideFrame); guideFrame = requestAnimationFrame(guide); }, { passive: true });
+
+// ---- the chosen line burns brightest: pointing at a topic dims every other topic's dots and rows
+let focused = null;
+function focusTopic(t) {
+  focused = t;
+  for (const c of $('tchips').children) c.classList.toggle('focus', c.dataset.topic === t);
+  points.eachLayer(l => {
+    if (!l.options.topic) return;  // the approximate-place rings carry no topic
+    const on = !t || l.options.topic === t;
+    l.setStyle({ opacity: on ? 1 : .15, fillOpacity: on ? l.options.base.fillOpacity : .04 });
+  });
+  for (const li of document.querySelectorAll('.report-list li[data-topic]')) li.classList.toggle('dim', Boolean(t) && li.dataset.topic !== t);
+}
+
+// one control eases the whole heat: the strength slider moves the top of the scale (leaflet.heat's max)
+$('heat-strength').addEventListener('input', e => heat.setOptions({ max: 1.2 * 2 ** ((50 - e.target.value) / 25) }));
+
 // ---- time range. The date inputs are days in this browser's time zone; the server is told the offset.
 // days: 1, 7, 30, 'all', or 'custom' (the date inputs show only for custom).
 // 1 is the last 24 hours: yesterday and today, cut to 24 h by the server (hours=24), so it is never "since midnight".
@@ -225,7 +331,7 @@ function popup(e) {
     row('Involved', e.actors),
     row('Location', LOCATED[e.located]),
   ].filter(Boolean));
-  const div = el('div', { className: 'pop' }, el('p', { className: 'pop-title', textContent: e.title || labels[e.category] }), chips, rows);
+  const div = el('div', { className: 'pop' }, el('p', { className: 'pop-title', textContent: plain(e.title) || labels[e.category] }), chips, rows);
   if (e.detail) div.append(el('p', { className: 'pop-detail', textContent: e.detail }));
   div.append(el('p', { className: 'pop-meta' }, `${sourceName(e)} · `, el('span', { className: 'num', textContent: `${e.event_time} UTC` })));
   const link = sourceLink(e);
@@ -246,16 +352,17 @@ const ripple = at => { const m = L.marker(at, { pane: 'lamp', interactive: false
                                                icon: L.divIcon({ className: 'ripple', iconSize: [96, 96] }) }).addTo(map);
                        setTimeout(() => m.remove(), 2200); };
 // the signature: the place headline announces the place of the report under the eye, else the country
+const titleCase = s => s.toLowerCase().replace(/(^|[\s\-(/.'])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 function announce(e) {
-  const name = $('place-name'), text = e ? dateline(e) : 'Philippines';
-  if (name.textContent.toUpperCase() !== text.toUpperCase()) {
+  const name = $('place-name'), text = e ? titleCase(dateline(e)) : 'Philippines';
+  if (name.textContent !== text) {
     name.textContent = text;
     name.style.fontSize = '';
-    if (name.scrollWidth > name.clientWidth) name.style.fontSize = `${Math.max(24, parseFloat(getComputedStyle(name).fontSize) * name.clientWidth / name.scrollWidth)}px`;
+    if (name.scrollWidth > name.clientWidth) name.style.fontSize = `${Math.max(16, parseFloat(getComputedStyle(name).fontSize) * name.clientWidth / name.scrollWidth)}px`;
     name.classList.remove('swap'); void name.offsetWidth; name.classList.add('swap');
   }
   const n = e && placeCounts.get(dateline(e));
-  $('place-count').replaceChildren(...(n ? [el('b', { className: 'num', textContent: n }), n === 1 ? 'report here in this list' : 'reports here in this list'] : []));
+  $('place-count').replaceChildren(...(n ? [el('b', { textContent: n }), n === 1 ? 'report here in this list' : 'reports here in this list'] : []));
 }
 function renderReports(all, live) {
   // one row per story (the server groups outlets carrying the same report), and GDELT often codes one article as
@@ -290,6 +397,8 @@ function renderReports(all, live) {
   }
   shownKeys = new Set(evs.map(keyOf));
   shownNewest = evs.length ? evs[0].event_time : shownNewest;
+  focusTopic(focused);
+  guide();
 }
 
 // One report in a list: dateline and type, the headline, then time, sourcing and tags. A placed report lights its place
@@ -307,9 +416,10 @@ function reportRow(e, fresh = false) {
   if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
   if (e.sources > 1) line.append(el('span', { className: 'tag', textContent: `${e.sources} sources`, title: 'Outlets, posters or feeds carrying this story' }));
   if (APPROX[e.located]) line.append(el('span', { className: 'tag', textContent: APPROX[e.located], title: LOCATED[e.located] }));
-  const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: e.title || labels[e.category] }), line);
+  const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: plain(e.title) || labels[e.category] }), line);
   if (e.located === 'country') {
     const li = el('li', {}, b);
+    li.dataset.topic = topicOf(e.category);
     b.setAttribute('aria-expanded', 'false');
     b.addEventListener('click', () => {
       const open = b.getAttribute('aria-expanded') !== 'true';
@@ -329,7 +439,9 @@ function reportRow(e, fresh = false) {
     map.once('moveend', () => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map));
     map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10));
   });
-  return el('li', {}, b);
+  const li = el('li', {}, b);
+  li.dataset.topic = topicOf(e.category);
+  return li;
 }
 
 // The Nationwide shelf: the same filters and dates, no map view. Fetched again only when those change or on a live tick.
@@ -342,10 +454,10 @@ function loadNationwide(q, force) {
   getJSON('/api/events?' + q).then(rows => {
     if (key !== nationwideFor) return;
     const seen = new Set(), evs = rows.filter(e => !seen.has(e.story) && seen.add(e.story));
-    $('nationwide').hidden = !evs.length;
+    showNatTab(evs.length > 0);
     roll($('nat-badge'), rows.length >= 1000 ? '1k+' : evs.length.toLocaleString());
     $('nat-reports').replaceChildren(...evs.slice(0, NATIONWIDE_SHOWN).map(e => reportRow(e)));
-  }).catch(() => { $('nationwide').hidden = true; });
+  }).catch(() => showNatTab(false));
 }
 
 // ---- loading
@@ -379,7 +491,7 @@ async function load(live = false) {
     heat.setLatLngs([]); points.clearLayers(); bubbles.clearLayers();
     setStatus(cats.length ? 'No evidence level selected' : 'No topics selected'); $('hint').textContent = '';
     renderReports([], false);
-    $('nationwide').hidden = true; nationwideFor = '';
+    showNatTab(false); nationwideFor = '';
     return;
   }
   const q = new URLSearchParams({ ...rangeParams(), categories: cats.join(','), evidence: evs.join(','),
@@ -408,10 +520,11 @@ async function load(live = false) {
         L.circle([e.lat, e.lng], { radius: APPROX_M[e.located], interactive: false, color: token('--ink-2'), weight: 1,
                                    dashArray: '4 4', fillOpacity: .04 }).addTo(points);
       }
-      L.circleMarker([e.lat, e.lng], dotStyle(e))
+      L.circleMarker([e.lat, e.lng], { ...dotStyle(e), topic: topicOf(e.category), base: dotStyle(e) })
         .bindPopup(() => popup(e), popupOpts())
         .on('mouseover', () => lampOn([e.lat, e.lng])).on('mouseout', lampOff).addTo(points);
     }
+    focusTopic(focused);
     const total = cells.reduce((s, c) => s + c[2], 0);
     setStatus(`${total.toLocaleString()} events in view`);
     $('hint').textContent = showPoints ? `${found.length.toLocaleString()} newest drawn as dots, shaped by how we know. Select one for details.`
@@ -585,6 +698,8 @@ function buildLayers(m) {
     const chip = el('button', { type: 'button', className: 'gchip', title: t.label }, chipDot,
                     el('span', { className: 'label', textContent: t.label }), el('span', { className: 'n num' }));
     chip.dataset.topic = t.id;
+    for (const [ev, on] of [['pointerenter', 1], ['focus', 1], ['pointerleave', 0], ['blur', 0]])
+      chip.addEventListener(ev, () => focusTopic(on ? t.id : null));
     chip.addEventListener('click', () => {  // all on unless already all on, then all off
       const ins = topicInputs(t.id), on = !ins.every(i => i.checked);
       ins.forEach(i => { i.checked = on; });
@@ -740,6 +855,7 @@ Places.load().then(f => {
   const panel = $('panel').getBoundingClientRect();
   map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, panel.height + 16] }
                                                  : { padding: [32, 32] });
+  neatline();
   countryStatus(f);
   // counted once, "Today" went stale on a page left open (and wrong after midnight): recount every 5 minutes
   setInterval(() => { if (!document.hidden) countryStatus(f); }, 5 * LIVE_MS);
@@ -772,8 +888,6 @@ setInterval(() => {
 // Heat cells over its box at a fine zoom, kept only if they fall inside the border. Fire hotspots left out, as on
 // the rest of the map. The level compares today with the week's daily average: it measures reporting, not danger, and says so.
 async function countryStatus(f) {
-  const box = $('country-status');
-  box.hidden = false;
   try {
     const m = await getJSON(`/api/meta?${new URLSearchParams({ tz: tzParam() })}`);
     const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot');
@@ -799,11 +913,17 @@ async function countryStatus(f) {
     $('status-level').textContent = level;
     $('status-led').classList.toggle('off', led === 'off');
     if (led !== 'off') $('status-led').style.setProperty('--c', `var(--${led})`);
-    box.dataset.level = level.toLowerCase();
+    $('title-block').dataset.level = level.toLowerCase();
+    $('cond').hidden = false;
     $('status-why').textContent = `${why} Counts are reports placed inside the border; today is your calendar day so far.`;
     const fmt = n => Math.round(n).toLocaleString();
     roll($('st-week'), fmt(week)); roll($('st-today'), fmt(today)); roll($('st-avg'), fmt(avg));
     const top = Math.max(1, ...perDay), wd = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+    $('st-spark').replaceChildren(...perDay.map((n, i) => {
+      const bar = el('i');
+      bar.style.height = `${Math.max(6, 100 * n / top)}%`;
+      return el('li', { title: `${i === 6 ? 'Today' : days[i]}: ${n.toLocaleString()} reports` }, bar);
+    }));
     $('st-days').replaceChildren(...perDay.map((n, i) => {
       const bar = el('i');
       bar.style.height = `${Math.max(4, 100 * n / top)}%`;

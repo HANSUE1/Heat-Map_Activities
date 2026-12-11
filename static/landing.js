@@ -22,7 +22,7 @@ function newest(events, n) {
 }
 // posts carry emoji and bare links: the log shows the words only, cut at 140 characters
 const words = t => {
-  const s = (t || '').replace(/https?:\/\/\S+|\b\S+\.(?:com|net|org|ph|ly|gl)\/\S*/g, '')
+  const s = plain(t).replace(/https?:\/\/\S+|\b\S+\.(?:com|net|org|ph|ly|gl)\/\S*/g, '')
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F3FB}-\u{1F3FF}]/gu, '').replace(/\s+/g, ' ').trim();
   return s.length > 140 ? `${s.slice(0, 139).trimEnd()}…` : s;
 };
