@@ -119,7 +119,8 @@ def place_of(title, summary):
     loc = locate(title)
     if loc and loc[2] == "name":  # the text may name its district: "Fire in Manila" ... "in Tondo, Manila"
         whole = locate(f"{title}. {summary}")
-        return whole if whole and whole[3].endswith(", " + loc[3]) else loc
+        # a point from coordinates in the summary has no place name (None): keep the town
+        return whole if whole and whole[3] and whole[3].endswith(", " + loc[3]) else loc
     m = DATELINE.match(summary or "")
     if m:
         summary = summary[m.end():]
