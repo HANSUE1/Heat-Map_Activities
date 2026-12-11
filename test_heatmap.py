@@ -167,6 +167,8 @@ class Social(unittest.TestCase):
         self.assertEqual(news.place_of("Rider caught with shabu in Batangas City", "LUCENA CITY — Police arrested")[3],
                          "Batangas")  # the headline's town beats where the reporter filed
         self.assertEqual(news.place_of("Rider caught with shabu", "LUCENA CITY — Police arrested")[3], "Lucena")
+        # a map link in the summary is a point with no place name: the title's town stands, nothing crashes
+        self.assertEqual(news.place_of("Fire in Lucena", "Site: https://maps.google.com/?q=14.6,121.0")[3], "Lucena")
 
     def test_a_manila_district_beats_the_city_but_not_another_town(self):
         self.assertEqual(places.locate("Student slashed at a bar in Intramuros, Manila"),
