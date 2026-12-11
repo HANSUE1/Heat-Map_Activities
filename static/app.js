@@ -201,7 +201,7 @@ function since(e) {
 
 // ---- popups and the reports list. Built with textContent: every field comes from outside feeds.
 function sourceLink(e) {
-  if (!/^https?:\/\//.test(e.url || '')) return null;
+  if (!safeUrl(e.url)) return null;
   const label = { reported: 'Open the article', published: 'Open the article', posted: 'Open the post' }[e.time_kind]
                 || `Open on ${sourceInfo(e.source)[0]}`;
   return el('a', { className: 'pop-link', href: e.url, target: '_blank', rel: 'noopener noreferrer' }, label, icon('external'));
@@ -393,7 +393,7 @@ async function load(live = false) {
     const max = Math.log1p(cells.reduce((m, c) => Math.max(m, c[2]), 1));
     heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
     // a new time range or filter eases the heat in; a pan, a zoom or a live tick redraws it in place
-    const scope = `${rangeParams().start}|${rangeParams().end}|${q.get('categories')}|${q.get('evidence')}`;
+    const scope = ['start', 'end', 'categories', 'evidence'].map(k => q.get(k)).join('|');
     if (scope !== heatScope && heat._canvas) { heat._canvas.classList.remove('reheat'); void heat._canvas.offsetWidth; heat._canvas.classList.add('reheat'); }
     heatScope = scope;
     drawBubbles(showPoints ? [] : cells);  // close in, single-event dots take over
@@ -710,8 +710,9 @@ getJSON('/api/meta').then(m => {
   .finally(pollStatus);
 
 $('cats').addEventListener('change', refresh);
-$('start').addEventListener('change', () => syncDates('custom'));
-$('end').addEventListener('change', () => syncDates('custom'));
+// a typed date past the other one moves that one too: the server refuses start after end
+$('start').addEventListener('change', () => { if ($('start').value > $('end').value) $('end').value = $('start').value; syncDates('custom'); });
+$('end').addEventListener('change', () => { if ($('end').value && $('end').value < $('start').value) $('start').value = $('end').value; syncDates('custom'); });
 document.querySelectorAll('[data-days]').forEach(b => b.addEventListener('click', () => {
   const d = b.dataset.days;
   if (d === 'custom') { syncDates('custom'); $('start').focus(); }  // keeps the current dates, shows the inputs
@@ -757,10 +758,10 @@ document.addEventListener('visibilitychange', setLive);
 setInterval(() => {
   if (document.hidden || popupOpen || !$('start').value) return;  // redrawing dots would close the popup being read
   const quick = document.querySelector('[data-days][aria-pressed="true"]');
-  if (quick && !['all', 'custom'].includes(quick.dataset.days)) {  // a quick range keeps following the clock past midnight
+  if (quick && quick.dataset.days !== 'custom') {  // a quick range keeps following the clock past midnight
     const end = new Date();
     $('end').value = day(end);
-    $('start').value = startFor(+quick.dataset.days, end);
+    if (quick.dataset.days !== 'all') $('start').value = startFor(+quick.dataset.days, end);  // "All" keeps its first day
   }
   clearTimeout(timer);
   load(true);
