@@ -26,8 +26,8 @@ const words = t => {
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F3FB}-\u{1F3FF}]/gu, '').replace(/\s+/g, ' ').trim();
   return s.length > 140 ? `${s.slice(0, 139).trimEnd()}…` : s;
 };
-const headline = (e, label) => e.url
-  ? el('a', { className: 'hl', href: e.url, target: '_blank', rel: 'noopener', textContent: words(e.title) || label })
+const headline = (e, label) => safeUrl(e.url)
+  ? el('a', { className: 'hl', href: e.url, target: '_blank', rel: 'noopener noreferrer', textContent: words(e.title) || label })
   : el('span', { className: 'hl', textContent: words(e.title) || label });
 
 // ---- the wire: the newest reports, set as wire items
