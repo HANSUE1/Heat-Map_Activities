@@ -130,8 +130,9 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .edge span { position: absolute; white-space: nowrap; }
 .edge[data-edge="n"] span { top: 3px; transform: translateX(-50%); }
 .edge[data-edge="s"] span { bottom: 3px; transform: translateX(-50%); }
-.edge[data-edge="w"] span { left: 3px; transform: translateY(50%) rotate(-90deg); transform-origin: 0 50%; left: 13px; }
-.edge[data-edge="e"] span { right: 3px; transform: translateY(-50%) rotate(90deg); transform-origin: 100% 50%; right: 13px; }
+/* side labels: centre the box on its parallel, then turn it about that centre, so the label sits on its latitude */
+.edge[data-edge="w"] span { left: 9px; transform: translate(-50%, -50%) rotate(-90deg); }
+.edge[data-edge="e"] span { left: 11px; transform: translate(-50%, -50%) rotate(90deg); }
 .edge i { position: absolute; background: var(--lamp); }                         /* the pointer's tick */
 .edge[data-edge="n"] i, .edge[data-edge="s"] i { top: 0; bottom: 0; width: 2px; margin-left: -1px; }
 .edge[data-edge="w"] i, .edge[data-edge="e"] i { left: 0; right: 0; height: 2px; margin-top: -1px; }
