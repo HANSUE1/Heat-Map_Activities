@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Category standard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:#111418;color:#e5e7eb;font:400 14px/1.45 Inter,sans-serif}
+header{height:56px;display:flex;align-items:center;gap:20px;padding:0 20px;border-bottom:1px solid #262b33;background:#161a1f}
+.seg{display:flex;margin-left:auto;background:#0d1013;border-radius:8px;padding:3px}.seg span{padding:5px 12px;border-radius:6px;font-size:13px;color:#9ca3af}.seg .on{background:#3b82f6;color:#fff}
+main{display:grid;grid-template-columns:260px 1fr 380px;height:844px}
+.rail{background:#161a1f;border-right:1px solid #262b33;padding:16px}
+h3{font-size:12px;font-weight:600;color:#9ca3af;margin:0 0 8px}
+.c{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:6px;font-size:14px}.c:hover{background:#1f242b}.c b{margin-left:auto;color:#9ca3af;font-weight:400}
+.c s{width:10px;height:10px;border-radius:3px}
+.map{position:relative;background:#0d1013}svg{position:absolute;inset:0;width:100%;height:100%}
+.feed{background:#161a1f;border-left:1px solid #262b33;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card{background:#1a1e24;border:1px solid #262b33;border-radius:10px;padding:12px 14px}
+.card .k{font-size:12px;color:#9ca3af}.card h4{font-size:15px;font-weight:600;margin:3px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#1a1e24;border:1px solid #262b33;border-radius:10px;padding:10px}.stat b{font-size:22px;display:block}
+</style></head><body>
+<header><b>Event Heat Map</b><span style="color:#9ca3af">Philippines</span><div class="seg"><span>24h</span><span class="on">7d</span><span>30d</span><span>All</span></div><span style="color:#22c55e;font-size:13px">● Live</span><span style="font-size:13px">12/12 sources</span></header>
+<main><aside class="rail"><h3>Event type</h3>
+<div class="c"><s style="background:#f97316"></s>Natural hazards<b>77</b></div><div class="c"><s style="background:#ef4444"></s>Conflict &amp; security<b>55</b></div><div class="c"><s style="background:#a855f7"></s>Civil unrest<b>46</b></div><div class="c"><s style="background:#0ea5e9"></s>Crime &amp; policing<b>96</b></div><div class="c"><s style="background:#6b7280"></s>General news<b>611</b></div>
+<h3 style="margin-top:16px">Source</h3><div class="c">Official<b>43</b></div><div class="c">Headline<b>725</b></div><div class="c">Machine-coded<b>132</b></div><div class="c">Social<b>5</b></div></aside>
+<div class="map"><svg viewBox="0 0 800 844"><g fill="#1c2026" stroke="#333a44"><path d="M360 100l40-10 20 30-8 60 30 40-10 60 40 40-20 30-50-20-20 30-40-30 10-50-30-40 10-60z"/><path d="M330 400l40 10 20 30-30 20-40-20zM410 420l40 0 20 40-30 20-40-10z"/><path d="M230 440l20 10-60 140-20-10z"/><path d="M390 540l80-20 70 30 30 80-40 60-60-10-30-40-50 20-20-40z"/></g>
+<circle cx="395" cy="320" r="44" fill="#ef4444" opacity=".3"/><circle cx="395" cy="320" r="16" fill="#facc15" opacity=".8"/><circle cx="470" cy="460" r="26" fill="#ef4444" opacity=".35"/><circle cx="520" cy="640" r="28" fill="#ef4444" opacity=".35"/></svg></div>
+<aside class="feed"><div class="stats"><div class="stat"><b>666</b>7 days</div><div class="stat"><b>117</b>Today</div><div class="stat"><b>95</b>Avg</div></div>
+<div class="card"><div class="k">Manila · Kidnapping · 07:15</div><h4>Redemptorists let memory live film missing priest gets R-16</h4><div class="k">GDELT</div></div>
+<div class="card"><div class="k">San Francisco · 07:12</div><h4>Arrested snatcher yields gun, shabu in Agusan del Norte</h4><div class="k">Inquirer</div></div>
+<div class="card"><div class="k">Benguet · 07:07</div><h4>First Benguet Christmas Village opens in Tuba</h4><div class="k">Baguio Herald</div></div>
+<div class="card"><div class="k">Maramag · 06:57</div><h4>Bukidnon fire damages 15 houses in remote village</h4><div class="k">Inquirer</div></div></aside></main></body></html>

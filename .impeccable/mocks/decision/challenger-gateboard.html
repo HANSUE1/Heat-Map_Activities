@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Arrivals Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Atkinson+Hyperlegible+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:#0b0c0d;color:#f1efe6;font:400 14px/1.4 "Atkinson Hyperlegible Next",sans-serif}
+.m{font-family:"Atkinson Hyperlegible Mono",monospace;font-variant-numeric:tabular-nums}
+header{height:52px;display:flex;align-items:center;gap:22px;padding:0 20px;border-bottom:1px solid #26292e}
+.brand{font-weight:700;font-size:16px}
+.seg{display:flex;margin-left:auto;border:1px solid #33373d;border-radius:4px}.seg span{padding:6px 12px;font-size:13px;color:#a3a6ab;border-right:1px solid #33373d}.seg span:last-child{border:0}.seg .on{background:#f1efe6;color:#0b0c0d;font-weight:700}
+main{display:grid;grid-template-columns:220px 1fr 560px;height:848px}
+.rail{padding:16px;border-right:1px solid #26292e;background:#101113}
+h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c8086;margin:0 0 8px}
+.c{display:flex;gap:9px;align-items:center;padding:6px 0;font-size:14px}.c .m{margin-left:auto;color:#a3a6ab;font-size:13px}.c s{width:9px;height:9px;border-radius:2px}
+.map{position:relative;background:#0e1012}
+svg{position:absolute;inset:0;width:100%;height:100%}
+.board{border-left:1px solid #26292e;background:#15171a;display:flex;flex-direction:column}
+.bh{display:flex;align-items:baseline;gap:12px;padding:14px 18px;border-bottom:1px solid #26292e}.bh h2{font-size:18px;font-weight:700}
+.cols,.row{display:grid;grid-template-columns:58px 128px 1fr 92px;gap:12px;padding:0 18px}
+.cols{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7c8086;padding-top:10px;padding-bottom:10px;border-bottom:1px solid #26292e}
+.row{padding-top:11px;padding-bottom:11px;border-bottom:1px solid #1e2024;align-items:start}
+.row .t{font-size:14px}.row .p{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+.row .h{font-size:14px;line-height:1.35}.row .h small{display:block;color:#7c8086;font-size:12px;margin-top:2px}
+.row .how{font-size:12px;color:#a3a6ab}
+.row.new{background:#ffb0001a;box-shadow:inset 3px 0 #ffb000}.row.new .t{color:#ffb000}
+.tag{display:inline-block;font-size:11px;font-weight:700;color:#0b0c0d;background:#ffb000;padding:1px 5px;border-radius:2px;margin-left:6px}
+.place{position:absolute;left:24px;top:20px}.place h1{font-size:30px;font-weight:700}.place p{color:#a3a6ab}
+</style></head><body>
+<header><span class="brand">Event Heat Map</span><span style="color:#7c8086;font-size:13px">Philippines</span>
+<div class="seg"><span>24h</span><span class="on">7d</span><span>30d</span><span>All</span><span>Dates</span></div><span style="font-size:13px;color:#4fd39a">● Live</span><span class="m" style="font-size:13px">12/12 sources</span></header>
+<main>
+<aside class="rail"><h3>What happened</h3>
+<div class="c"><s style="background:#ff8a3d"></s>Natural hazards<span class="m">77</span></div><div class="c"><s style="background:#ff5c7a"></s>Conflict<span class="m">55</span></div>
+<div class="c"><s style="background:#b49cff"></s>Civil unrest<span class="m">46</span></div><div class="c"><s style="background:#58c4ff"></s>Crime<span class="m">96</span></div><div class="c"><s style="background:#a3a6ab"></s>General news<span class="m">611</span></div>
+<h3 style="margin-top:16px">How we know</h3><div class="c">Official<span class="m">43</span></div><div class="c">Headline<span class="m">725</span></div><div class="c">Machine-coded<span class="m">132</span></div><div class="c">Social<span class="m">5</span></div></aside>
+<div class="map"><div class="place"><h1>Philippines</h1><p><span class="m">739</span> reports in view · steady</p></div>
+<svg viewBox="0 0 660 848"><g fill="#17191c" stroke="#3a3e44"><path d="M300 120l40-10 20 30-8 60 30 40-10 60 40 40-20 30-50-20-20 30-40-30 10-50-30-40 10-60z"/>
+<path d="M270 420l40 10 20 30-30 20-40-20zM350 440l40 0 20 40-30 20-40-10zM430 420l40 20-10 40-30-10z"/><path d="M170 460l20 10-60 140-20-10z"/><path d="M330 560l80-20 70 30 30 80-40 60-60-10-30-40-50 20-20-40z"/></g>
+<circle cx="335" cy="340" r="40" fill="#ffb000" opacity=".25"/><circle cx="335" cy="340" r="14" fill="#ffb000" opacity=".7"/><circle cx="410" cy="480" r="24" fill="#ffb000" opacity=".3"/><circle cx="460" cy="660" r="26" fill="#ffb000" opacity=".3"/></svg></div>
+<section class="board"><div class="bh"><h2>Reports</h2><span class="m" style="color:#a3a6ab">739 · newest first</span><span style="margin-left:auto;font-size:13px;color:#a3a6ab">Nationwide 135</span></div>
+<div class="cols"><span>Time</span><span>Place</span><span>Report</span><span>How placed</span></div>
+<div class="row new"><span class="t m">07:15<span class="tag">NEW</span></span><span class="p">Manila</span><span class="h">Redemptorists let memory live film missing priest gets R-16<small>Kidnapping · Machine-coded · GDELT</small></span><span class="how">Town named</span></div>
+<div class="row"><span class="t m">07:12</span><span class="p">San Francisco</span><span class="h">Arrested snatcher yields gun, shabu in Agusan del Norte<small>Other news · Headline · Inquirer</small></span><span class="how">Town named</span></div>
+<div class="row"><span class="t m">07:07</span><span class="p">Benguet</span><span class="h">First Benguet Christmas Village opens in Tuba<small>Other news · Headline · Baguio Herald</small></span><span class="how">Province named</span></div>
+<div class="row"><span class="t m">06:57</span><span class="p">Maramag</span><span class="h">Bukidnon fire damages 15 houses in remote village<small>Other hazard · Headline · Inquirer</small></span><span class="how">Town named</span></div>
+<div class="row"><span class="t m">06:42</span><span class="p">Mindanao</span><span class="h">M4.6 Mindanao, Philippines<small>Earthquake · Official · EMSC</small></span><span class="how">Exact point</span></div>
+<div class="row"><span class="t m">06:36</span><span class="p">Cebu City</span><span class="h">Marcos wants no cover-up in Cebu flood control probe<small>Flood · Headline · Inquirer</small></span><span class="how">Town named</span></div>
+<div class="row"><span class="t m">06:30</span><span class="p">U.P. Diliman</span><span class="h">Takeaways sa iglesias testimony duterte ICC trial<small>Armed clashes · Machine-coded · GDELT</small></span><span class="how">Exact point</span></div>
+</section></main></body></html>

@@ -1,74 +1,115 @@
 <!doctype html>
-<html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Atkinson+Hyperlegible+Mono&display=swap" rel="stylesheet">
+<html lang="en"><head><meta charset="utf-8"><title>Night Chart</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{width:1440px;height:900px;overflow:hidden;background:#0d0a09;color:#e6d9c8;font:14px/1.5 "Atkinson Hyperlegible Next",system-ui,sans-serif}
-.mono{font-family:"Atkinson Hyperlegible Mono",monospace}
-header{height:56px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid #2b211d}
-.mark{width:14px;height:14px;border-radius:50%;border:2px solid #948376;display:inline-grid;place-items:center;margin-right:8px}
-.mark i{width:6px;height:6px;border-radius:50%;background:#ff5a3c}
-header b{font-weight:800}
-header nav{color:#b8a897;flex:1}
-.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:6px;font-weight:700;border:1px solid #3d2f29;color:#e6d9c8}
-.btn.p{background:#ff5a3c;color:#0d0a09;border-color:#ff5a3c}
-.big{height:52px;padding:0 22px;font-size:16px}
-.top{display:grid;grid-template-columns:1fr 420px;gap:48px;padding:40px 48px 24px}
-h1{font-size:64px;line-height:1.02;letter-spacing:-.03em;font-weight:800}
-h1 em{font-style:normal;color:#ff5a3c}
-.lede{font-size:18px;color:#b8a897;max-width:34em;margin:16px 0 24px}
-.cta{display:flex;gap:12px;align-items:center}
-.cta small{color:#948376;margin-left:8px}
-.ladder{border:1px solid #2b211d;border-radius:8px;background:#17110f;padding:16px}
-.ladder h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#948376;margin-bottom:8px}
-.ladder li{list-style:none;display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid #2b211d}
-.ladder li span:last-child{color:#b8a897}
-.log{display:grid;grid-template-columns:72px 1fr 300px 330px;gap:0 24px;padding:0 48px;border-top:1px solid #2b211d}
-.hours{border-right:1px solid #2b211d;padding-top:12px;color:#948376}
-.hours div{height:66px}
-.hours .now{color:#ff5a3c}
-.entries{padding-top:8px}
-.e{display:grid;grid-template-columns:28px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #2b211d}
-.e .n{color:#948376}
-.e .dl{font-size:12px;letter-spacing:.06em;font-weight:700;color:#b8a897}
-.e .dl b{color:#f2a641;font-weight:700}
-.e h4{font-size:15px;font-weight:600;line-height:1.35}
-.e .tag{font-size:12px;color:#948376}
-.e.lit{background:#201714;margin:0 -12px;padding:10px 12px}
-.e.lit .n{color:#ff5a3c}
-.chart{position:relative;margin-top:12px;height:300px;border:1px solid #2b211d;border-radius:8px;background:#120d0b;overflow:hidden}
-.chart svg{position:absolute;inset:0}
-.nat{margin-top:12px;border:1px solid #2b211d;border-radius:8px;padding:12px 16px}
-.nat h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#948376;margin-bottom:6px}
-.nat p{font-size:14px;font-weight:600;padding:6px 0;border-top:1px solid #2b211d}
-.nat small{display:block;color:#948376;font-weight:400}
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:#071a21;color:#e6eee9;font:400 14px/1.45 "Atkinson Hyperlegible Next",sans-serif}
+.m{font-family:"Atkinson Hyperlegible Mono",monospace;font-variant-numeric:tabular-nums}
+header{height:52px;display:flex;align-items:center;gap:24px;padding:0 20px;border-bottom:1px solid #1c3a44;background:#06151b}
+.brand{font-weight:700;font-size:16px;display:flex;gap:10px;align-items:center}
+.brand i{width:14px;height:14px;border:2px solid #e6eee9;border-radius:50%;position:relative}
+.brand i:after{content:"";position:absolute;inset:3px;background:#e0479e;border-radius:50%}
+.seg{display:flex;border:1px solid #2a5260;border-radius:6px;overflow:hidden;margin-left:auto}
+.seg b{padding:6px 14px;font-weight:600;font-size:13px;color:#a9bdb9;border-right:1px solid #2a5260}
+.seg b:last-child{border:0}.seg b.on{background:#e6eee9;color:#071a21}
+.live{font-size:13px;color:#a9bdb9;display:flex;gap:6px;align-items:center}.live:before{content:"";width:7px;height:7px;border-radius:50%;background:#4fd39a}
+.src{font-size:13px;border:1px solid #2a5260;border-radius:6px;padding:6px 12px}
+main{display:grid;grid-template-columns:248px 1fr 392px;height:848px}
+.rail{border-right:1px solid #1c3a44;padding:18px 16px;background:#0a1e25}
+h3{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#74908e;margin:0 0 10px}
+.chip{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:6px;font-size:14px}
+.chip:hover{background:#123039}.chip .m{margin-left:auto;color:#a9bdb9;font-size:13px}
+.chip s{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip.dim{opacity:.45}
+.grp{margin-bottom:22px}
+.slider{height:4px;background:linear-gradient(90deg,#123c4a,#1f6f7a,#3fa79b,#9fd8b0,#f0e6a8,#fffaf0);border-radius:2px;margin:12px 0 6px;position:relative}
+.slider:after{content:"";position:absolute;left:64%;top:-6px;width:4px;height:16px;background:#e6eee9;border-radius:2px}
+.mapw{position:relative;padding:22px;background:#061419}
+.neat{position:absolute;inset:22px;border:1px solid #6b8a8a}
+.ticks{position:absolute;background:repeating-linear-gradient(90deg,#e6eee9 0 40px,#061419 40px 80px)}
+.t1{left:22px;right:22px;top:16px;height:5px}.t2{left:22px;right:22px;bottom:16px;height:5px}
+.t3{top:22px;bottom:22px;left:16px;width:5px;background:repeating-linear-gradient(180deg,#e6eee9 0 40px,#061419 40px 80px)}
+.t4{top:22px;bottom:22px;right:16px;width:5px;background:repeating-linear-gradient(180deg,#e6eee9 0 40px,#061419 40px 80px)}
+.deg{position:absolute;font-size:11px;color:#74908e}
+.cur{position:absolute;background:#e0479e}
+svg.map{position:absolute;inset:23px;width:calc(100% - 46px);height:calc(100% - 46px)}
+.title{position:absolute;left:44px;bottom:44px;background:#071a21ee;border:1px solid #2a5260;padding:16px 18px;width:330px}
+.title h1{font-size:28px;font-weight:700;letter-spacing:-.01em;line-height:1.1}
+.title .sub{color:#a9bdb9;font-size:13px;margin-top:4px}
+.cond{display:flex;align-items:end;gap:14px;margin-top:14px;padding-top:12px;border-top:1px solid #1c3a44}
+.cond .st{font-weight:700;color:#4fd39a}.cond small{display:block;color:#74908e;font-size:11px}
+.spark{display:flex;gap:3px;align-items:end;height:28px;margin-left:auto}.spark i{width:8px;background:#3fa79b}.spark i:last-child{background:#e0479e}
+.legend{position:absolute;right:44px;bottom:44px;font-size:12px;color:#a9bdb9;width:240px;text-align:right}
+.bands{display:flex;height:8px;margin-bottom:6px}.bands i{flex:1}
+aside.feed{border-left:1px solid #1c3a44;background:#0a1e25;display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid #1c3a44;padding:0 16px}
+.tabs b{padding:14px 12px 12px;font-weight:600;color:#a9bdb9;border-bottom:2px solid transparent}
+.tabs b.on{color:#e6eee9;border-color:#e6eee9}.tabs .m{font-size:12px;color:#74908e;margin-left:4px}
+.guide{display:flex;justify-content:space-between;padding:10px 20px;font-size:12px;color:#74908e;border-bottom:1px solid #1c3a44}
+.r{padding:14px 20px 14px 18px;border-bottom:1px solid #15303a;border-left:2px solid transparent}
+.r.new{border-left-color:#e0479e;background:linear-gradient(90deg,#e0479e14,transparent 60%)}
+.r .dl{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#a9bdb9}
+.r .dl em{font-style:normal}
+.r h4{font-size:15px;font-weight:600;line-height:1.35;margin:3px 0 6px}
+.r .meta{font-size:12px;color:#74908e;display:flex;gap:12px}
+.notice{color:#e0479e;font-weight:700}
 </style></head><body>
-<header><span class="mark"><i></i></span><b>Event Heat Map</b><nav>Live map</nav><span class="btn">Run your own</span><span class="btn p">Open the live map</span></header>
-<div class="top">
-  <div>
-    <h1>Tonight's log of the Philippines, <em>each report where it happened.</em></h1>
-    <p class="lede">Quakes, storms, crime, protests and the news about them, logged as they arrive and placed on the map by the town, province or point the source gives. No place named? It goes to Nationwide, never on a guess.</p>
-    <div class="cta"><span class="btn p big">Open the live map</span><span class="btn big">Run your own: python server.py</span><small class="mono">free · no keys</small></div>
-  </div>
-  <div class="ladder"><h3>How tonight's 1,240 reports were placed</h3><ul>
-    <li><span>Exact point from the source</span><span class="mono">612</span></li>
-    <li><span>Town named in the report</span><span class="mono">401</span></li>
-    <li><span>Province named</span><span class="mono">88</span></li>
-    <li><span>Outlet's home city</span><span class="mono">41</span></li>
-    <li><span>Nationwide, no place named</span><span class="mono">98</span></li></ul></div>
+<header><span class="brand"><i></i>Event Heat Map</span><span style="color:#74908e;font-size:13px">Philippines · live map</span>
+<div class="seg"><b>24h</b><b class="on">7d</b><b>30d</b><b>All</b><b>Dates</b></div>
+<span class="live">Live · 2 min ago</span><span class="src"><span class="m">12/12</span> sources</span></header>
+<main>
+<aside class="rail">
+<div class="grp"><h3>What happened</h3>
+<div class="chip"><s style="background:#f08a3c"></s>Natural hazards<span class="m">77</span></div>
+<div class="chip dim"><s style="background:#ef5a7a"></s>Conflict &amp; security<span class="m">55</span></div>
+<div class="chip dim"><s style="background:#b49cff"></s>Civil unrest<span class="m">46</span></div>
+<div class="chip"><s style="background:#5cc3ff"></s>Crime &amp; policing<span class="m">96</span></div>
+<div class="chip dim"><s style="background:#4fd39a"></s>Public health<span class="m">3</span></div>
+<div class="chip dim"><s style="background:#ff8f7a"></s>Elections<span class="m">2</span></div>
+<div class="chip dim"><s style="background:#e5e0cf"></s>Traffic &amp; mobility<span class="m">15</span></div>
+<div class="chip"><s style="background:#9fb2b0"></s>General news<span class="m">611</span></div></div>
+<div class="grp"><h3>How we know</h3>
+<div class="chip"><s style="background:#e6eee9"></s>Official &amp; measured<span class="m">43</span></div>
+<div class="chip"><s style="border:2px solid #e6eee9"></s>News headline<span class="m">725</span></div>
+<div class="chip"><s style="border:2px dashed #e6eee9"></s>Machine-coded news<span class="m">132</span></div>
+<div class="chip"><s style="border:1.5px solid #e6eee9;width:8px;height:8px"></s>Social post<span class="m">5</span></div></div>
+<div class="grp"><h3>View</h3><div class="chip" style="border:1px solid #2a5260">All reports<span style="margin-left:auto">▾</span></div></div>
+</aside>
+<div class="mapw">
+<div class="ticks t1"></div><div class="ticks t2"></div><div class="ticks t3"></div><div class="ticks t4"></div>
+<span class="deg m" style="left:60px;top:0">118°E</span><span class="deg m" style="left:46%;top:0">122°E</span><span class="deg m" style="right:60px;top:0">126°E</span>
+<span class="deg m" style="left:2px;top:120px">18°N</span><span class="deg m" style="left:2px;top:470px">10°N</span>
+<div class="cur" style="left:58%;top:14px;width:2px;height:9px"></div><div class="cur" style="left:14px;top:41%;width:9px;height:2px"></div>
+<div class="neat"></div>
+<svg class="map" viewBox="0 0 750 800" preserveAspectRatio="xMidYMid meet">
+<g fill="#0f2a2c" stroke="#3e6b6b" stroke-width="1" stroke-dasharray="3 3">
+<path d="M330 80l40-10 20 30-8 60 30 40-10 60 40 40-20 30-50-20-20 30-40-30 10-50-30-40 10-60z"/>
+<path d="M300 380l40 10 20 30-30 20-40-20zM380 400l40 0 20 40-30 20-40-10zM460 380l40 20-10 40-30-10z"/>
+<path d="M200 420l20 10-60 140-20-10z"/>
+<path d="M360 520l80-20 70 30 30 80-40 60-60-10-30-40-50 20-20-40z"/></g>
+<g><circle cx="365" cy="300" r="46" fill="#1f6f7a" opacity=".55"/><circle cx="365" cy="300" r="24" fill="#9fd8b0" opacity=".7"/><circle cx="365" cy="300" r="9" fill="#fffaf0"/>
+<circle cx="440" cy="440" r="30" fill="#1f6f7a" opacity=".5"/><circle cx="440" cy="440" r="12" fill="#f0e6a8"/>
+<circle cx="490" cy="620" r="34" fill="#1f6f7a" opacity=".5"/><circle cx="490" cy="620" r="13" fill="#9fd8b0"/>
+<circle cx="330" cy="170" r="18" fill="#3fa79b" opacity=".6"/></g>
+<g fill="none" stroke-width="2"><circle cx="352" cy="282" r="5" stroke="#5cc3ff"/><circle cx="380" cy="318" r="5" stroke="#9fb2b0"/><circle cx="455" cy="430" r="5" stroke="#f08a3c" fill="#f08a3c"/><circle cx="505" cy="610" r="5" stroke="#9fb2b0"/></g>
+<circle cx="372" cy="292" r="6" fill="#e0479e"/><circle cx="372" cy="292" r="14" fill="none" stroke="#e0479e" stroke-width="1.5"/>
+<text x="384" y="288" fill="#e0479e" font-family="Atkinson Hyperlegible Mono" font-size="12">07:15</text>
+<g fill="#74908e" font-size="13" font-style="italic" letter-spacing="3"><text x="110" y="260">SOUTH CHINA SEA</text><text x="560" y="330">PHILIPPINE SEA</text><text x="300" y="700">SULU SEA</text></g>
+<g fill="#c9d8d4" font-size="12"><text x="300" y="300">Manila</text><text x="408" y="462">Cebu</text><text x="462" y="646">Davao</text></g>
+</svg>
+<div class="title"><h1>Philippines</h1><div class="sub">739 reports in view · last 7 days · fire hotspots off</div>
+<div class="cond"><div><span class="st">Steady</span><small>vs. daily average</small></div><div><span class="m" style="font-size:20px">117</span><small>today</small></div><div><span class="m" style="font-size:20px">95</span><small>avg / day</small></div>
+<div class="spark"><i style="height:30%"></i><i style="height:62%"></i><i style="height:80%"></i><i style="height:40%"></i><i style="height:22%"></i><i style="height:46%"></i><i style="height:70%"></i></div></div></div>
+<div class="legend"><div class="bands"><i style="background:#123c4a"></i><i style="background:#1f6f7a"></i><i style="background:#3fa79b"></i><i style="background:#9fd8b0"></i><i style="background:#f0e6a8"></i><i style="background:#fffaf0"></i></div>Fewer · reports in view, log scale · More
+<div class="slider"></div>Heat strength</div>
 </div>
-<div class="log">
-  <div class="hours mono"><div class="now">06:00Z</div><div>05:00Z</div><div>04:00Z</div><div>03:00Z</div></div>
-  <div class="entries">
-    <div class="e lit"><span class="n mono">1</span><div><div class="dl">GENERAL SANTOS · <b>Road crash</b></div><h4>Motorcycle rider, patay nang sumemplang at magulungan ng dump truck sa GenSan</h4><div class="tag mono">06:02Z · Town named · GMA News</div></div></div>
-    <div class="e"><span class="n mono">2</span><div><div class="dl">PAMPANGA · <b>Road crash</b></div><h4>At least 10 vehicles collide on SCTEX in Pampanga amid grass fire</h4><div class="tag mono">05:41Z · Province named · GMA News</div></div></div>
-    <div class="e"><span class="n mono">3</span><div><div class="dl">DAVAO ORIENTAL · <b>Earthquake</b></div><h4>M 4.6 - 23 km E of Baganga</h4><div class="tag mono">04:58Z · Exact point · USGS</div></div></div>
-    <div class="e"><span class="n mono">4</span><div><div class="dl">CEBU CITY · <b>Other news</b></div><h4>S.B. Cabahug sirado 10 ka adlaw alang sa Christmas Food Park</h4><div class="tag mono">03:47Z · Outlet's city · SunStar Cebu</div></div></div>
-  </div>
-  <div><div class="chart"><svg viewBox="0 0 300 300"><path d="M120 40l20 10 8 40-10 30 14 20-6 20-30-12-10-40 4-30z M150 160l40 10 30 30-20 20-50-10z M170 220l60 10 30 40-50 20-40-30z" fill="none" stroke="#948376" stroke-dasharray="3 3"/><circle cx="215" cy="262" r="40" fill="#ff5a3c" opacity=".12"/><circle cx="215" cy="262" r="10" fill="none" stroke="#ff5a3c" stroke-width="2"/><text x="226" y="252" fill="#ff5a3c" font-size="12" font-family="monospace">1</text><text x="140" y="110" fill="#948376" font-size="12" font-family="monospace">2</text><text x="250" y="240" fill="#948376" font-size="12" font-family="monospace">3</text><text x="190" y="190" fill="#948376" font-size="12" font-family="monospace">4</text></svg></div></div>
-  <div class="nat"><h3>Nationwide · no place named</h3>
-    <p>Senate OKs P7.2-T budget for 2027 on second reading<small class="mono">Inquirer · 05:12Z</small></p>
-    <p>DOH records 170 HIV deaths<small class="mono">Philstar · 04:30Z</small></p>
-    <p>China research vessels retreat from Philippines waters<small class="mono">Philstar · 03:55Z</small></p></div>
-</div>
-</body></html>
+<aside class="feed">
+<div class="tabs"><b class="on">Reports<span class="m">739</span></b><b>Status</b><b>Nationwide<span class="m">135</span></b></div>
+<div class="guide m"><span>07:15 → 05:40</span><span>1–24 of 739</span></div>
+<div class="r new"><div class="dl">Manila · <em style="color:#5cc3ff">Kidnapping / trafficking</em> <span class="notice">· new</span></div><h4>Redemptorists let memory live film missing priest gets R-16</h4><div class="meta m"><span>07:15</span><span>Machine-coded · GDELT</span><span>Town named</span></div></div>
+<div class="r"><div class="dl">San Francisco, Agusan · <em style="color:#9fb2b0">Other news</em></div><h4>Arrested snatcher yields gun, shabu in Agusan del Norte</h4><div class="meta m"><span>07:12</span><span>Headline · Inquirer</span><span>Town named</span></div></div>
+<div class="r"><div class="dl">Benguet · <em style="color:#9fb2b0">Other news</em></div><h4>First Benguet Christmas Village opens in Tuba</h4><div class="meta m"><span>07:07</span><span>Headline · Baguio Herald</span><span>Province named</span></div></div>
+<div class="r"><div class="dl">Maramag · <em style="color:#f08a3c">Other hazard</em></div><h4>Bukidnon fire damages 15 houses in remote village</h4><div class="meta m"><span>06:57</span><span>Headline · Inquirer</span><span>Town named</span></div></div>
+<div class="r"><div class="dl">Mindanao · <em style="color:#f08a3c">Earthquake</em></div><h4>M4.6 Mindanao, Philippines</h4><div class="meta m"><span>06:42</span><span>Official · EMSC</span><span>Exact point</span></div></div>
+</aside>
+</main></body></html>
