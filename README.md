@@ -119,7 +119,7 @@ static/            no build step, Leaflet + leaflet.heat from a CDN
   shared.js        small helpers: DOM, heat bands, dates, fetch (load it first)
   places.js        the Philippines' border, for framing, status and the landing chart
   countries.geojson  Natural Earth 1:50m borders (public domain): the Philippines and its neighbours
-  fonts/           Archivo variable (SIL Open Font License, fonts/OFL-Archivo.txt)
+  fonts/           Atkinson Hyperlegible Next and Mono (SIL Open Font License, fonts/OFL-Atkinson.txt)
 ```
 
 - **Stories:** reports from different outlets or posts about one event are one story: titles sharing 40% of their words

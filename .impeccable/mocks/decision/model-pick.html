@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Night Lights</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:#05070b;color:#e9e6df;font:400 14px/1.45 "Atkinson Hyperlegible Next",sans-serif;position:relative}
+.m{font-family:"Atkinson Hyperlegible Mono",monospace}
+svg.map{position:absolute;inset:0;width:100%;height:100%}
+.pane{position:absolute;background:#0d1117e8;border:1px solid #1f2630;border-radius:10px;backdrop-filter:blur(6px)}
+.top{left:16px;right:16px;top:16px;height:52px;display:flex;align-items:center;gap:20px;padding:0 18px}
+.brand{font-weight:700;font-size:16px}.brand b{color:#ffb347}
+.seg{display:flex;gap:2px;margin-left:auto;background:#05070b;border-radius:8px;padding:3px}
+.seg span{padding:5px 12px;border-radius:6px;font-size:13px;color:#9aa3ad}.seg .on{background:#ffb347;color:#05070b;font-weight:700}
+.filters{left:16px;top:84px;width:260px;padding:16px}
+h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7d8794;margin:0 0 8px}
+.c{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:14px}.c .m{margin-left:auto;color:#9aa3ad;font-size:13px}
+.c s{width:9px;height:9px;border-radius:50%}
+.feed{right:16px;top:84px;bottom:16px;width:380px;overflow:hidden}
+.fh{padding:16px 18px;border-bottom:1px solid #1f2630;display:flex;align-items:baseline;gap:10px}
+.fh h2{font-size:20px;font-weight:700}
+.r{padding:14px 18px;border-bottom:1px solid #161c24}
+.r.new{box-shadow:inset 3px 0 #7fb8ff}
+.r .dl{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9aa3ad}
+.r h4{font-size:15px;font-weight:600;margin:3px 0 5px}.r .meta{font-size:12px;color:#7d8794}
+.place{position:absolute;left:300px;bottom:32px}
+.place h1{font-size:56px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.place p{color:#9aa3ad;margin-top:6px}
+.legend{position:absolute;left:300px;bottom:150px;width:240px;font-size:12px;color:#9aa3ad}
+.legend div{height:6px;background:linear-gradient(90deg,#3a2408,#8a4f12,#ffb347,#ffe3a3,#fff);border-radius:3px;margin-bottom:6px}
+</style></head><body>
+<svg class="map" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+<defs><radialGradient id="g"><stop offset="0" stop-color="#fff6dc"/><stop offset=".25" stop-color="#ffe3a3"/><stop offset=".55" stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
+<g fill="#0b0f15" stroke="#1d2430"><path d="M640 90l40-10 20 30-8 60 30 40-10 60 40 40-20 30-50-20-20 30-40-30 10-50-30-40 10-60z"/>
+<path d="M610 390l40 10 20 30-30 20-40-20zM690 410l40 0 20 40-30 20-40-10zM770 390l40 20-10 40-30-10z"/><path d="M510 430l20 10-60 140-20-10z"/>
+<path d="M670 530l80-20 70 30 30 80-40 60-60-10-30-40-50 20-20-40z"/></g>
+<circle cx="675" cy="310" r="80" fill="url(#g)"/><circle cx="750" cy="450" r="50" fill="url(#g)"/><circle cx="800" cy="630" r="56" fill="url(#g)"/><circle cx="640" cy="180" r="34" fill="url(#g)"/>
+<g fill="#ffd38a"><circle cx="700" cy="240" r="2"/><circle cx="720" cy="520" r="2"/><circle cx="560" cy="500" r="2"/><circle cx="830" cy="560" r="2"/><circle cx="610" cy="420" r="2"/></g>
+<circle cx="684" cy="300" r="7" fill="none" stroke="#7fb8ff" stroke-width="2"/><circle cx="684" cy="300" r="18" fill="none" stroke="#7fb8ff" stroke-opacity=".4"/>
+</svg>
+<div class="pane top"><span class="brand">Event Heat Map <b>·</b> Philippines</span>
+<div class="seg"><span>24h</span><span class="on">7d</span><span>30d</span><span>All</span><span>Dates</span></div>
+<span style="font-size:13px;color:#9aa3ad">● Live</span><span class="m" style="font-size:13px">12/12 sources</span></div>
+<div class="pane filters"><h3>What happened</h3>
+<div class="c"><s style="background:#ff8a3d"></s>Natural hazards<span class="m">77</span></div><div class="c"><s style="background:#ff5c7a"></s>Conflict &amp; security<span class="m">55</span></div>
+<div class="c"><s style="background:#b49cff"></s>Civil unrest<span class="m">46</span></div><div class="c"><s style="background:#58c4ff"></s>Crime &amp; policing<span class="m">96</span></div>
+<div class="c"><s style="background:#9aa3ad"></s>General news<span class="m">611</span></div>
+<h3 style="margin-top:14px">How we know</h3>
+<div class="c"><s style="background:#e9e6df"></s>Official &amp; measured<span class="m">43</span></div><div class="c"><s style="border:2px solid #e9e6df"></s>News headline<span class="m">725</span></div>
+<div class="c"><s style="border:2px dashed #e9e6df"></s>Machine-coded news<span class="m">132</span></div></div>
+<div class="legend"><div></div>Fewer · reports in view · More</div>
+<div class="place"><h1>Philippines</h1><p><span class="m">739</span> reports · <span style="color:#4fd39a">steady</span> · <span class="m">117</span> today</p></div>
+<div class="pane feed"><div class="fh"><h2>Reports</h2><span class="m" style="color:#9aa3ad">739</span><span style="margin-left:auto;color:#9aa3ad;font-size:13px">Nationwide 135</span></div>
+<div class="r new"><div class="dl">Manila · Kidnapping</div><h4>Redemptorists let memory live film missing priest gets R-16</h4><div class="meta m">07:15 · Machine-coded · GDELT</div></div>
+<div class="r"><div class="dl">San Francisco · Other news</div><h4>Arrested snatcher yields gun, shabu in Agusan del Norte</h4><div class="meta m">07:12 · Headline · Inquirer</div></div>
+<div class="r"><div class="dl">Benguet · Other news</div><h4>First Benguet Christmas Village opens in Tuba</h4><div class="meta m">07:07 · Headline · Baguio Herald</div></div>
+<div class="r"><div class="dl">Maramag · Other hazard</div><h4>Bukidnon fire damages 15 houses in remote village</h4><div class="meta m">06:57 · Headline · Inquirer</div></div>
+<div class="r"><div class="dl">Mindanao · Earthquake</div><h4>M4.6 Mindanao, Philippines</h4><div class="meta m">06:42 · Official · EMSC</div></div></div>
+</body></html>

@@ -1,62 +1,114 @@
 {
-  "title": "Choose the landing page's structure",
-  "question": "Same Night Watch look for all three; they differ in how the page proves that every report sits where it happened. Lock one, or re-roll.",
+  "title": "Choose the new visual world",
+  "question": "Replacing Barangay Tarp (no more yellow bar or navy). Dark stays; the layout is open. The roll assigned Night Chart. Keep it, take an alternate, or re-roll.",
   "options": [
     {
       "id": "assigned",
       "kind": "assigned",
-      "label": "The Watch Log",
+      "label": "Night Chart",
       "kicker": "THE ROLL",
-      "lineage": "a night-shift duty log, hour by hour",
-      "thesis": "The landing is tonight's log: the last 24 hours of real reports down the page, each logged with its dateline and how it was placed; reports with no place go in the log's own Nationwide column, never on a guess.",
-      "palette": ["#0d0a09", "#17110f", "#e6d9c8", "#ff5a3c", "#f2a641"],
-      "materials": ["ruled log columns", "Mono hour marks", "lamp-red current hour"],
-      "viewport": "Headline and the two buttons (Open the live map, Run your own) top left; under them the log begins: hour rail on the left, entries in the middle (dateline, headline, placement tag), a small chart on the right that lamps the entry under the pointer. A Nationwide column sits beside the log.",
-      "risk": "Reads as an app screen, not a pitch, if the headline is set small; the log must stay a demonstration, not the product.",
+      "lineage": "Philippine nautical charts (NAMRIA), read at night",
+      "thesis": "The archipelago as a chart: deep-water ground, depth tints for heat, and new reports overprinted in chart magenta like a notice to mariners.",
+      "palette": ["#071a21", "#0c2129", "#e6eee9", "#e0479e", "#3fa79b", "#f0e6a8"],
+      "materials": ["depth-tint bands", "graduated neatline border", "mono soundings for counts and times"],
+      "viewport": "Slim deep-water top bar (name, time range, live, sources). Compact filter rail left, the map framed by a graduated lat/lon neatline, a title block in its corner naming the place in view with today's activity and a 7-day spark. Right panel with three tabs: Reports, Status, Nationwide.",
+      "risk": "Teal-on-petrol can go murky; the depth tints need real contrast steps or heat stops reading at a glance.",
       "raised": [
-        {
-          "from": "patent drawing sheet",
-          "raise": "Every log entry ties to its place with one numbered reference, the same numeral on the entry and on the chart, so placement is checkable at a glance."
-        }
+        {"from": "rw-lexicon-shoulder-and-plate", "raise": "Guide words: the feed head names the span you are looking at (07:15 to 05:40, 24 of 739), recomputed as you scroll."},
+        {"from": "digital-design-canon-dark-first-developer-console", "raise": "Panels collapse by declared priority: filter rail to an icon strip first, then the feed to a bottom sheet on phones."},
+        {"from": "wayfinding-cartography-signage-midnight-transit-diagram", "raise": "The chosen line burns brightest: pointing at a topic dims every other topic's dots on the map."},
+        {"from": "brand-identity-canon-saville-catalog-sleeve", "raise": "The map owns the field: status moves into the chart's title block, nothing is labelled twice."},
+        {"from": "variable-font-specimen", "raise": "One control eases the whole field: a single heat-strength slider in the legend."}
       ],
       "html": ".impeccable/mocks/decision/assigned.html"
     },
     {
-      "id": "dealt-chart",
-      "kind": "dealt",
-      "label": "Chart and Margin",
-      "lineage": "an annotated nautical chart with margin notes",
-      "thesis": "The Philippines is the page: a full-bleed night chart with the headline in the chart's title block, and the newest reports written in the margins with leader lines to where they happened. Unplaced national news gets its own margin box: Nationwide, no fix.",
-      "palette": ["#120d0b", "#0d0a09", "#e6d9c8", "#ff5a3c", "#b2341f"],
-      "materials": ["chart graticule", "hairline leader lines", "title cartouche"],
-      "viewport": "The islands fill the viewport, land in dots, the week's heat in six bands. Title block top left holds the headline, lede and both buttons. Six margin notes on the right, each a real headline with a leader to its place; a Nationwide box bottom right.",
-      "risk": "Leader lines crowd on phones; they collapse to numbered pins and a list below the chart.",
-      "raised": [
-        {
-          "from": "patent drawing sheet",
-          "raise": "Leaders are numbered and taut: selecting a margin note thickens its leader and lamps the place, the one interaction the page has."
-        }
-      ],
-      "html": ".impeccable/mocks/decision/dealt-chart.html"
+      "id": "model-pick",
+      "kind": "pick",
+      "kicker": "IMPECCABLE’S PICK",
+      "label": "Night Lights",
+      "lineage": "NASA Black Marble: the Philippines at night from orbit",
+      "thesis": "Activity drawn the way the islands look from space at night: sodium-amber light blooming where reports gather, on near-black.",
+      "palette": ["#05070b", "#0d1117", "#e9e6df", "#ffb347", "#ffe3a3", "#7fb8ff"],
+      "materials": ["light bloom heat", "steel hairline panels", "mono figures"],
+      "viewport": "Full-bleed black map with the heat as city-light bloom; floating filter and feed panels in cool steel; new reports flare once in pale blue.",
+      "risk": "Familiar: a black map with one warm glowing accent is where most runs in this category land.",
+      "html": ".impeccable/mocks/decision/model-pick.html"
     },
     {
-      "id": "dealt-place",
-      "kind": "dealt",
-      "label": "Read It, Place It",
-      "lineage": "a copy-desk proof marked up by an editor",
-      "thesis": "The hero is the placement engine at work: a real headline with the place word lit in lamp red, and the chart beside it lamping that place. Step through the newest reports and watch each one land: town, province, outlet's city, or the Nationwide shelf.",
-      "palette": ["#0d0a09", "#201714", "#e6d9c8", "#ff5a3c", "#8dbb6c"],
-      "materials": ["proof marks under the place word", "placement ladder", "dot chart of the islands"],
-      "viewport": "Left: headline, lede, Open the live map and Run your own. Right: the chart with the lamp on one place, and above it the report card whose place word is underlined in lamp red, with its placement rung named (Town named in the headline). Prev and next step through six live reports.",
-      "risk": "Familiar split-hero bones; it earns its place only if the place-word mark and the lamp move together.",
-      "raised": [
-        {
-          "from": "patent drawing sheet",
-          "raise": "The placement ladder is drawn as one labelled figure, five rungs with a live count each, the chosen report's rung held in lamp red."
-        }
-      ],
-      "html": ".impeccable/mocks/decision/dealt-place.html"
+      "id": "challenger-gateboard",
+      "kind": "challenger",
+      "catalogId": "vernacular-ephemera-boarding-pass-and-gate-board",
+      "label": "Arrivals Board",
+      "verdict": "competitive",
+      "lineage": "airport gate and arrivals boards",
+      "thesis": "The feed is a live board: fixed columns (time, place, topic, source, how placed), new reports slot in and stay lit amber until you have seen them.",
+      "palette": ["#0b0c0d", "#15171a", "#f1efe6", "#ffb000", "#4fd39a"],
+      "materials": ["fixed column grid", "tabular mono figures", "held change state"],
+      "viewport": "Map left two thirds; the right third is the board, rows in strict columns; a changed row reranks in place.",
+      "case": "Wins on product clarity (live arrivals with a held change state fit 'nothing flashes without new information'); loses on audience identification, it reads as an airport, not the Philippines.",
+      "risk": "The fixed column grid is tight at 400px; on phones the columns drop by priority.",
+      "hero": "https://impeccable.style/worlds/cards/vernacular-ephemera-boarding-pass-and-gate-board-hero.webp",
+      "html": ".impeccable/mocks/decision/challenger-gateboard.html"
+    },
+    {
+      "id": "challenger-console", "kind": "challenger", "catalogId": "digital-design-canon-dark-first-developer-console",
+      "label": "Dark Console", "verdict": "declined", "lineage": "dark-first developer consoles",
+      "thesis": "Graphite panels split by hairline seams, syntax accents for state.",
+      "palette": ["#16181c", "#202329", "#d7dae0", "#61afef"], "materials": ["hairline seams", "graphite"],
+      "viewport": "Tiled persistent panels around the map.", "risk": "It is the grey dashboard the category already ships.",
+      "case": "Loses both axes: generic, and no tie to the Philippines.", "kept": "Panels collapse by declared priority.",
+      "hero": "https://impeccable.style/worlds/cards/digital-design-canon-dark-first-developer-console-hero.webp"
+    },
+    {
+      "id": "challenger-lexicon", "kind": "challenger", "catalogId": "rw-lexicon-shoulder-and-plate",
+      "label": "Lexicon and Plate", "verdict": "declined", "lineage": "19th-century lexicon pages",
+      "thesis": "Black text on cream with colour quarantined in plates.",
+      "palette": ["#f2ead8", "#1a1714", "#c8442a"], "materials": ["uncoated stock", "bordered plates"],
+      "viewport": "A text column with the map as a plate.", "risk": "Light and bookish; breaks the dark pin.",
+      "case": "Loses both: breaks dark, and analysts do not read the feed as a dictionary.", "kept": "Guide words naming the span in view.",
+      "hero": "https://impeccable.style/worlds/cards/rw-lexicon-shoulder-and-plate-hero.webp"
+    },
+    {
+      "id": "challenger-transit", "kind": "challenger", "catalogId": "wayfinding-cartography-signage-midnight-transit-diagram",
+      "label": "Midnight Transit", "verdict": "declined", "lineage": "enamel metro diagrams",
+      "thesis": "Midnight-blue enamel with coloured lines at 45 degrees.",
+      "palette": ["#0f1b3d", "#f4f1ea", "#e63946", "#ffb703"], "materials": ["enamel", "porcelain ticks"],
+      "viewport": "A diagram, not geography.", "risk": "Navy again, and diagrams lie about distance.",
+      "case": "Loses both: back to navy, and schematic topology breaks map truth.", "kept": "The chosen line burns brightest.",
+      "hero": "https://impeccable.style/worlds/cards/wayfinding-cartography-signage-midnight-transit-diagram-hero.webp"
+    },
+    {
+      "id": "challenger-saville", "kind": "challenger", "catalogId": "brand-identity-canon-saville-catalog-sleeve",
+      "label": "Catalog Sleeve", "verdict": "declined", "lineage": "Factory Records sleeves",
+      "thesis": "Matte black, one white plot, coded colour strips.",
+      "palette": ["#0a0a0a", "#f5f5f0", "#ff4f00"], "materials": ["matte black", "white hairline plot"],
+      "viewport": "One plot owning the field.", "risk": "Coded labels slow a working tool.",
+      "case": "Loses both: coded strips hurt clarity, no audience tie.", "kept": "The map owns the field; nothing labelled twice.",
+      "hero": "https://impeccable.style/worlds/cards/brand-identity-canon-saville-catalog-sleeve-hero.webp"
+    },
+    {
+      "id": "challenger-specimen", "kind": "challenger", "catalogId": "variable-font-specimen",
+      "label": "Type Specimen", "verdict": "declined", "lineage": "variable font specimens",
+      "thesis": "One slider morphs a whole grid of glyphs.",
+      "palette": ["#f7f7f4", "#111111", "#ff3b00"], "materials": ["paper", "giant glyph"],
+      "viewport": "A giant letter, a glyph grid.", "risk": "Light, and about type, not places.",
+      "case": "Loses both.", "kept": "One control eases the whole field.",
+      "hero": "https://impeccable.style/worlds/cards/variable-font-specimen-hero.webp"
     }
   ],
-  "reroll": { "registers": ["safer", "bolder"] }
+  "reroll": {"registers": ["safer", "bolder"]},
+  "buildPath": {"value": "code", "toggle": false},
+  "canon": true,
+  "canonCard": {
+    "kind": "canon",
+    "label": "The category standard",
+    "thesis": "A dark ops dashboard, done well: grey panels, one blue accent, filters left, map centre, feed right.",
+    "palette": ["#111418", "#1a1e24", "#e5e7eb", "#3b82f6"],
+    "materials": ["neutral grey panels", "card feed"],
+    "viewport": "The arrangement an analyst expects, at full craft.",
+    "risk": "Indistinguishable from every other monitoring map, by design.",
+    "html": ".impeccable/mocks/decision/canon.html"
+  },
+  "steer": true
 }
