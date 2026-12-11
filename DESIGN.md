@@ -1,95 +1,93 @@
 ---
 name: Event Heat Map
-description: Live map of hazards, conflict, unrest, crime, headlines and social posts in the Philippines, set like a barangay tarpaulin for the night shift.
+description: Live map of hazards, conflict, unrest, crime, headlines and social posts in the Philippines, read as a nautical chart at night.
 colors:
-  ground: "#0a1330"
-  chart: "#081029"
-  panel: "#13204a"
-  raised: "#1b2c5e"
-  ink: "#f4f1e8"
-  ink-2: "#c3cae3"
-  ink-3: "#8d97b5"
-  rule: "#22336b"
-  rule-2: "#33498a"
-  lamp: "#ffd21f"
-  on-lamp: "#0a1330"
-  fresh: "#e5007e"
-  amber: "#ff9a1f"
-  ok: "#2fd18b"
-  danger: "#ff4d5e"
-  band-1-night: "#1d2f6f"
-  band-2-cobalt: "#2251b8"
-  band-3-cyan: "#00a8e8"
-  band-4-green: "#8fe08a"
-  band-5-yellow: "#ffd21f"
-  band-6-tarp-white: "#fff6d8"
-  topic-disaster: "#ff9a1f"
-  topic-conflict: "#ff3d9a"
-  topic-unrest: "#b98cff"
-  topic-crime: "#00b8ff"
-  topic-news: "#9aa6c8"
-  topic-health: "#2fd18b"
-  topic-politics: "#ff7a6b"
-  topic-mobility: "#e8e3d3"
+  ground: "#071a21"
+  chart: "#061419"
+  panel: "#0c2129"
+  raised: "#123039"
+  ink: "#e6eee9"
+  ink-2: "#b2c5c1"
+  ink-3: "#7f9a97"
+  rule: "#1c3a44"
+  rule-2: "#2a5260"
+  chosen: "#e6eee9"
+  on-chosen: "#071a21"
+  chart-magenta: "#e9559f"
+  amber: "#f2a33a"
+  ok: "#4fd39a"
+  danger: "#ff5f6d"
+  band-1-deep: "#123c4a"
+  band-2-channel: "#1f6f7a"
+  band-3-shoal: "#3fa79b"
+  band-4-shallows: "#9fd8b0"
+  band-5-sand: "#f0e6a8"
+  band-6-foam: "#fffaf0"
+  topic-disaster: "#f08a3c"
+  topic-conflict: "#ef5a7a"
+  topic-unrest: "#b49cff"
+  topic-crime: "#5cc3ff"
+  topic-news: "#9fb2b0"
+  topic-health: "#4fd39a"
+  topic-politics: "#ff8f7a"
+  topic-mobility: "#e5e0cf"
 typography:
-  tarp:
-    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
-    fontSize: "56px"
-    fontWeight: 900
-    lineHeight: 1
-    letterSpacing: "0.005em"
-    fontVariation: "'wdth' 62"
   display:
-    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(56px, 6.6vw, 96px)"
-    fontWeight: 900
-    lineHeight: 0.9
-    letterSpacing: "0.005em"
-    fontVariation: "'wdth' 62"
-  headline:
-    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
-    fontSize: "26px"
-    fontWeight: 900
-    lineHeight: 1.1
-    letterSpacing: "0.01em"
-    fontVariation: "'wdth' 62"
-  dateline:
-    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
-    fontSize: "15px"
-    fontWeight: 800
-    letterSpacing: "0.04em"
-    fontVariation: "'wdth' 70"
+    fontFamily: "Atkinson Next, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(40px, 5vw, 72px)"
+    fontWeight: 700
+    lineHeight: 1.02
+    letterSpacing: "-0.025em"
+  section:
+    fontFamily: "Atkinson Next, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(32px, 3.6vw, 52px)"
+    fontWeight: 700
+    lineHeight: 1.05
+    letterSpacing: "-0.02em"
+  place:
+    fontFamily: "Atkinson Next, Segoe UI, system-ui, sans-serif"
+    fontSize: "28px"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.01em"
   title:
-    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Atkinson Next, Segoe UI, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.35
   body:
-    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Atkinson Next, Segoe UI, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.5
-  label:
-    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
+  dateline:
+    fontFamily: "Atkinson Next, Segoe UI, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 700
-    letterSpacing: "0.06em"
+    letterSpacing: "0.05em"
+  sounding:
+    fontFamily: "Atkinson Mono, ui-monospace, Cascadia Mono, Consolas, monospace"
+    fontSize: "12px"
+    fontWeight: 400
+    fontFeature: "'tnum'"
 rounded:
-  ctl: "4px"
-  card: "4px"
-  sheet: "6px"
+  ctl: "6px"
+  card: "6px"
+  sheet: "10px"
   pill: "999px"
 spacing:
   cell: "8px"
   gap: "16px"
-  section: "24px"
+  edge: "20px"
 components:
   button-primary:
-    backgroundColor: "{colors.lamp}"
-    textColor: "{colors.on-lamp}"
+    backgroundColor: "{colors.chosen}"
+    textColor: "{colors.on-chosen}"
     rounded: "{rounded.ctl}"
     padding: "0 16px"
     height: "40px"
+  button-primary-hover:
+    backgroundColor: "#ffffff"
   button:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
@@ -99,33 +97,36 @@ components:
   button-hover:
     backgroundColor: "{colors.raised}"
   masthead:
-    backgroundColor: "{colors.lamp}"
-    textColor: "{colors.on-lamp}"
-    height: "56px"
-    padding: "0 16px"
+    backgroundColor: "{colors.chart}"
+    textColor: "{colors.ink}"
+    height: "52px"
+    padding: "0 20px"
   seg-button-pressed:
-    backgroundColor: "{colors.on-lamp}"
-    textColor: "{colors.lamp}"
+    backgroundColor: "{colors.chosen}"
+    textColor: "{colors.on-chosen}"
     height: "32px"
   gchip:
-    backgroundColor: "{colors.ground}"
     textColor: "{colors.ink-3}"
     rounded: "{rounded.ctl}"
     padding: "0 8px"
     height: "32px"
-  gchip-on:
-    backgroundColor: "{colors.panel}"
+  gchip-hover:
+    backgroundColor: "{colors.raised}"
     textColor: "{colors.ink}"
   report:
+    textColor: "{colors.ink}"
+    padding: "14px 20px"
+  report-hover:
+    backgroundColor: "{colors.raised}"
+  title-block:
     backgroundColor: "{colors.ground}"
     textColor: "{colors.ink}"
-    padding: "12px 16px 12px 24px"
-  report-hover:
-    backgroundColor: "{colors.panel}"
+    rounded: "{rounded.card}"
+    padding: "16px 18px"
+    width: "340px"
   tag-new:
-    backgroundColor: "{colors.fresh}"
-    textColor: "#ffffff"
-    rounded: "{rounded.ctl}"
+    textColor: "{colors.chart-magenta}"
+    rounded: "4px"
     padding: "0 6px"
   panel:
     backgroundColor: "{colors.panel}"
@@ -134,138 +135,145 @@ components:
     padding: "16px"
 ---
 
-# Design System: Event Heat Map, Barangay Tarp
+# Design System: Event Heat Map, Night Chart
 
 ## Overview
 
-**Creative North Star: "The barangay tarp, hung for the night shift"**
+**Creative North Star: "The Philippines, read as a nautical chart at night"**
 
-The product reads like a tarpaulin banner pinned over a night-blue field. A saturated yellow band carries the bar, the chosen control and the headline of whichever place is in view. Places and counts are set in extra-condensed black capitals, the way a tarp announces a name from across a road. Everything that is not announcing is quiet: deep blue panels, hairline rules, normal-width Archivo for reading.
+The live map is a chart on a navigator's table. A deep-water ground carries chart-white ink at three strengths, hairline rules and no ornament. The map sits inside a graduated neatline: alternating degree bars along each edge, degrees and minutes beside them, and a magenta tick and coordinate fix that follow the pointer. A title block in the chart's corner names the place in view and its conditions, the way a chart names its sheet. Counts, times and coordinates are soundings, set in a monospace face.
 
-Two colours speak and each means one thing. Process yellow means "this is the current thing" (the bar, focus, the chosen control, the place headline, the lit item). Process magenta means "this just arrived". Data colour lives elsewhere: the six heat bands and the eight topic hues. The working screens keep the category's familiar structure (top bar, filter rail, map, reports column); the world supplies type, colour and motion, not the layout.
+One colour speaks. Chart magenta is the overprint a chart uses for its notices: it marks what just arrived and the place under the pointer, and nothing else. The chosen control is chart white with deep-water text. Everything else that carries colour is data: six depth tints for density, from deep water to foam, and eight topic hues. The screens keep the familiar working layout (top bar, filter rail, map, a tabbed panel); the world lives in type, the neatline, the title block and how colour is spent.
+
+This replaced the "Barangay Tarp" world. Its loud process yellow on navy and its extra-condensed black caps are gone and stay gone.
 
 **Key Characteristics:**
-- One family, Archivo, in two voices: extra-condensed black caps to announce, normal width to read.
-- Night-blue ground, tarp-white ink at three levels, hairline rules, 4 px corners.
-- Yellow is reserved; magenta is reserved; neither decorates.
-- Motion answers live data or the user. Nothing loops at rest.
+- Deep petrol ground, chart-white ink at three levels, 1 px hairlines, 6 px corners.
+- Atkinson Hyperlegible Next for reading, Atkinson Hyperlegible Mono for soundings.
+- One accent, chart magenta, reserved for the new and the pointed-at.
+- The neatline and title block frame the map; the map owns the field.
+- Motion answers live data or the user. Nothing loops at rest except loading.
 
 ## Colors
 
-A night-blue field with tarp-white ink, one yellow, one magenta, and a bright process-colour set for data.
+A deep-water chart with chart-white ink, one magenta overprint, and depth tints for data.
 
 ### Primary
-- **Process Yellow** (#ffd21f): reserved. Masthead band, focus ring, the chosen control (pressed segment, current nav, expanded tool), the sticky place headline's 4 px underline and its count, the lit report or log entry (dot, numeral), today's column, link-hover underline, and the square-top strip on the landing ladder and Nationwide column. Text on yellow is Night Ink (#0a1330, `on-lamp`); on the masthead the primary button inverts to navy on yellow.
+- **Chart White** (`chosen`): the chosen control. Pressed time-range segment, the primary button, an expanded tool, the selected tab's underline, today's bar in the week, the focus ring. Text on it is Deep Water (`on-chosen`). The primary button lifts to pure white on hover.
 
 ### Secondary
-- **Arrival Magenta** (#e5007e): means "just arrived" and nothing else: the unrolling new report, the map ripple, the "New" tag, the Live dot and its one-shot pulse, the mark's centre.
+- **Chart Magenta** (`chart-magenta`): the overprint. A report that just arrived (a magenta wash that fades over 2.4 s, the "New" tag, the ripple on its place, the Live dot's one pulse), the place under the pointer (the lamp's ring and wash, the neatline ticks and coordinate fix, the hover edge on a report row, the place count in the title block, a hovered count bubble), the loading line, link-hover underlines, the mark's centre and text selection.
 
 ### Tertiary
-- **Warning Orange** (#ff9a1f): Rising status, running sources, also the disaster topic.
-- **Healthy Green** (#2fd18b): Steady status, healthy sources, the health topic.
-- **Alarm Red** (#ff4d5e): Surging status, failed sources and errors, always with words.
+- **Warning Amber** (`amber`): Rising status, a source that is running.
+- **Healthy Green** (`ok`): Steady status, healthy sources, the Live dot at rest.
+- **Alarm Red** (`danger`): Surging status, failed sources and errors, always with words.
 
 ### Neutral
-- **Night Field** (#0a1330): page ground, rail and reports column.
-- **Chart Ground** (#081029): the map's own ground, inputs, the landing chart.
-- **Panel** (#13204a) and **Raised** (#1b2c5e): floating panels, ladders and steps; hover and the selected row.
-- **Tarp White** (#f4f1e8), **Ink 2** (#c3cae3), **Ink 3** (#8d97b5): text at three levels (about 16:1, 10:1, 5.4:1 on a panel).
-- **Rule** (#22336b) and **Rule 2** (#33498a): hairlines and control outlines.
+- **Deep Water** (`ground`): page ground, the title block and legend.
+- **Chart** (`chart`): the map's own ground, the masthead, inputs and command boxes.
+- **Panel** (`panel`) and **Raised** (`raised`): the rail, the right panel, landing ladders and steps; hover and the selected row.
+- **Chart White** (`ink`), **Ink 2** (`ink-2`), **Ink 3** (`ink-3`): text at three levels (about 15:1, 10:1 and 5.4:1 on a panel).
+- **Rule** (`rule`) and **Rule 2** (`rule-2`): hairlines and control outlines.
 
 ### Data
-- **Heat bands**, dim to bright: Night Blue #1d2f6f, Cobalt #2251b8, Cyan #00a8e8, Green #8fe08a, Yellow #ffd21f, Tarp White #fff6d8. Six hard stops, brighter is more, same order in the heat, legend and landing chart.
-- **Topics**: disaster orange #ff9a1f, conflict pink #ff3d9a, unrest violet #b98cff, crime sky #00b8ff, news slate #9aa6c8, health green #2fd18b, politics coral #ff7a6b, mobility cream #e8e3d3.
+- **Depth tints**, dim to bright: Deep, Channel, Shoal, Shallows, Sand, Foam (`band-1` to `band-6`). Six hard stops, brighter means more, in the same order in the heat, the legend, the status week and the landing chart.
+- **Topics**: disaster, conflict, unrest, crime, news, health, politics, mobility (`topic-*`), each tuned to read on deep water.
 
 ### Named Rules
-**The Reserved Yellow Rule.** Yellow marks the current thing: bar, focus, chosen, the place headline, the lit item. It is never a topic colour and never decoration. Band 5 and band 6 reuse yellow and tarp white only as the top of the density ramp.
+**The Overprint Rule.** Magenta marks only what just arrived and the place under the pointer. If it is on screen at rest, away from a pointer or a fresh report, it is a bug. It is never a topic colour.
 
-**The Arrival Rule.** Magenta appears only for data that has just arrived. If it is on screen at rest, it is a bug.
+**The Chosen White Rule.** A chosen control is chart white with deep-water text. There is no second accent for selection.
 
-**The Band Rule.** Density is six hard bands, never a smooth gradient, in the same order everywhere.
+**The Depth Tint Rule.** Density is six hard bands, never a smooth gradient, in the same order everywhere.
 
 **The One Mark Rule.** A topic has one colour; an evidence level has one shape (solid official, ring headline, dashed ring coded news, small ring post), at every size. Colour never encodes evidence.
 
 ## Typography
 
-**Family:** Archivo, variable (weight 100 to 900, width 62 to 125), self-hosted, Latin and Latin Extended, with Segoe UI and system-ui as fallbacks. Times and counts use the same face with tabular figures (no separate mono).
+**Reading face:** Atkinson Hyperlegible Next, variable (weight 200 to 800), self-hosted, Latin and Latin Extended, with Segoe UI and system-ui as fallbacks.
+**Sounding face:** Atkinson Hyperlegible Mono, same weights and ranges, with ui-monospace and Consolas as fallbacks.
 
-**Character:** a grotesque that can be squeezed into a banner. At 62% width and weight 900 it shouts a place name across a column; at 100% width it reads quietly at 12 to 15 px.
+**Character:** a face built to be read at a glance under poor conditions, set in sentence case and tightened slightly at display sizes. The mono carries every number a navigator would read off the chart: counts, clock times, coordinates, the hour guide.
 
 ### Hierarchy
-- **Tarp** (900, width 62%, uppercase, word-spacing .12em, line-height .92 to 1): the voice for headlines, place names and counts. Set by the `.tarp` utility and repeated explicitly on each element.
-- **Place headline** (tarp, 56 px, 40 px on phones): the sticky place in view, one line, clipped.
-- **Display** (tarp, clamp 56 to 96 px, 0.9): the landing h1; a `.hit` span turns the promise yellow.
-- **Section** (tarp, clamp 44 to 84 px): landing section heads and the close.
-- **Headline** (tarp, 20 to 28 px): panel titles, rail axis labels, ladder and Nationwide titles; 24 to 34 px for status level and rung counts; 32 px for status counts.
-- **Dateline** (800, width 70%, 15 px, uppercase, .04em): the place and type line above a report.
-- **Title** (600, 15 px, 1.35, three lines at most): report headlines.
-- **Body** (400, 14 px, 1.5, normal width): controls and reading text; the landing lede 16 to 19 px.
-- **Label** (700, 12 px, .06em, uppercase): popover group heads and source group heads.
+- **Display** (700, clamp 40 to 72 px, 1.02, −.025em): the landing h1, in Ink 2 with the promise (`.hit`) in chart white.
+- **Section** (700, clamp 32 to 52 px, 1.05, −.02em): landing section heads and the close.
+- **Place** (700, 28 px, 1.15, −.01em; 17 px on phones): the place named in the title block.
+- **Title** (600, 15 px, 1.35, three lines at most): report headlines; landing step and Nationwide heads run 17 to 20 px at 1.3.
+- **Body** (400, 14 px, 1.5): controls and reading text; the landing lede runs 16 to 19 px at 1.55.
+- **Dateline** (700, 12 px, .05em, uppercase): the place and type line above a report, and rail axis labels at .06em.
+- **Sounding** (mono, 11 to 13 px, tabular figures): counts, times, coordinates, badges, the guide words; 18 px for the title block's counts.
 
 ### Named Rules
-**The Tarp Voice Rule.** Headlines, place names and counts are extra-condensed (62%), weight 900, uppercase, word-spacing .12em. Reading text stays at normal width and sentence case. Never mix the two voices in one string.
+**The Sounding Rule.** Every count, time and coordinate is set in the mono face (the `.num` class or `--mono`). Words never are.
 
-**The One Family Rule.** No second face. Hierarchy comes from width, weight and size inside Archivo.
+**The Sentence Case Rule.** Headlines, places and buttons are sentence case. Uppercase is kept for the 12 px dateline and rail labels only.
 
 ## Layout
 
-Everything sits on an 8 px cell. Both pages share a 56 px yellow masthead.
-- **Map page:** a grid of rail (288 px), map (fluid) and reports column (400 px). At 1180 px and below: 240 / fluid / 340, masthead wraps. On phones (640 px and below) the map fills the screen, the rail becomes one sideways strip over it, the reports become a bottom sheet with peek, half and full stops, the type grid and sources become bottom sheets, and the legend moves to the top.
-- **Reports column:** the place headline block is sticky at the top of the scrolling list, underlined by a 4 px yellow rule; the list scrolls under it. The country status sits above the list, with the per-topic split folded under a "more" disclosure. The Nationwide shelf holds national news that names no place, folded under its count.
-- **Landing:** headline and calls left, the placement ladder right; the Incoming row (sideways scroll, newest first); then the watch log (hour marks, numbered entries) beside a sticky chart and a Nationwide column; then three steps to run your own, a close and the footer, 1320 px wide at most. Under 860 px the layout stacks and the chart sticks to the top above the log.
+Everything sits on an 8 px cell; floating panels keep a 16 px gap from the chart's edge.
+- **Map page:** a 52 px masthead, then a grid of rail (248 px), chart (fluid) and panel (392 px). The map is inset by a 20 px neatline on all four sides. The title block sits top-left of the chart (340 px); the legend with the heat-strength slider sits bottom-right (260 px).
+- **Panel:** three tabs, Reports, Status and Nationwide (Nationwide appears only when national news exists). Under the tabs, sticky guide words give the first and last times in view and "1–5 of N", the way a dictionary heads its page.
+- **At 1280 px and below:** rail 208 px with ellipsised names, panel 360 px, title block 300 px.
+- **At 1080 px and below:** the rail collapses to a 72 px strip of marks and counts (names stay as tooltips and in the accessible name); the panel is 320 px; the neatline narrows to 10 px and drops its degree labels, keeping bars and ticks.
+- **Phones (640 px and below):** the chart fills the screen inside a 6 px hairline frame; the rail is one sideways strip over it; the title block is one line under the strip; the panel is a bottom sheet with peek, half and full stops; the legend sits above the sheet, ramp only.
+- **Landing:** headline and calls left, the placement ladder right; the Incoming row; the watch log beside a sticky chart and the Nationwide column; three steps to run your own; a close and the footer, 1320 px wide at most. Under 860 px it stacks and the chart sticks to the top above the log.
 
 ## Elevation & Depth
 
-Flat and tonal: ground, then panel, then raised. Only what floats over the map (legend, type grid, popups, popovers, sheets, zoom controls) takes the one shadow.
+Flat and tonal: chart, then ground, then panel, then raised. Only what floats over the map (title block, legend, type grid, popups, popovers, sheets, zoom controls) takes the one shadow. Panels over the map are opaque, so basemap labels never read through them.
 
 ### Shadow Vocabulary
-- **Lift** (`box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .85), 0 2px 6px rgba(0, 0, 0, .45)`): anything floating over the map.
+- **Lift** (`box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4)`): anything floating over the map.
 
 ### Named Rules
-**The Cut Strip Rule.** Emphasis is a 4 px yellow edge on a square-topped panel (ladder, Nationwide, the place headline block), not a shadow or glow.
+**The Opaque Float Rule.** A panel floating over the chart is solid Deep Water or Panel, never translucent.
 
 ## Shapes
 
-Square-ish: 4 px on controls, tags, badges and cards; 6 px on sheets, popovers and big panels; round only for dots, evidence marks, the mark, count bubbles and ripples. Hairline 1 px rules; 2 px for the segmented range outline; 4 px only for the yellow strip.
+Gently rounded: 6 px on controls, cards, the title block and legend; 10 px on sheets, popovers and big panels; 4 px on tags and small code chips; round only for dots, evidence marks, the mark, count bubbles, the lamp and ripples. Rules are 1 px hairlines; the selected tab carries a 2 px chart-white underline; the neatline's degree bars are 4 px.
 
 ## Components
 
-- **Masthead:** yellow band, navy ink, wordmark in tarp caps beside a mark (a navy ring with a magenta centre). Nav links are navy text; the current page inverts to navy on yellow. Controls on the band redraw themselves in navy via local variables.
-- **Buttons:** primary is yellow with navy text (hover a lighter yellow); plain is a panel with a Rule 2 hairline that rises a tone on hover; 40 px tall, 52 px on the landing hero. Pressed nudges 1 px down.
-- **Segmented time range (`.seg`):** 2 px navy outline on the yellow bar, tarp-caps 16 px labels; the pressed segment inverts to navy with yellow text.
-- **Filter chip (`.gchip`):** a 12 px topic swatch or evidence mark, the name, the count in tarp caps. On is a panel row with a yellow count; partly on adds an inset hairline; off dims the swatch to 25%.
-- **Place headline (`#place-name`):** the signature. The place in view in 56 px tarp caps; pointing at a report swaps in its place with a downward unroll; the count beneath it is yellow.
-- **Report (`.report`):** dateline (place and type in its topic colour), a three-line headline, then time, sourcing mark and source. Hover or focus puts a yellow dot beside the dateline, lights the place on the map, and dims other rows to 70%. A fresh report carries the magenta "New" tag.
-- **Lamp (map):** a warm pool of light 280 px wide on the report's place, with a 20 px yellow ring at its centre; heat, dots and bubbles dim to 55% while it is on.
-- **Count bubbles:** dark navy discs ringed in Ink 2 with the count in tarp caps; the one under the pointer fills yellow.
-- **Status (country report):** level in its colour (Surging red, Rising orange, Steady green, Easing Ink 2), three tarp-cap counts, the week as columns at one scale with today in yellow, topic rows with thin share lines under a "more" disclosure.
-- **Popovers and popups:** panel, Rule 2 hairline, Lift shadow, 6 px (4 px on popups); they drop in from above.
-- **Landing ladder and log:** the ladder is five placement rungs with live counts and a 2 px share bar; the log entry is a numeral, dateline, headline and tag line, with an approximate placement prefixed "≈".
-- **Map:** Esri's dark grey canvas tinted to the night blue by a CSS filter, a graticule, heat and dots added with the screen blend.
+- **Masthead:** Chart ground with one hairline under it. The wordmark (16 px, 700) sits beside the mark, a chart-white position ring with a magenta fix at its centre. Nav links are Ink 3, chart white when current.
+- **Buttons:** primary is chart white with deep-water text and turns pure white on hover; plain is a Panel with a Rule 2 hairline that rises to Raised on hover; 40 px tall. Pressed nudges 1 px down.
+- **Segmented time range:** a Rule 2 outline split by hairlines, 13 px labels in Ink 2; the pressed segment is chart white.
+- **Filter chip:** a 10 px topic dot or evidence mark, the name, the count in the mono face. Off dims the dot to 25%; partly on adds an inset hairline. Pointing at a topic dims the other chips to 45% and dims that topic's dots and rows elsewhere: the chosen line burns brightest.
+- **Neatline (signature):** four edge strips around the map, alternating 4 px degree bars in Ink 2, degree-and-minute labels in 10.5 px mono, and a 2 px magenta tick on each edge at the pointer with the coordinate fix in magenta on the south edge. Bars and labels re-space on every move and zoom.
+- **Title block (signature):** the place in view (Place type), its count in magenta, the status line, then a hairline and the conditions: level in its colour (Surging red, Rising amber, Steady green, Easing Ink 2), today and the daily average in mono, and the week as seven bars at one scale with today in chart white. Pointing at a report swaps in its place.
+- **Legend:** the six depth tints as one 8 px strip, "Fewer / More", and one heat-strength slider (accent chart white) that eases or sharpens the whole heat.
+- **Report:** dateline (place and type in its topic colour), a three-line headline, then the time in mono, the sourcing mark and the source. Hover or focus raises the row, draws a 1 px magenta edge, lights the place on the map, and dims other rows to 70%. A fresh report is overprinted with a magenta wash that fades and carries the "New" tag.
+- **Lamp:** on the report's place, a faint magenta wash, a 22 px magenta ring and a 6 px dot; heat, dots and bubbles dim to 55% while it is on.
+- **Count bubbles:** deep-water discs ringed in Ink 2 with the count in mono; the one under the pointer fills magenta.
+- **Map:** Esri's dark grey canvas tinted to deep water by a CSS filter, land a step above the sea, place labels at 60% opacity and faded out at the frame so none sits on the neatline; heat and dots are added with the screen blend.
+- **Popovers and popups:** Panel, Rule 2 hairline, Lift shadow, 10 px (6 px on popups); they drop in 8 px from above.
+- **Landing ladder and log:** the ladder is the day's placement levels with mono counts set beside their names (17 px, Ink 2) and a 2 px share line in Shoal, magenta when lit; the log is hour marks in mono, numbered entries, dateline, headline and tag line.
 
 ### Motion
 
-Motion happens only when live data arrives or the user acts. Nothing loops at rest, and `prefers-reduced-motion: reduce` removes every animation and transition (and rolling counts set instantly).
-- **Arrival:** a new report unrolls from the left in magenta (.9 s) then settles; its place ripples once on the map in magenta (1.6 s, two rings); the Live dot pulses once when a refresh brought new reports.
-- **Reheat:** a new time range or filter eases the heat layer in from faint and blurred (.7 s).
-- **Rolling counts:** numbers tween to their new value over 600 ms with ease-out; instant under reduced motion.
-- **Drop:** popovers, the type grid, date picker and popups drop in 8 px over about .22 s. The place headline unrolls down over .32 s on swap. The landing log unrolls in once, staggered 28 ms per entry; share bars grow over .9 s; the status week columns grow over .6 s.
+Motion happens when live data arrives or the user acts. `prefers-reduced-motion: reduce` removes every animation and transition, and the ripple is not drawn.
+- **Arrival:** a new report's magenta wash fades over 2.4 s; its place ripples once in magenta (1.6 s, two rings); the Live dot pulses once.
+- **Reheat:** a new time range or filter eases the heat in from faint and blurred (.7 s).
+- **Rolling counts:** numbers tween to their new value over 600 ms with ease-out.
+- **Drop:** popovers, the type grid, the date picker and popups drop in 8 px over about .22 s; the place name settles in 4 px on swap; status bars grow over .6 s.
 - **Easing and timing:** one curve, cubic-bezier(.16, 1, .3, 1); hover and state changes .15 s.
-- **Loading only:** a thin yellow line slides along the bar's foot while a view loads, and a running source dot breathes while it runs. Both stop when the work does.
+- **Loading only:** a thin magenta line slides along the bar's foot while a view loads; a running source dot breathes. Both stop when the work does.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep yellow for the current thing: bar, focus, chosen control, place headline, lit item.
-- **Do** keep magenta for data that just arrived, and nothing else.
-- **Do** set headlines, place names and counts in the tarp voice (62%, 900, uppercase, word-spacing .12em) and reading text at normal width.
-- **Do** name every report's source and how it was placed; noisy sources stay labelled as such.
-- **Do** keep the 8 px cell, the three tonal layers and the one Lift shadow.
+- **Do** keep magenta for what just arrived and the place under the pointer.
+- **Do** make the chosen control chart white with deep-water text.
+- **Do** set every count, time and coordinate in the mono face.
+- **Do** keep the neatline at every width, even if only as a hairline frame.
+- **Do** keep panels over the map opaque, with the one Lift shadow.
+- **Do** name every report's source and how it was placed; strip markdown from feed titles before showing them.
 - **Do** honour `prefers-reduced-motion`.
 
 ### Don't:
-- **Don't** use yellow or magenta as a topic or decoration colour.
-- **Don't** add glow, halos or a second display face.
+- **Don't** bring back process yellow on navy or extra-condensed black caps.
+- **Don't** use magenta as a topic or decoration colour.
+- **Don't** soften the depth tints into a gradient or reorder the six bands.
+- **Don't** let colour alone carry a topic, evidence level or status; pair it with a name, a shape or words.
 - **Don't** add any motion that runs without new data or a user action.
-- **Don't** soften the band ramp into a gradient or reorder the six bands.
-- **Don't** let colour alone carry evidence level or status; pair it with a shape or words.
