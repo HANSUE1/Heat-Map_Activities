@@ -100,6 +100,7 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_cat_ev_time ON events (category, evidence, event_time);
 CREATE INDEX IF NOT EXISTS events_time ON events (event_time);  -- MIN/MAX and newest-first without a full scan
+CREATE INDEX IF NOT EXISTS events_source_time ON events (source, event_time);  -- newest(): the collector asks every 30 s
 CREATE INDEX IF NOT EXISTS events_seen ON events (seen_at);  -- the rows one pull added, for its delay
 CREATE INDEX IF NOT EXISTS events_story ON events (story);  -- how many sources carry each listed report
 -- history months already fetched per source ('2005-01'), so a backfill never downloads a month twice
