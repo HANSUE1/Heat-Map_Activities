@@ -130,7 +130,7 @@ def place_of(title, summary):
     return locate(f"{title}. {summary}")
 
 
-def unplaced(source, link, title, summary):
+def unplaced(link, title, summary):
     """Where a headline that names no place goes (see NATIONWIDE above): the Nationwide shelf, or nowhere (None)."""
     text = f"{title} {summary}"
     if OPINION.search(title) or OPINION_URL.search(link or ""):
@@ -156,7 +156,7 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
         # place past the cut moved ~20 reports back and forth between every pull and every start
         title, summary = title[:200], summary[:600]
         cat = word_category(f"{title} {summary}", NEWS_WORDS) or "news.other"  # every headline is kept; only unplaceable ones drop
-        loc = place_of(title, summary) or unplaced(source, link, title, summary)
+        loc = place_of(title, summary) or unplaced(link, title, summary)
         if not loc:
             continue
         yield {"source": source, "source_id": sid,
