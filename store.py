@@ -6,6 +6,7 @@ import statistics
 import time as time_module  # `time` is the datetime class here
 from datetime import date, datetime, time, timedelta, timezone
 
+import region
 from sources.keywords import NEWS_WORDS, word_category
 from sources.news import SOCIAL_OUTLETS, place_of, unplaced
 from sources.social import social_row
@@ -193,14 +194,18 @@ def replace_all(con):
             row = social_row(source, sid, cat, when, detail or title, url)
             loc = row and (row["lat"], row["lng"], row["located"], row["place"])
         else:
-            loc = place_of(title, detail) or unplaced(source, url, title, detail)
-        if not loc:
+            loc = place_of(title, detail) or unplaced(url, title, detail)
+        # as ingest.pull: a place outside the region (a post's map link abroad) goes, so a restart never keeps what a pull drops
+        if not loc or (loc[2] != "country" and not region.keep(loc[0], loc[1])):
             dropped.append((rowid,))
         elif tuple(loc) != tuple(was):
             moved.append((*loc, rowid))
     with con:
         con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
         con.executemany("UPDATE events SET lat = ?, lng = ?, located = ?, place = ?, story = NULL WHERE rowid = ?", moved)
+        # a dropped report may have been the first of its story: the rest are grouped again, else a new row that reuses
+        # the freed rowid would join a story it has nothing to do with
+        con.execute("UPDATE events SET story = NULL WHERE story NOT IN (SELECT rowid FROM events)")
         _group(con)  # a moved report joins the story at its new place
     return len(moved), len(dropped)
 
@@ -360,7 +365,10 @@ def parse_filters(qs):
         raise ValueError(f"unknown evidence: {bad}")
     # bbox = west,south,east,north. Leaflet can report longitudes past +-180 when the world wraps.
     # shortcut: clamps to one world copy, so a view straddling the antimeridian shows one side only.
-    w, s, e, n = (float(v) for v in one("bbox", "-180,-90,180,90").split(","))
+    try:
+        w, s, e, n = (float(v) for v in one("bbox", "-180,-90,180,90").split(","))
+    except ValueError:
+        raise ValueError("bbox must be west,south,east,north") from None
     bbox = (max(w, -180.0), max(s, -90.0), min(e, 180.0), min(n, 90.0))
     zoom = min(max(int(one("zoom", "2")), 0), 20)
     hours = int(one("hours", "0"))  # 24: only the last 24 hours of the days asked for, not "today since midnight"
