@@ -7,6 +7,9 @@ import os
 REGION = "PH"
 # PAGASA's PAR, (lng, lat) corners: 5N 115E, 15N 115E, 21N 120E, 25N 120E, 25N 135E, 5N 135E
 PAR = [(115, 5), (115, 15), (120, 21), (120, 25), (135, 25), (135, 5)]
+# Tawi-Tawi's southern islands (Sitangkai, Sibutu, Simunul) lie south of PAR's 5N edge and are too small for the 1:50m
+# borders: without this box every report there was dropped. Sabah's coast is west of 119E, so no foreign land falls in it.
+SOUTH_SULU = [(119.2, 4.4), (119.2, 5), (120.3, 5), (120.3, 4.4)]
 COUNTRIES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "countries.geojson")
 LAT_BOX, LNG_BOX = (4, 25.5), (114.5, 135.5)  # PAR and the Philippines' land: nothing outside it is kept
 
@@ -57,7 +60,7 @@ def keep(lat, lng):
     land = country_at(lat, lng)
     if land is not None:
         return land == REGION
-    if not _inside(lng, lat, PAR):
+    if not (_inside(lng, lat, PAR) or _inside(lng, lat, SOUTH_SULU)):
         return False
     # at sea on the 1:50m borders; a neighbour's coastal town (Sandakan, Kota Kinabalu) lands here too, so a sea point
     # with foreign land within 0.1 degree (about 11 km) belongs to that country
