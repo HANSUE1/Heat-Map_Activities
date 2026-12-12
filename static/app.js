@@ -261,7 +261,7 @@ $('heat-strength').addEventListener('input', e => heat.setOptions({ max: 1.2 * 2
 // ---- time range. The date inputs are days in this browser's time zone; the server is told the offset.
 // days: 1, 7, 30, 'all', or 'custom' (the date inputs show only for custom).
 // 1 is the last 24 hours: yesterday and today, cut to 24 h by the server (hours=24), so it is never "since midnight".
-const startFor = (days, end) => day(new Date(end - Math.max(1, days - 1) * 864e5));
+const startFor = (days, end) => daysAgo(Math.max(1, days - 1), end);
 const rangeParams = () => {
   const q = { start: $('start').value, end: $('end').value, tz: tzParam() };
   const quick = document.querySelector('[data-days][aria-pressed="true"]');
@@ -345,7 +345,9 @@ const popupOpts = () => phone.matches
   ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 110], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
   : { autoPanPaddingTopLeft: [24, 24], autoPanPaddingBottomRight: [24, 24] };
 const shortTime = e => e.time_precision === 'exact' ? hhmm(e.event_time) : e.event_time.slice(5, 10).replace('-', '/');
-const keyOf = e => e.url || `${e.title}${e.lat}${e.lng}`;
+// one row per report: the URL merges a GDELT article coded as several events, but official feeds share one URL across
+// many events (every FIRMS hotspot, a volcano's weekly GVP reports), so they key on their own ids
+const keyOf = e => e.evidence === 'official' ? `${e.source} ${e.source_id}` : e.url || `${e.title}${e.lat}${e.lng}`;
 let shownKeys = new Set(), shownNewest = '', placeCounts = new Map();
 // a report that just arrived ripples once on its place (app.css .ripple), then the marker goes
 const ripple = at => { const m = L.marker(at, { pane: 'lamp', interactive: false, keyboard: false,
@@ -597,7 +599,7 @@ const delayText = m => m < 120 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} 
 
 function showHistory() {
   const box = $('history'), start = $('start').value;
-  const old = Boolean(start) && start < day(new Date(Date.now() - 30 * 864e5));
+  const old = Boolean(start) && start < daysAgo(30);
   box.hidden = !old;
   if (!old) return;
   const h = status && status.history;
@@ -682,7 +684,7 @@ function buildLayers(m) {
   $('cats').append(el('div', { className: 'grid-row grid-heads', ariaHidden: 'true' }, el('span'),
                       ...evidence.map(v => el('span', { title: v.label }, evMark(v.id)))));
   for (const t of topics) {
-    // crime has 14 types: start it folded
+    // crime has the most types: start it folded
     const box = el('details', { className: 'group', open: t.id !== 'crime' });
     box.dataset.topic = t.id;
     const dot = el('span', { className: 'dot' });
@@ -892,7 +894,7 @@ async function countryStatus(f) {
     const m = await getJSON(`/api/meta?${new URLSearchParams({ tz: tzParam() })}`);
     const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot');
     const bbox = [f.box.w, f.box.s, f.box.e, f.box.n].join(','), now = new Date();
-    const days = [...Array(7)].map((_, i) => day(new Date(now - (6 - i) * 864e5)));
+    const days = [...Array(7)].map((_, i) => daysAgo(6 - i, now));
     // the 12 answers repeat most cells, and a border test walks every ring: test each cell once
     const known = new Map();
     const within = (lat, lng) => { const k = `${lat},${lng}`; if (!known.has(k)) known.set(k, Places.contains(f, lng, lat)); return known.get(k); };
