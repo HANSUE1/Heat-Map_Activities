@@ -8,6 +8,7 @@ GET /api/status                                every feed's last pull, and histo
 """
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -20,6 +21,7 @@ from collector import Collector
 COLLECTOR = None  # set in __main__; None when started with --no-collect
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}  # the server listens on loopback only (see __main__)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -27,6 +29,11 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=STATIC, **k)
 
     def do_GET(self):
+        # Any web page open in the browser can send requests here. One from another site (a hidden <img>) could queue a
+        # century of history downloads; one through a rebound DNS name (Host: evil.example) could read the API. Refused.
+        host = re.sub(r":\d+$", "", self.headers.get("Host") or "").lower()
+        if host not in LOCAL_HOSTS or self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return self._json({"error": "forbidden: open the map from this machine"}, 403)
         u = urlparse(self.path)
         if u.path == "/api/status":
             return self._json(COLLECTOR.status() if COLLECTOR else {"collecting": False})
