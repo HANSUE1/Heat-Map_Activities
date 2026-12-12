@@ -17,8 +17,11 @@ python server.py     # open http://localhost:8000
   at a report lights its place on the map.
 
 The area kept is set in `region.py`: Philippine land, plus the sea inside PAGASA's Philippine Area of Responsibility
-(PAR), without other countries' land (southern Taiwan and northern Sabah fall inside PAR). Every pull drops reports
-outside it.
+(PAR) and Tawi-Tawi's islands just south of it, without other countries' land (southern Taiwan and northern Sabah fall
+inside PAR). Every pull drops reports outside it, and so does the re-placing at each server start.
+
+The server answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]` and refuses cross-site requests, so
+another web page open in the browser cannot read the API or queue history downloads.
 
 ## Collection
 
