@@ -133,10 +133,11 @@ body:has(#panel.loading) #progress { visibility: visible; }
 /* side labels: centre the box on its parallel, then turn it about that centre, so the label sits on its latitude */
 .edge[data-edge="w"] span { left: 9px; transform: translate(-50%, -50%) rotate(-90deg); }
 .edge[data-edge="e"] span { left: 11px; transform: translate(-50%, -50%) rotate(90deg); }
-.edge i { position: absolute; background: var(--lamp); }                         /* the pointer's tick */
-.edge[data-edge="n"] i, .edge[data-edge="s"] i { top: 0; bottom: 0; width: 2px; margin-left: -1px; }
-.edge[data-edge="w"] i, .edge[data-edge="e"] i { left: 0; right: 0; height: 2px; margin-top: -1px; }
-.edge .fix { z-index: 1; padding: 0 6px; background: var(--chart); color: var(--lamp); font-weight: 600; }
+/* the pointer's tick and fix, placed by transform from app.js on their own layers: a pointer move repaints nothing */
+.edge i { position: absolute; background: var(--lamp); will-change: transform; }
+.edge[data-edge="n"] i, .edge[data-edge="s"] i { left: 0; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+.edge[data-edge="w"] i, .edge[data-edge="e"] i { top: 0; left: 0; right: 0; height: 2px; margin-top: -1px; }
+.edge .fix { z-index: 1; left: 0; padding: 0 6px; background: var(--chart); color: var(--lamp); font-weight: 600; will-change: transform; }
 
 /* the title block: the place in view and its conditions, in the chart's corner */
 .title-block { --lvl: var(--ink-3); position: absolute; z-index: 900; left: calc(var(--edge) + var(--gap)); top: calc(var(--edge) + var(--gap));
