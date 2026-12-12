@@ -4,7 +4,10 @@
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const css = getComputedStyle(document.documentElement);
-const token = name => css.getPropertyValue(name).trim();
+// cached: the tokens never change at runtime, and reading computed style after a DOM change forces a full style
+// recalc. Uncached, building the 100-row report list recalculated the page once per row (~400 ms a redraw).
+const tokens = new Map();
+const token = name => { if (!tokens.has(name)) tokens.set(name, css.getPropertyValue(name).trim()); return tokens.get(name); };
 
 // the six heat bands (base.css --b1..--b6), and leaflet.heat's gradient drawing them as hard steps, not a blend
 const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));
