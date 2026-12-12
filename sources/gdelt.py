@@ -2,7 +2,6 @@
 import csv
 import io
 import re
-import urllib.error
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -107,7 +106,7 @@ GDELT_FEEDS = (("lastupdate.txt", ".export.CSV.zip"), ("lastupdate-translation.t
 def _gdelt_file(name, base=GDELT, cols=GDELT2):
     try:
         z = zipfile.ZipFile(io.BytesIO(get(base + name)))
-    except (urllib.error.HTTPError, zipfile.BadZipFile):
+    except (OSError, zipfile.BadZipFile):  # OSError: a 404, and a timeout or reset that outlived get()'s retries
         return []  # GDELT occasionally skips a 15-min slot or serves a truncated file; one must not sink the other 671
     text = io.TextIOWrapper(z.open(z.namelist()[0]), "utf-8", errors="replace")
     rows = (parse_gdelt_row(r, cols) for r in csv.reader(text, delimiter="\t") if len(r) > cols["url"])
