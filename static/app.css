@@ -117,7 +117,8 @@ body:has(#panel.loading) #progress { visibility: visible; }
 /* place names fade out at the frame, so none sits on the neatline (over tiles, heat and names; under dots, 600) */
 #map::after { content: ""; position: absolute; inset: 0; z-index: 460; pointer-events: none; box-shadow: inset 0 0 14px 8px var(--chart); }
 /* the neatline: alternating degree bars along each edge, degrees and minutes beside them, the pointer's fix in magenta */
-.edge { position: absolute; overflow: hidden; color: var(--ink-3); font: 10.5px/1 var(--mono); pointer-events: none; }
+/* contain: the fix's text changes on every pointer move; containment keeps that relayout inside the edge */
+.edge { position: absolute; overflow: hidden; contain: strict; color: var(--ink-3); font: 10.5px/1 var(--mono); pointer-events: none; }
 .edge[data-edge="n"] { top: 0; left: var(--edge); right: var(--edge); height: var(--edge); }
 .edge[data-edge="s"] { bottom: 0; left: var(--edge); right: var(--edge); height: var(--edge); }
 .edge[data-edge="w"] { left: 0; top: var(--edge); bottom: var(--edge); width: var(--edge); }
