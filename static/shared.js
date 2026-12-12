@@ -12,6 +12,8 @@ const BAND_GRADIENT = Object.fromEntries(BANDS.flatMap((c, i) => [[i / BANDS.len
 
 // times: the store writes UTC 'YYYY-MM-DD HH:MM:SS'; the date filters are calendar days in this browser's time zone
 const day = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+// the local day n calendar days before `from`: counted in days, not 24 h steps, which skip or repeat a day across DST
+const daysAgo = (n, from = new Date()) => { const d = new Date(from); d.setDate(d.getDate() - n); return day(d); };
 const utc = t => new Date(t.replace(' ', 'T') + 'Z');
 const tzParam = () => String(new Date().getTimezoneOffset());
 const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
