@@ -394,6 +394,20 @@ class Social(unittest.TestCase):
                           ("tondo", "Tondo, Manila", "name")])
         self.assertEqual(store.replace_all(con), (0, 0))  # a second start finds nothing to change
 
+    def test_a_restart_drops_what_a_pull_would_and_regroups_orphaned_stories(self):
+        con = store.connect(":memory:")
+        post = lambda sid, text, t="2026-12-10 10:00:00": {
+            "source": "bluesky", "source_id": sid, "category": "disaster.flood", "event_time": t, "time_kind": "posted",
+            "lat": 14.6, "lng": 120.98, "located": "name", "place": "Manila", "title": text}
+        store.upsert(con, [post("abroad", "Flood in Manila Philippines https://maps.google.com/?q=48.85,2.35")])
+        store.upsert(con, [post("head", "Flood in Manila Philippines today", "2026-12-10 09:00:00"),
+                           post("tail", "Flood in Manila Philippines today again")])
+        head, tail = con.execute("SELECT rowid, story FROM events WHERE source_id IN ('head', 'tail') ORDER BY 1").fetchall()
+        self.assertEqual(tail[1], head[0])  # one story, led by the first report
+        con.execute("UPDATE events SET title = 'nothing here' WHERE source_id = 'head'")  # a rule change drops the head
+        self.assertEqual(store.replace_all(con)[1], 2)  # the map link abroad goes too, as region.keep in a pull drops it
+        self.assertEqual(con.execute("SELECT source_id, story = rowid FROM events").fetchall(), [("tail", 1)])
+
     def test_a_pull_places_from_the_stored_text_so_a_restart_moves_nothing(self):
         long = "x " * 400  # Manila comes after the 600 characters stored: neither the pull nor the re-scan may use it
         rss = (f"<rss><item><title>Flood hits town</title><link>https://x.ph/1</link><description>{long}Manila"
@@ -565,7 +579,9 @@ class History(unittest.TestCase):
         import region
         for name, (lat, lng), want in [("Manila", (14.6, 121.0), True), ("Philippine Sea", (15, 125), True),
                                        ("Jolo, south of PAR", (6.05, 121.0), True), ("far outside the region", (48.85, 2.35), False),
-                                       ("Kaohsiung, inside PAR", (22.6, 120.3), False), ("Sandakan, coast on 1:50m", (5.84, 118.12), False)]:
+                                       ("Kaohsiung, inside PAR", (22.6, 120.3), False), ("Sandakan, coast on 1:50m", (5.84, 118.12), False),
+                                       ("Sitangkai, south of PAR, off the 1:50m land", (4.66115, 119.39647), True),
+                                       ("Semporna, Sabah", (4.479, 118.611), False)]:
             self.assertEqual(region.keep(lat, lng), want, name)
         con = store.connect(":memory:")
         base = {"source": "usgs", "category": "disaster.earthquake", "event_time": "2026-11-30 01:00:00"}
@@ -889,3 +905,30 @@ class Store(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Server(unittest.TestCase):
+    def test_requests_from_other_sites_and_hosts_are_refused(self):
+        import http.client
+        import server
+        from http.server import ThreadingHTTPServer
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        port = httpd.server_address[1]
+
+        def status(headers):
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            c.request("GET", "/api/status", headers=headers)
+            r = c.getresponse()
+            r.read()
+            c.close()
+            return r.status
+        try:
+            self.assertEqual(status({}), 200)
+            self.assertEqual(status({"Host": f"localhost:{port}", "Sec-Fetch-Site": "same-origin"}), 200)
+            self.assertEqual(status({"Host": f"[::1]:{port}"}), 200)
+            self.assertEqual(status({"Host": f"localhost:{port}", "Sec-Fetch-Site": "cross-site"}), 403)
+            self.assertEqual(status({"Host": f"evil.example:{port}"}), 403)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
