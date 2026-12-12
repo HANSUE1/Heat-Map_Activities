@@ -64,6 +64,9 @@ L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Dark_Gray_Reference', pane: '
 $('scale').querySelector('.scale-bands').append(...BANDS.map(c => { const i = el('i'); i.style.background = c; return i; }));
 // maxZoom 0 turns off leaflet.heat's zoom scaling: the server already aggregates per zoom.
 // max 1.2: a typical cell scores ~0.2 of the busiest one; overlaps add up so dense clusters reach the top band.
+// simpleheat reads the whole canvas back (getImageData) on every redraw: a CPU-backed canvas makes that readback cheap
+const simpleheatGPU = window.simpleheat;
+window.simpleheat = canvas => { canvas.getContext('2d', { willReadFrequently: true }); return simpleheatGPU(canvas); };
 const heat = L.heatLayer([], { radius: 16, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient: BAND_GRADIENT }).addTo(map);
 const points = L.layerGroup().addTo(map);
 
@@ -114,15 +117,21 @@ function neatline() {
 }
 let neatFrame = 0;
 map.on('move zoom resize', () => { cancelAnimationFrame(neatFrame); neatFrame = requestAnimationFrame(neatline); });
-map.on('mousemove', ev => {
-  const { x, y } = ev.containerPoint;
-  for (const k of ['n', 's']) { edges[k].tick.hidden = false; edges[k].tick.style.left = `${x}px`; }
-  for (const k of ['w', 'e']) { edges[k].tick.hidden = false; edges[k].tick.style.top = `${y}px`; }
+// at most once a frame, and by transform: the ticks and fix ride their own layers, so a pointer move repaints nothing
+let fixFrame = 0, fixAt = null;
+function showFix() {
+  const { containerPoint: { x, y }, latlng } = fixAt;
+  for (const k of ['n', 's']) { edges[k].tick.hidden = false; edges[k].tick.style.transform = `translateX(${x}px)`; }
+  for (const k of ['w', 'e']) { edges[k].tick.hidden = false; edges[k].tick.style.transform = `translateY(${y}px)`; }
   fixLabel.hidden = false;
-  fixLabel.style.left = `${Math.max(90, Math.min(map.getSize().x - 90, x))}px`;
-  fixLabel.textContent = `${dm(ev.latlng.lat, 'N', 'S', 1)}  ${dm(ev.latlng.lng, 'E', 'W', 1)}`;
+  fixLabel.style.transform = `translateX(calc(${Math.max(90, Math.min(map.getSize().x - 90, x))}px - 50%))`;
+  fixLabel.textContent = `${dm(latlng.lat, 'N', 'S', 1)}  ${dm(latlng.lng, 'E', 'W', 1)}`;
+}
+map.on('mousemove', ev => { fixAt = ev; if (!fixFrame) fixFrame = requestAnimationFrame(() => { fixFrame = 0; showFix(); }); });
+map.on('mouseout', () => {
+  cancelAnimationFrame(fixFrame); fixFrame = 0;
+  for (const k in edges) edges[k].tick.hidden = true; fixLabel.hidden = true;
 });
-map.on('mouseout', () => { for (const k in edges) edges[k].tick.hidden = true; fixLabel.hidden = true; });
 
 // ---- the lamp: the report under the eye lights its place on the chart, and everything else on the map dims a step
 map.createPane('lamp').style.zIndex = 430;  // over the heat, under the place names (450) and the dots and bubbles
@@ -348,7 +357,7 @@ const shortTime = e => e.time_precision === 'exact' ? hhmm(e.event_time) : e.eve
 // one row per report: the URL merges a GDELT article coded as several events, but official feeds share one URL across
 // many events (every FIRMS hotspot, a volcano's weekly GVP reports), so they key on their own ids
 const keyOf = e => e.evidence === 'official' ? `${e.source} ${e.source_id}` : e.url || `${e.title}${e.lat}${e.lng}`;
-let shownKeys = new Set(), shownNewest = '', placeCounts = new Map();
+let shownKeys = new Set(), shownNewest = '', placeCounts = new Map(), shownSig = null;
 // a report that just arrived ripples once on its place (app.css .ripple), then the marker goes
 const ripple = at => { const m = L.marker(at, { pane: 'lamp', interactive: false, keyboard: false,
                                                icon: L.divIcon({ className: 'ripple', iconSize: [96, 96] }) }).addTo(map);
@@ -378,6 +387,11 @@ function renderReports(all, live) {
   });
   // NEW = arrived since the previous live refresh; a filter or map change starts a fresh baseline
   const isNew = e => live && !shownKeys.has(keyOf(e)) && e.event_time > shownNewest;
+  // a small pan or zoom often brings back the same reports: keep the rows (a rebuild is a full relayout). A live tick
+  // always rebuilds, so the rows' times stay current.
+  const sig = `${all.length >= 1000}\n${evs.map(keyOf).join('\n')}`;
+  if (!live && sig === shownSig) return;
+  shownSig = sig;
   const list = $('reports');
   let arrived = false;
   list.replaceChildren();
@@ -400,7 +414,7 @@ function renderReports(all, live) {
   shownKeys = new Set(evs.map(keyOf));
   shownNewest = evs.length ? evs[0].event_time : shownNewest;
   focusTopic(focused);
-  guide();
+  cancelAnimationFrame(guideFrame); guideFrame = requestAnimationFrame(guide);  // measured with the frame's own layout, not a forced one
 }
 
 // One report in a list: dateline and type, the headline, then time, sourcing and tags. A placed report lights its place
