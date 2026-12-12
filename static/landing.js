@@ -7,7 +7,7 @@ const EV = { official: 'Official', headline: 'Headline', coded: 'Coded', social:
 const LOG_SHOWN = 24, NAT_SHOWN = 8;
 const LOG_REST = $('log-rest').textContent;
 // the last 24 hours, taken again at every refresh so the page keeps following the clock
-const lastDay = () => ({ start: day(new Date(Date.now() - 864e5)), end: day(new Date()), tz: tzParam(), hours: '24' });
+const lastDay = () => ({ start: daysAgo(1), end: day(new Date()), tz: tzParam(), hours: '24' });
 
 const ago = e => { const m = Math.round((utc(e.event_time) - Date.now()) / 6e4);
                    return Math.abs(m) < 60 ? rel.format(m, 'minute') : rel.format(Math.round(m / 60), 'hour'); };
