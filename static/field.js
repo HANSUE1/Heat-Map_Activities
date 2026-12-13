@@ -93,9 +93,9 @@ const Field = (() => {
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.drawImage(base, 0, 0, W, H);
     const gs = groups(), on = gs.find(g => g.ns.includes(lit));
-    if (on) {  // the lamp: a warm pool under the lit place
+    if (on) {  // the lamp: a magenta wash under the lit place, as on the map (app.css .lamp)
       const pool = ctx.createRadialGradient(on.x, on.y, 0, on.x, on.y, 90);
-      pool.addColorStop(0, 'rgba(255,236,150,.3)'); pool.addColorStop(.4, 'rgba(255,210,31,.1)'); pool.addColorStop(1, 'rgba(255,210,31,0)');
+      pool.addColorStop(0, 'rgba(233,85,159,.32)'); pool.addColorStop(.4, 'rgba(233,85,159,.12)'); pool.addColorStop(1, 'rgba(233,85,159,0)');
       ctx.fillStyle = pool; ctx.fillRect(on.x - 90, on.y - 90, 180, 180);
     }
     ctx.font = MONO; ctx.textBaseline = 'middle';
