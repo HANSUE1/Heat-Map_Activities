@@ -28,12 +28,22 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=STATIC, **k)
 
-    def do_GET(self):
+    def _refused(self):
         # Any web page open in the browser can send requests here. One from another site (a hidden <img>) could queue a
         # century of history downloads; one through a rebound DNS name (Host: evil.example) could read the API. Refused.
         host = re.sub(r":\d+$", "", self.headers.get("Host") or "").lower()
         if host not in LOCAL_HOSTS or self.headers.get("Sec-Fetch-Site") == "cross-site":
-            return self._json({"error": "forbidden: open the map from this machine"}, 403)
+            self._json({"error": "forbidden: open the map from this machine"}, 403)
+            return True
+        return False
+
+    def do_HEAD(self):
+        if not self._refused():
+            super().do_HEAD()
+
+    def do_GET(self):
+        if self._refused():
+            return
         u = urlparse(self.path)
         if u.path == "/api/status":
             return self._json(COLLECTOR.status() if COLLECTOR else {"collecting": False})
