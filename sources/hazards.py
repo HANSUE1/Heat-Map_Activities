@@ -123,9 +123,9 @@ GDACS_NS = {"gdacs": "http://www.gdacs.org", "geo": "http://www.w3.org/2003/01/g
 
 def parse_gdacs_rss(xml):
     for it in ET.fromstring(xml).iter("item"):
-        f = lambda path: it.findtext(path, namespaces=GDACS_NS)
+        f = lambda path, it=it: it.findtext(path, namespaces=GDACS_NS)
         cat, lat, lng = GDACS_CATS.get(f("gdacs:eventtype")), f("geo:Point/geo:lat"), f("geo:Point/geo:long")
-        if not cat or not lat or not lng:
+        if not cat or not lat or not lng or not f("gdacs:fromdate"):  # an item with no start date must not sink the feed
             continue
         start = parsedate_to_datetime(f("gdacs:fromdate"))
         when, precision = timed(start, date_only(start, cat))
