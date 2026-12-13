@@ -45,7 +45,7 @@ def philippine(text, place):
     if NATIONAL.search(text):
         return True
     town = gazetteer().get("manila" if place.endswith(", Manila") else place.lower())  # a district is Manila (places.DISTRICTS)
-    return not FOREIGN.search(text) and bool(town) and town[0] >= BIG_CITY
+    return bool(town) and town[0] >= BIG_CITY
 
 
 def social_row(source, sid, cat, when, text, url, raw="", author=None):
