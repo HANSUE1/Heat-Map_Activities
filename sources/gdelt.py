@@ -63,6 +63,15 @@ GDELT2 = {"geo": 51, "place": 52, "lat": 56, "lng": 57, "time": 59, "url": 60, "
 # shortcut: history keeps events covered by 10+ articles only, else one day adds ~30k rows; lower it if you want more
 GDELT1 = {"geo": 49, "place": 50, "lat": 53, "lng": 54, "time": 56, "url": 57, "fmt": "%Y%m%d", "min_articles": 10}
 LOOKBACK_DAYS = 7  # an article about something older than this is a look back, not a current event
+# Villages GDELT's geocoder finds in national words: "Philippine" (Benguet) for the adjective, "Malaca" (Pangasinan) for
+# Malacañang. Measured on the store of 13 Dec 2026: 119 of 536 GDELT rows, two false hotspots of national news.
+FALSE_PLACES = ("Philippine,", "Malaca,")
+
+
+def misplaced(place):
+    """True for a GDELT place that is not a real Philippine spot: a false village above, or another country's land or
+    sea that falls inside the region box (Labuan, "South China Sea, Brunei" at PAR's corner)."""
+    return not (place or "").endswith(", Philippines") or place.startswith(FALSE_PLACES)
 
 
 def parse_gdelt_row(r, c=GDELT2):
@@ -71,7 +80,7 @@ def parse_gdelt_row(r, c=GDELT2):
     # ActionGeo_Type 0 = none, 1 = country centroid: drop, they pile into fake national hotspots.
     # IsRootEvent 0: a side event coded from a later paragraph, where most miscoding happens.
     if (not cat or r[c["geo"]] in ("0", "1") or not r[c["lat"]] or not r[c["lng"]] or r[25] == "0"
-            or int(r[33] or 0) < c["min_articles"]):
+            or int(r[33] or 0) < c["min_articles"] or misplaced(r[c["place"]])):
         return None
     added = datetime.strptime(r[c["time"]], c["fmt"]).replace(tzinfo=timezone.utc)
     happened = datetime.strptime(r[1], "%Y%m%d").replace(tzinfo=timezone.utc)
