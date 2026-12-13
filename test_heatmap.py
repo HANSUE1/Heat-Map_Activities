@@ -31,6 +31,20 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(geo_type="1")))
         self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(lat="")))
 
+    def test_gdelt_drops_villages_found_in_national_words_and_foreign_places(self):
+        at = lambda place: gdelt.parse_gdelt_row([*gdelt_row()[:52], place, *gdelt_row()[53:]])
+        for place in ("Philippine, Benguet, Philippines", "Malaca, Pangasinan, Philippines", "Labuan, Labuan, Malaysia",
+                      "South China Sea, Brunei (general), Brunei", ""):
+            self.assertIsNone(at(place), place)
+        self.assertEqual(at("Davao City, Davao City, Philippines")["place"], "Davao City, Davao City, Philippines")
+        con = store.connect(":memory:")  # stored before the rule: a restart drops them, as a pull would
+        row = {"source": "gdelt", "category": "crime.arrest", "event_time": "2026-12-13 10:00:00", "lat": 16.45, "lng": 120.55}
+        store.upsert(con, [row | {"source_id": "1", "place": "Philippine, Benguet, Philippines"},
+                           row | {"source_id": "2", "place": "Baguio, Benguet, Philippines"}])
+        self.assertEqual(store.replace_all(con), (0, 1))
+        self.assertEqual(con.execute("SELECT source_id FROM events").fetchall(), [("2",)])
+        con.close()
+
     def test_gdelt_splits_assault_and_takes_arrests(self):
         cat = lambda root, code: gdelt.parse_gdelt_row(gdelt_row(root=root) if code is None else
                                                         [*gdelt_row(root=root)[:26], code, *gdelt_row(root=root)[27:]])["category"]
@@ -676,13 +690,13 @@ class History(unittest.TestCase):
 
     def test_gdelt_v1_row_needs_articles(self):
         r = [""] * 58
-        r[0], r[1], r[26], r[28], r[33], r[49], r[50], r[53], r[54] = "9", "20150301", "141", "14", "12", "4", "Kyiv", "50.4", "30.5"
+        r[0], r[1], r[26], r[28], r[33], r[49], r[50], r[53], r[54] = "9", "20150301", "141", "14", "12", "4", "Davao, Davao City, Philippines", "7.07", "125.6"
         r[25], r[32], r[56] = "1", "4", "20150301"
-        r[57] = "https://example.com/news/thousands-march-in-kyiv-today"
+        r[57] = "https://example.com/news/thousands-march-in-davao-today"
         e = gdelt.parse_gdelt_row(r, gdelt.GDELT1)
         self.assertEqual((e["category"], e["event_time"], e["time_precision"], e["time_kind"], e["lat"], e["title"]),
-                         ("unrest.protest", "2015-03-01 12:00:00", "day", "reported", 50.4, "Thousands march in kyiv today"))
-        self.assertEqual((e["place"], e["severity"]), ("Kyiv", "12 articles, 4 sources"))
+                         ("unrest.protest", "2015-03-01 12:00:00", "day", "reported", 7.07, "Thousands march in davao today"))
+        self.assertEqual((e["place"], e["severity"]), ("Davao, Davao City, Philippines", "12 articles, 4 sources"))
         r[1] = "20100101"  # an article looking back at 2010: not a current event
         self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
         r[1], r[33] = "20150301", "3"
@@ -903,9 +917,6 @@ class Store(unittest.TestCase):
         self.assertEqual(date.fromisoformat(m["last"][:10]), date(2026, 11, 21))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class Server(unittest.TestCase):
     def test_requests_from_other_sites_and_hosts_are_refused(self):
@@ -932,3 +943,7 @@ class Server(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()
