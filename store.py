@@ -7,6 +7,7 @@ import time as time_module  # `time` is the datetime class here
 from datetime import date, datetime, time, timedelta, timezone
 
 import region
+from sources.gdelt import misplaced
 from sources.keywords import NEWS_WORDS, word_category
 from sources.news import SOCIAL_OUTLETS, place_of, unplaced
 from sources.social import social_row
@@ -200,6 +201,8 @@ def replace_all(con):
             dropped.append((rowid,))
         elif tuple(loc) != tuple(was):
             moved.append((*loc, rowid))
+    # GDELT keeps its own points, except those a pull now drops (a village found in a national word, a foreign place)
+    dropped += [(i,) for i, place in con.execute("SELECT rowid, place FROM events WHERE source = 'gdelt'") if misplaced(place)]
     with con:
         con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
         con.executemany("UPDATE events SET lat = ?, lng = ?, located = ?, place = ?, story = NULL WHERE rowid = ?", moved)
