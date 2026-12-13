@@ -184,7 +184,8 @@ def replace_all(con):
     """Every report placed from its own words (headlines, posts) is placed again with today's rules, so a fix to the
     gazetteer or the filters reaches the stored reports too: server.py runs it at each start. One that names no place
     goes on the Nationwide shelf (located 'country', never drawn); one a pull would now drop (world news, opinion, a
-    foreign post) goes. Points from a source's own coordinates (agencies, GDELT) are kept. Returns (moved, dropped)."""
+    foreign post) goes. Points from a source's own coordinates (agencies, GDELT) are kept, except GDELT places a pull now
+    drops (gdelt.misplaced). Returns (moved, dropped)."""
     rows = con.execute("SELECT rowid, source, source_id, category, evidence, event_time, url, title, detail, lat, lng, "
                        "located, place FROM events WHERE (evidence = 'headline' AND located != 'point') "
                        "OR (evidence = 'social' AND located IN ('name', 'area'))").fetchall()
