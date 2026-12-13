@@ -46,11 +46,14 @@ L.Map.include({
 // The Philippines and its waters (region.py's area, with a margin): panning stops at the edges, and the map never
 // zooms out past the level where the whole area fits.
 const AREA = L.latLngBounds([0, 110], [28, 140]);
-const map = L.map('map', { zoomControl: false, preferCanvas: true, maxBounds: AREA, maxBoundsViscosity: 1 });
+// zoomSnap .5: the docked title and legend strips leave the chart too short for the islands at zoom 6, and zoom 5 left
+// half the frame to China
+const map = L.map('map', { zoomControl: false, preferCanvas: true, maxBounds: AREA, maxBoundsViscosity: 1, zoomSnap: .5 });
 map.fitBounds([[4.5, 116.5], [21, 127]]);
 const fitArea = () => map.setMinZoom(map.getBoundsZoom(AREA));
 fitArea();
 map.on('resize', fitArea);
+new ResizeObserver(() => map.invalidateSize()).observe($('map'));  // the docked strips change height as fonts load
 L.control.zoom({ position: 'topright' }).addTo(map);
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community';
@@ -348,10 +351,10 @@ function popup(e) {
   return div;
 }
 
-// popups open clear of what covers the map: on desktop the rail and the reports sit beside it; on phones the filter
-// strip and the reports sheet float over it
+// popups open clear of what covers the map: on desktop the rail and the reports sit beside it; on phones the reports
+// sheet floats over its foot
 const popupOpts = () => phone.matches
-  ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 110], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
+  ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 10], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
   : { autoPanPaddingTopLeft: [24, 24], autoPanPaddingBottomRight: [24, 24] };
 const shortTime = e => e.time_precision === 'exact' ? hhmm(e.event_time) : e.event_time.slice(5, 10).replace('-', '/');
 // one row per report: the URL merges a GDELT article coded as several events, but official feeds share one URL across
@@ -375,16 +378,19 @@ function announce(e) {
   const n = e && placeCounts.get(dateline(e));
   $('place-count').replaceChildren(...(n ? [el('b', { textContent: n }), n === 1 ? 'report here in this list' : 'reports here in this list'] : []));
 }
-function renderReports(all, live) {
-  // one row per story (the server groups outlets carrying the same report), and GDELT often codes one article as
-  // several events: list it once
+// one per story (the server groups outlets carrying the same report), and GDELT often codes one article as several
+// events: listed and drawn once, as the heat counts it
+function perStory(all) {
   const seen = new Set();
-  const evs = all.filter(e => {
+  return all.filter(e => {
     const k = keyOf(e), s = e.story ?? k;
     const fresh = !seen.has(k) && !seen.has(s);
     seen.add(k).add(s);
     return fresh;
   });
+}
+function renderReports(all, live) {
+  const evs = perStory(all);
   // NEW = arrived since the previous live refresh; a filter or map change starts a fresh baseline
   const isNew = e => live && !shownKeys.has(keyOf(e)) && e.event_time > shownNewest;
   // a small pan or zoom often brings back the same reports: keep the rows (a rebuild is a full relayout). A live tick
@@ -431,11 +437,11 @@ function reportRow(e, fresh = false) {
   if (fresh) slug.prepend(el('span', { className: 'tag new', textContent: 'New' }));
   if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
   if (e.sources > 1) line.append(el('span', { className: 'tag', textContent: `${e.sources} sources`, title: 'Outlets, posters or feeds carrying this story' }));
-  if (APPROX[e.located]) line.append(el('span', { className: 'tag', textContent: APPROX[e.located], title: LOCATED[e.located] }));
+  if (APPROX[e.located]) line.append(el('span', { className: 'tag quiet', textContent: APPROX[e.located], title: LOCATED[e.located] }));
   const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: plain(e.title) || labels[e.category] }), line);
+  const li = el('li', {}, b);
+  li.dataset.topic = topicOf(e.category);
   if (e.located === 'country') {
-    const li = el('li', {}, b);
-    li.dataset.topic = topicOf(e.category);
     b.setAttribute('aria-expanded', 'false');
     b.addEventListener('click', () => {
       const open = b.getAttribute('aria-expanded') !== 'true';
@@ -455,8 +461,6 @@ function reportRow(e, fresh = false) {
     map.once('moveend', () => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map));
     map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10));
   });
-  const li = el('li', {}, b);
-  li.dataset.topic = topicOf(e.category);
   return li;
 }
 
@@ -528,13 +532,14 @@ async function load(live = false) {
     renderReports(found, live);
     points.clearLayers();
     const ringed = new Set();
-    for (const e of showPoints ? found : []) {  // canvas dots (preferCanvas): the evidence mark in the topic's colour
+    const dots = showPoints ? perStory(found) : [];
+    for (const e of dots) {  // canvas dots (preferCanvas): the evidence mark in the topic's colour
       // a report placed by a name sits on that town's or province's centre: from street level its dot read as the spot
       // itself (a stabbing in Intramuros on Manila's centre). A ring the size of the place says how far off it may be.
       if (APPROX_M[e.located] && !ringed.has(`${e.lat},${e.lng}`)) {
         ringed.add(`${e.lat},${e.lng}`);
-        L.circle([e.lat, e.lng], { radius: APPROX_M[e.located], interactive: false, color: token('--ink-2'), weight: 1,
-                                   dashArray: '4 4', fillOpacity: .04 }).addTo(points);
+        L.circle([e.lat, e.lng], { radius: APPROX_M[e.located], interactive: false, color: token('--ink-3'), weight: 1,
+                                   opacity: .35, fillOpacity: .03 }).addTo(points);  // faint and solid: dozens overlap in a city
       }
       L.circleMarker([e.lat, e.lng], { ...dotStyle(e), topic: topicOf(e.category), base: dotStyle(e) })
         .bindPopup(() => popup(e), popupOpts())
@@ -543,7 +548,7 @@ async function load(live = false) {
     focusTopic(focused);
     const total = cells.reduce((s, c) => s + c[2], 0);
     setStatus(`${total.toLocaleString()} events in view`);
-    $('hint').textContent = showPoints ? `${found.length.toLocaleString()} newest drawn as dots, shaped by how we know. Select one for details.`
+    $('hint').textContent = showPoints ? `${dots.length.toLocaleString()} newest drawn as dots, shaped by how we know. Select one for details.`
                                        : 'Numbers count events in the busiest areas; hover a small mark for its count. Zoom in to see single events.';
   } catch (err) {
     if (id === seq) setStatus(`Could not load data: ${err.message || err}. Is server.py running?`, true);
