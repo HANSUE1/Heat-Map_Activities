@@ -76,17 +76,14 @@
   <div id="cats" hidden></div>
 
   <div class="map-area">
-    <!-- the neatline: a chart's graduated border, filled by app.js (neatline) from the map's bounds -->
-    <div class="edge" data-edge="n" aria-hidden="true"></div><div class="edge" data-edge="s" aria-hidden="true"></div>
-    <div class="edge" data-edge="w" aria-hidden="true"></div><div class="edge" data-edge="e" aria-hidden="true"></div>
-    <div id="map" role="application" aria-label="Event heat map"></div>
-
-    <!-- the chart's title block: the place in view, what the map shows, and today's conditions -->
+    <!-- the chart's title block, docked above the chart: the place in view, what the map shows, today's conditions -->
     <section class="title-block" id="title-block" aria-label="Place in view">
-      <p class="place-bar" id="place-bar"><span id="place-name">Philippines</span></p>
-      <p id="place-count"></p>
-      <div id="status" role="status">Loading…</div>
-      <p class="summary" id="summary"></p>
+      <div class="tb-head">
+        <p class="place-bar" id="place-bar"><span id="place-name">Philippines</span></p>
+        <p id="place-count"></p>
+        <div id="status" role="status">Loading…</div>
+        <p class="summary" id="summary"></p>
+      </div>
       <div class="cond" id="cond" hidden>
         <p class="cond-level"><span class="led" id="status-led" aria-hidden="true"></span><b id="status-level">Reading…</b>
           <small>report activity</small></p>
@@ -96,9 +93,19 @@
       </div>
     </section>
 
+    <div class="chart">
+      <!-- the neatline: a chart's graduated border, filled by app.js (neatline) from the map's bounds -->
+      <div class="edge" data-edge="n" aria-hidden="true"></div><div class="edge" data-edge="s" aria-hidden="true"></div>
+      <div class="edge" data-edge="w" aria-hidden="true"></div><div class="edge" data-edge="e" aria-hidden="true"></div>
+      <div id="map" role="application" aria-label="Event heat map"></div>
+    </div>
+
+    <!-- the legend, docked under the chart, with the one control that eases the whole heat -->
     <div id="scale" class="scale" aria-label="Density scale">
-      <div class="scale-bands" aria-hidden="true"></div>
-      <div class="scale-axis"><span>Fewer</span><span>Reports in view, log scale</span><span>More</span></div>
+      <div class="scale-key">
+        <div class="scale-bands" aria-hidden="true"></div>
+        <div class="scale-axis"><span>Fewer</span><span>Reports in view, log scale</span><span>More</span></div>
+      </div>
       <label class="strength"><span>Heat strength</span>
         <input type="range" id="heat-strength" min="0" max="100" value="50"></label>
       <p id="hint"></p>
