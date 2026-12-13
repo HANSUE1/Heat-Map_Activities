@@ -927,9 +927,9 @@ class Server(unittest.TestCase):
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         port = httpd.server_address[1]
 
-        def status(headers):
+        def status(headers, method="GET", path="/api/status"):
             c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-            c.request("GET", "/api/status", headers=headers)
+            c.request(method, path, headers=headers)
             r = c.getresponse()
             r.read()
             c.close()
@@ -940,6 +940,8 @@ class Server(unittest.TestCase):
             self.assertEqual(status({"Host": f"[::1]:{port}"}), 200)
             self.assertEqual(status({"Host": f"localhost:{port}", "Sec-Fetch-Site": "cross-site"}), 403)
             self.assertEqual(status({"Host": f"evil.example:{port}"}), 403)
+            self.assertEqual(status({}, "HEAD", "/map.html"), 200)
+            self.assertEqual(status({"Host": f"evil.example:{port}"}, "HEAD", "/map.html"), 403)
         finally:
             httpd.shutdown()
             httpd.server_close()
