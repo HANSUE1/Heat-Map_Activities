@@ -213,16 +213,16 @@ A deep-water chart with chart-white ink, one magenta overprint, and depth tints 
 ## Layout
 
 Everything sits on an 8 px cell; floating panels keep a 16 px gap from the chart's edge.
-- **Map page:** a 52 px masthead, then a grid of rail (248 px), chart (fluid) and panel (392 px). The map is inset by a 20 px neatline on all four sides. The title block sits top-left of the chart (340 px); the legend with the heat-strength slider sits bottom-right (260 px).
+- **Map page:** a 52 px masthead, then a grid of rail (248 px), chart (fluid) and panel (392 px). The chart column stacks three rows: the title block docked as a strip across its head, the map inset by a 20 px neatline on all four sides, and the legend with the heat-strength slider docked as a strip at its foot. Nothing but the zoom control, popups and the type grid floats over the map; the title strip keeps two lines, so hovering a report never resizes the chart.
 - **Panel:** three tabs, Reports, Status and Nationwide (Nationwide appears only when national news exists). Under the tabs, sticky guide words give the first and last times in view and "1–5 of N", the way a dictionary heads its page.
-- **At 1280 px and below:** rail 208 px with ellipsised names, panel 360 px, title block 300 px.
+- **At 1280 px and below:** rail 208 px with ellipsised names, panel 360 px; the legend drops its hint.
 - **At 1080 px and below:** the rail collapses to a 72 px strip of marks and counts (names stay as tooltips and in the accessible name); the panel is 320 px; the neatline narrows to 10 px and drops its degree labels, keeping bars and ticks.
-- **Phones (640 px and below):** the chart fills the screen inside a 6 px hairline frame; the rail is one sideways strip over it; the title block is one line under the strip; the panel is a bottom sheet with peek, half and full stops; the legend sits above the sheet, ramp only.
-- **Landing:** headline and calls left, the placement ladder right; the Incoming row; the watch log beside a sticky chart and the Nationwide column; three steps to run your own; a close and the footer, 1320 px wide at most. Under 860 px it stacks and the chart sticks to the top above the log.
+- **Phones (640 px and below):** the chart fills the screen inside a 6 px hairline frame; the rail is one sideways strip docked under the bar; the title line and the legend's ramp share one row under the strip; the panel is a bottom sheet with peek, half and full stops.
+- **Landing:** headline and calls left, the placement ladder right; the Incoming row; the watch log beside a sticky chart and a sticky Nationwide column; three steps to run your own; a close and the footer, 1320 px wide at most. Under 860 px it stacks and the chart sticks to the top above the log.
 
 ## Elevation & Depth
 
-Flat and tonal: chart, then ground, then panel, then raised. Only what floats over the map (title block, legend, type grid, popups, popovers, sheets, zoom controls) takes the one shadow. Panels over the map are opaque, so basemap labels never read through them.
+Flat and tonal: chart, then ground, then panel, then raised. Only what floats over the map (type grid, popups, popovers, sheets, zoom controls) takes the one shadow; the docked title block and legend sit flat on Deep Water with a hairline. Panels over the map are opaque, so basemap labels never read through them.
 
 ### Shadow Vocabulary
 - **Lift** (`box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4)`): anything floating over the map.
