@@ -111,8 +111,11 @@ body:has(#panel.loading) #progress { visibility: visible; }
         text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
 .link:hover { text-decoration-color: var(--lamp); }
 
-/* ---- the chart, inside its neatline ---- */
-.map-area { grid-area: chart; position: relative; min-width: 0; background: var(--chart); }
+/* ---- the chart column: title block docked on top, the chart inside its neatline, the legend docked underneath.
+   Nothing but the zoom control, popups and the type grid floats over the map. ---- */
+.map-area { grid-area: chart; position: relative; min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+            background: var(--chart); }
+.chart { position: relative; min-height: 0; }
 #map { position: absolute; inset: var(--edge); outline: 1px solid #5f7e7e; }
 /* place names fade out at the frame, so none sits on the neatline (over tiles, heat and names; under dots, 600) */
 #map::after { content: ""; position: absolute; inset: 0; z-index: 460; pointer-events: none; box-shadow: inset 0 0 14px 8px var(--chart); }
@@ -140,10 +143,15 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .edge[data-edge="w"] i, .edge[data-edge="e"] i { top: 0; left: 0; right: 0; height: 2px; margin-top: -1px; }
 .edge .fix { z-index: 1; left: 0; padding: 0 6px; background: var(--chart); color: var(--lamp); font-weight: 600; will-change: transform; }
 
-/* the title block: the place in view and its conditions, in the chart's corner */
-.title-block { --lvl: var(--ink-3); position: absolute; z-index: 900; left: calc(var(--edge) + var(--gap)); top: calc(var(--edge) + var(--gap));
-               width: 340px; padding: 16px 18px; background: var(--ground); border: 1px solid var(--rule-2); border-radius: var(--r-card);
-               box-shadow: var(--lift); }
+/* the title block: the place in view and its conditions, a strip across the head of the chart */
+.title-block { --lvl: var(--ink-3); display: flex; align-items: center; gap: 24px; min-width: 0; padding: 12px 20px;
+               background: var(--ground); border-bottom: 1px solid var(--rule); }
+/* the name on its own line; count, status and summary share the line under it */
+/* a grid, not a wrapping flex row: a third line would resize the chart under the pointer as reports are hovered */
+.tb-head { flex: 1 1 auto; min-width: 0; display: grid; align-items: baseline; column-gap: 12px;
+           grid-template-columns: minmax(0, max-content) minmax(0, max-content) minmax(0, 1fr); }
+.tb-head .place-bar { grid-column: 1 / -1; }
+.tb-head > :not(.place-bar) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-block[data-level="surging"] { --lvl: var(--danger); }
 .title-block[data-level="rising"] { --lvl: var(--amber); }
 .title-block[data-level="steady"] { --lvl: var(--ok); }
@@ -151,7 +159,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .place-bar { margin: 0; overflow: hidden; }
 /* the signature: the place under the eye named here; pointing at a report swaps in its place */
 #place-name { display: block; font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; color: var(--ink);
-              text-transform: capitalize; }
+              text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; }
 #place-name.swap { animation: fix-in .3s var(--ease); }
 @keyframes fix-in { from { opacity: 0; transform: translateY(4px); } }
 #place-count { margin: 2px 0 0; font-size: 13px; color: var(--lamp); }
@@ -161,7 +169,8 @@ body:has(#panel.loading) #progress { visibility: visible; }
 #status.error { color: var(--danger); }
 .summary { margin: 0; font-size: 12px; color: var(--ink-3); }
 .summary:empty { display: none; }
-.cond { display: grid; grid-template-columns: auto auto auto 1fr; align-items: end; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.cond { flex: none; display: grid; grid-template-columns: auto auto auto auto; align-items: end; gap: 20px; padding-left: 24px;
+        border-left: 1px solid var(--rule); }
 .cond[hidden] { display: none; }
 .cond p { margin: 0; display: grid; }
 .cond b { font-size: 18px; font-weight: 600; line-height: 1.1; }
@@ -176,15 +185,16 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .spark i { display: block; width: 100%; background: var(--b3); border-radius: 1px; transform-origin: bottom; animation: grow .6s var(--ease) both; }
 .spark li:last-child i { background: var(--ink); }
 
-/* the legend: bottom right of the chart, with the one control that eases the whole heat */
-.scale { position: absolute; z-index: 900; right: calc(var(--edge) + var(--gap)); bottom: calc(var(--edge) + 28px); width: 260px; padding: 12px 14px;
-         border-radius: var(--r-card); background: var(--ground); border: 1px solid var(--rule-2); box-shadow: var(--lift); }
+/* the legend: a strip under the chart, with the one control that eases the whole heat */
+.scale { display: flex; align-items: center; gap: 24px; min-width: 0; padding: 10px 20px; background: var(--ground); border-top: 1px solid var(--rule); }
+.scale-key { flex: none; width: 260px; }
 .scale-bands { display: grid; grid-template-columns: repeat(6, 1fr); height: 8px; border-radius: 2px; overflow: hidden; }
-.scale-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--ink-3); }
+.scale-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 11px; color: var(--ink-3); }
 .scale-axis span:nth-child(2) { color: var(--ink-2); }
-.strength { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.strength { flex: none; display: grid; grid-template-columns: auto 160px; align-items: center; gap: 12px; font-size: 12px; color: var(--ink-2); }
 .strength input { width: 100%; margin: 0; accent-color: var(--ink); }
-#hint { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
+#hint { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); text-align: right;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #hint:empty { display: none; }
 
 /* ---- the panel: reports, status, Nationwide as tabs ---- */
@@ -247,6 +257,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
        border-radius: 4px; color: var(--ink-2); }
 .tag.new { border-color: var(--fresh); color: var(--fresh); letter-spacing: .04em; }
 .tag.danger { border-color: var(--danger); color: var(--danger); }
+.tag.quiet { padding: 0; border-color: transparent; color: var(--ink-3); font-weight: 400; }  /* on most rows: a note, not a badge */
 .empty-note { padding: 24px 20px; font-size: 13px; color: var(--ink-3); }
 /* Nationwide: national news that names no place, its own tab */
 .nat-why { margin: 0; padding: 12px 20px; font-size: 12px; color: var(--ink-3); border-bottom: 1px solid var(--rule); }
@@ -378,8 +389,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 @media (max-width: 1280px) {
   .desk-body { grid-template-columns: 208px minmax(0, 1fr) 360px; }
   #cats { left: calc(208px + var(--gap)); }
-  .title-block { width: 300px; }
-  #hint { display: none; }  /* the legend gives the south of Mindanao back; bubbles carry their own titles */
+  #hint { display: none; }  /* bubbles and dots carry their own titles */
 }
 @media (max-width: 1080px) {
   .masthead { flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px; }
@@ -395,12 +405,16 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .tool { width: 100%; padding: 4px; font-size: 12px; line-height: 1.2; white-space: normal; }
   #cats { left: calc(72px + var(--gap)); }
   .edge span { display: none; }
-  .scale { width: 220px; }
+  .title-block { padding: 10px 16px; gap: 16px; }
+  #place-name { font-size: 22px; }
+  .cond { gap: 14px; padding-left: 16px; }
+  .scale { padding: 8px 16px; }
+  .scale-key { width: 200px; }
   .scale-axis span:nth-child(2) { display: none; }
   .pop-panel { top: 104px; }
 }
 
-/* ---- phones: the chart fills the screen; filters as one sideways strip on top, the panel a bottom sheet ---- */
+/* ---- phones: bar, then the filter strip and the title line docked above the chart; the panel a bottom sheet ---- */
 @media (max-width: 640px) {
   .masthead { gap: 8px; padding: 8px 12px; }
   .wordmark { font-size: 15px; }
@@ -408,12 +422,10 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .when { order: 10; flex: 1 1 100%; margin: 0; }
   .seg button { flex: 1; }
   .dates { left: 0; right: 0; width: auto; }
-  .desk-body { display: block; --gap: 8px; --edge: 6px; }
+  .desk-body { display: flex; flex-direction: column; --gap: 8px; --edge: 6px; }
   .edge b { display: none; }  /* the frame alone: bars this small read as noise */
-  .map-area { position: absolute; inset: 0; }
-  .filterbar { position: absolute; z-index: 1050; top: var(--gap); left: var(--gap); right: var(--gap); flex-direction: row; gap: 12px;
-               padding: 6px; overflow-x: auto; scrollbar-width: none; background: rgba(12, 33, 41, .96); border: 1px solid var(--rule);
-               border-radius: var(--r-card); box-shadow: var(--lift); }
+  .filterbar { flex: none; flex-direction: row; gap: 12px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none;
+               border-right: 0; border-bottom: 1px solid var(--rule); }
   .axis { display: flex; align-items: center; flex: none; }
   .gchips { display: flex; flex-wrap: nowrap; gap: 4px; }
   .gchip { flex: none; display: inline-flex; grid-template-columns: none; gap: 6px; padding: 0 10px; min-height: 36px; }
@@ -421,15 +433,22 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .filter-tools { flex-wrap: nowrap; padding: 0; }
   .view { display: flex; flex: none; }
   .tool { width: auto; padding: 0 10px; white-space: nowrap; }
-  .filterbar { padding: 6px; }
   #cats { position: fixed; top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 70vh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
-  .title-block { top: 60px; bottom: auto; left: var(--gap); right: 56px; width: auto; padding: 6px 12px;
-                 display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+  /* the title line and the ramp share one row above the chart */
+  .map-area { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
+              grid-template-areas: "title key" "chart chart"; }
+  .title-block { grid-area: title; padding: 6px 12px; }
+  .chart { grid-area: chart; }
+  .scale { grid-area: key; padding: 6px 12px; border-top: 0; border-bottom: 1px solid var(--rule); }
+  .scale-key { width: 112px; }
   #place-name { font-size: 17px; }
+  .tb-head { display: flex; flex-wrap: wrap; }  /* name and count, then the status under them */
+  .tb-head .place-bar { min-width: 0; }
   #place-count { margin: 0; }
   #status { flex-basis: 100%; margin: 0; }
   #status:empty { display: none; }
   .summary, .cond { display: none; }
+  .scale-axis span:nth-child(2), #hint, .strength { display: none; }  /* the ramp alone on phones */
   #panel { position: absolute; top: auto; left: 0; right: 0; bottom: 0; height: 55%; border: 1px solid var(--rule); border-bottom: 0;
            border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--lift); transition: height .3s var(--ease);
            padding-bottom: env(safe-area-inset-bottom); }
@@ -444,12 +463,9 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   #panel[data-sheet="full"] { height: 100%; }
   #panel[data-sheet="peek"] .icon-btn svg { transform: none; }
   #panel[data-sheet="half"] .icon-btn svg, #panel[data-sheet="full"] .icon-btn svg { transform: rotate(180deg); }
-  .scale { left: var(--gap); right: auto; bottom: calc(var(--sheet, 72px) + 44px); width: 168px; padding: 8px 10px; }
-  .scale-axis span:nth-child(2), #hint, .strength { display: none; }  /* the ramp alone on phones: the rest covered the map */
-  .leaflet-top .leaflet-control { margin-top: 60px; }
   .leaflet-bottom { bottom: var(--sheet, 72px); }
-  body[data-sheet="full"] .leaflet-bottom, body[data-sheet="full"] .scale { display: none; }
-  body.popup-open .scale, body.popup-open .title-block, body.popup-open .leaflet-control-zoom { display: none; }
+  body[data-sheet="full"] .leaflet-bottom { display: none; }
+  body.popup-open .leaflet-control-zoom { display: none; }
   .layer { padding: 8px 16px 8px 32px; }
   .pop-panel { inset: auto 0 0 0; width: auto; max-height: 75vh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
 }
