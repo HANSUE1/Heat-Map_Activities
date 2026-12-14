@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 
 from .common import dedup, get, strip_html, ts
 from .keywords import NEWS_WORDS, word_category
-from .places import locate
+from .places import locate, within
 
 # Google News search, Philippines edition: one query per kind (disasters, unrest and conflict, crime), ~100 newest items
 # each, limited to stories that mention the Philippines.
@@ -122,12 +122,17 @@ def place_of(title, summary):
         # a point from coordinates in the summary has no place name (None): keep the town
         return whole if whole and whole[3] and whole[3].endswith(", " + loc[3]) else loc
     m = DATELINE.match(summary or "")
+    summary = summary[m.end():] if m else summary
+    province = loc[3] if loc and loc[2] == "area" else None
+    whole = locate(f"{title}. {summary}", province=province)
+    # a town of the title's province beats a dateline from the next one ("Landslide in Catanduanes", "LEGAZPI CITY —")
+    if province and whole and whole[2] == "name" and within(whole[3], province):
+        return whole
     if m:
-        summary = summary[m.end():]
         loc = m[1] not in NATIONAL_DESKS and locate(m[1].title())
         if loc:
             return loc
-    return locate(f"{title}. {summary}")
+    return whole
 
 
 def unplaced(link, title, summary):

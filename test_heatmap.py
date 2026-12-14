@@ -118,6 +118,33 @@ class Social(unittest.TestCase):
 
     def tearDown(self):
         places._gazetteer = places._areas = None
+        places._local = {}
+
+    def test_locate_reads_joined_names_whole_and_towns_within_their_province(self):
+        bataan_pilar, bohol_pilar = (40_000, 14.66, 120.57, "Pilar"), (12_000, 9.83, 124.33, "Pilar")
+        places._areas = {"agusan del sur": (700_000, 8.5, 125.9, "Agusan del Sur", "13.03"),
+                         "davao oriental": (590_042, 7.3, 126.3, "Davao Oriental", "11.26"),
+                         "bohol": (1_300_000, 9.85, 124.2, "Bohol", "07.11"), "cebu": (1_412_726, 10.4, 123.8, "Cebu", "07.21")}
+        places._gazetteer |= {"cagayan de oro": (741_617, 8.48, 124.65, "Cagayan de Oro"), "pilar": bataan_pilar,
+                              "davao": (1_848_947, 7.07, 125.61, "Davao"), "mati": (105_908, 6.96, 126.22, "Mati"),
+                              "cebu": (965_332, 10.32, 123.89, "Cebu City"), "toledo city": (206_692, 10.38, 123.64, "Toledo")}
+        places._local = {("pilar", "07.11"): bohol_pilar, ("pilar", "03.07"): bataan_pilar,
+                         ("mati", "11.26"): (105_908, 6.96, 126.22, "Mati"),
+                         ("toledo city", "07.21"): (206_692, 10.38, 123.64, "Toledo"),
+                         ("cebu", "07.21"): (965_332, 10.32, 123.89, "Cebu City")}
+        where = lambda text: (places.locate(text) or (None,) * 4)[2:]
+        self.assertEqual(where("Dengue cases in Agusan del Sur reach 4,800"), ("area", "Agusan del Sur"))
+        self.assertEqual(where("Flood in Cagayan de Oro"), ("name", "Cagayan de Oro"))
+        self.assertEqual(where("Fire in Mati, Davao Oriental"), ("name", "Mati"))  # "Davao Oriental" is not Davao City
+        self.assertEqual(places.locate("Shooting in Pilar, Bohol")[:2], (9.83, 124.33))  # not the bigger Pilar, Bataan
+        self.assertEqual(places.locate("Shooting in Pilar")[:2], (14.66, 120.57))
+        self.assertEqual(where("Landslide in Toledo City, Cebu"), ("name", "Toledo"))  # the province, not Cebu City
+        self.assertEqual(where("Robbery in Pilar, Agusan del Sur"), ("area", "Agusan del Sur"))  # no such Pilar listed
+        places._gazetteer["san jose"] = (143_495, 12.35, 121.07, "San Jose")
+        self.assertEqual(where("Fire in San Jose, Bohol"), ("area", "Bohol"))  # "Jose" of a place is not "Jose Rizal"
+        self.assertEqual(where("Fire hits QC building"), ("name", "Quezon City"))
+        self.assertEqual(where("Weak mag. 2.5 earthquake - 36 km E of Mati (Davao Oriental), 10:30 pm (Manila time)"),
+                         ("name", "Mati"))  # a clock is not a place
 
     def test_locate_falls_back_to_a_named_province(self):
         places._areas = {"pampanga": (2_586_446, 15.07, 120.66, "Pampanga"), "leyte": (2_626_970, 10.86, 124.88, "Leyte"),
@@ -146,7 +173,7 @@ class Social(unittest.TestCase):
                 mock.patch.object(places, "get", lambda url: buf.getvalue()):
             towns, provinces = places._load_gazetteer(), places._load_areas()  # the first load downloads both
         self.assertEqual(sorted(towns), ["cebu", "cebu city"])
-        self.assertEqual(provinces, {"pampanga": (2586446, 1.0, 2.0, "Pampanga")})  # districts and cities are not provinces
+        self.assertEqual(provinces, {"pampanga": (2586446, 1.0, 2.0, "Pampanga", ".")})  # districts and cities are not provinces
 
     def test_headlines_with_no_place_go_nationwide_or_nowhere(self):
         places._gazetteer |= {"cebu": (965_332, 10.32, 123.89, "Cebu City"), "iloilo": (473_728, 10.7, 122.56, "Iloilo")}
@@ -453,6 +480,14 @@ class Social(unittest.TestCase):
         self.assertEqual(place("DAVAO CITY - Police said"), "Davao")
         self.assertIsNone(place("FILIPINOS are divided over the verdict"))  # a capitalized first word is no dateline
         self.assertEqual(place("Police in Manila said"), "Manila")  # Manila in the text still counts
+        # a town of the title's province beats a dateline from the next province
+        places._areas = {"catanduanes": (271_879, 13.7, 124.3, "Catanduanes", "05.20")}
+        places._gazetteer |= {"legaspi": (179_481, 13.14, 123.74, "Legaspi"), "viga": (21_000, 13.87, 124.31, "Viga")}
+        places._local = {("viga", "05.20"): (21_000, 13.87, 124.31, "Viga")}
+        self.assertEqual(place("LEGAZPI CITY – A landslide in Viga killed four", "Landslide kills 4 in Catanduanes"), "Viga")
+        self.assertEqual(place("LEGAZPI CITY – Four died", "Landslide kills 4 in Catanduanes"), "Legaspi")
+        # an unmatched dateline stays in the text: the province's town still beats the bigger city
+        self.assertEqual(place("LEGAZPI CITY, ALBAY, Philippines — A landslide in Viga", "Landslide in Catanduanes"), "Viga")
 
 
 class NewSources(unittest.TestCase):

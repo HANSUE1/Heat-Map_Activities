@@ -93,7 +93,11 @@ menu has four starting points; **Edit types** opens every type against the four 
 
 Headlines and posts are placed by coordinates in the post, else by the biggest Philippine place named in the text, from
 the GeoNames list of populated places of 1,000 or more people (`places-ph.txt`, built once from GeoNames' `PH.zip`,
-about 2.5 MB). "Cebu City" also matches "Cebu". Names that are also common words, surnames or countries Filipinos write
+about 2.5 MB). "Cebu City" also matches "Cebu", and names with "de" or "del" match whole ("Agusan del Sur", "Cagayan de
+Oro"); a longer name's words are not read again ("Davao Oriental" is not Davao City). A town followed by its province
+is the one in that province ("Pilar, Bohol", not the bigger Pilar in Bataan), or the province when the list has no such
+town; a headline whose title names a province takes a town of that province from the text before its bureau's
+dateline. Names that are also common words, surnames or countries Filipinos write
 about (Jordan, Mexico) are skipped (`PLACE_STOP` in `sources/places.py`). A regional dateline ("LUNA, Apayao —") places
 a headline first; a national desk's "MANILA, Philippines —" is ignored, so a story that names no other place is dropped. Social posts about the past and earthquake
 posts that only relay a magnitude are dropped.
