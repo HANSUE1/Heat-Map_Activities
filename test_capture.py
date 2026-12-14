@@ -180,32 +180,6 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
             server.shutdown()
             server.server_close()
 
-    async def test_login_start_button_survives_navigation_and_resumes_on_click(self):
-        import asyncio
-
-        from core.browser import get_or_create_page, persistent_browser_context
-        from examples.capture_json import START_BUTTON_ID, wait_for_start_click
-
-        server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            base = f"http://127.0.0.1:{server.server_address[1]}"
-            with tempfile.TemporaryDirectory() as d:
-                async with persistent_browser_context(Path(d) / "profile", headless=True) as ctx:
-                    page = await get_or_create_page(ctx)
-                    await page.goto(base + "/")
-                    waiter = asyncio.create_task(wait_for_start_click(page))
-                    await page.wait_for_selector("#" + START_BUTTON_ID)
-                    await page.goto(base + "/")  # a login redirect: the button must come back on the new page
-                    await page.wait_for_selector("#" + START_BUTTON_ID)
-                    self.assertFalse(waiter.done())
-                    await page.click("#" + START_BUTTON_ID)
-                    await asyncio.wait_for(waiter, 5)
-                    self.assertEqual(await page.locator("#" + START_BUTTON_ID).count(), 0)
-        finally:
-            server.shutdown()
-            server.server_close()
-
 
 if __name__ == "__main__":
     unittest.main()

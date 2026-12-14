@@ -24,48 +24,6 @@ from core.browser import get_or_create_page, persistent_browser_context
 from core.interceptor import JsonResponseInterceptor
 from core.scroller import scroll_until_idle
 
-START_BUTTON_ID = "__capture_start"
-# Runs on every page load (add_init_script) and once on the current page (evaluate): login usually navigates
-# (form -> redirect -> feed), which wipes anything injected only once. Appended to <html>, not <body>, so a
-# single-page app that replaces <body> does not remove it.
-START_BUTTON_JS = """(() => {
-  if (window.top !== window) return;  // not inside iframes (ads, embedded login widgets)
-  const add = () => {
-    if (document.getElementById('%s')) return;
-    const b = document.createElement('button');
-    b.id = '%s';
-    b.textContent = 'Start Capture';
-    b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;padding:10px 16px;' +
-      'font:600 14px system-ui,sans-serif;color:#fff;background:#1a73e8;border:0;border-radius:6px;' +
-      'box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';
-    b.onclick = () => { b.remove(); window.__captureStart(); };
-    document.documentElement.appendChild(b);
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
-})()""" % (START_BUTTON_ID, START_BUTTON_ID)
-
-
-async def wait_for_start_click(page) -> None:
-    """Show a floating Start Capture button in the page and return once it is clicked.
-
-    Waits in the browser, not the terminal: on Windows, stdin reads EOF once Playwright has launched Chromium.
-    Raises RuntimeError if the page is closed first.
-    """
-    started = asyncio.get_running_loop().create_future()
-
-    def settle(exc=None):
-        if not started.done():
-            started.set_exception(exc) if exc else started.set_result(None)
-
-    await page.expose_function("__captureStart", settle)
-    page.on("close", lambda _: settle(RuntimeError("browser closed before Start Capture was clicked")))
-    # shortcut: the init script stays registered, so any page load after the click shows the button again
-    # (a second click does nothing), fix if a capture ever navigates between pages
-    await page.add_init_script(START_BUTTON_JS)
-    await page.evaluate(START_BUTTON_JS)
-    print("Log in inside the browser window, then click Start Capture (bottom right) to start capturing...")
-    await started
-
 
 async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
@@ -76,7 +34,7 @@ async def main() -> int:
     ap.add_argument("--proxy", help="e.g. http://127.0.0.1:8080")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--max-scrolls", type=int, default=25, help="hard cap on scroll steps")
-    ap.add_argument("--login", action="store_true", help="pause after opening the page so you can log in by hand; click Start Capture in the browser to go on")
+    ap.add_argument("--login", action="store_true", help="pause after opening the page so you can log in by hand; click Resume in the Playwright Inspector to go on")
     args = ap.parse_args()
     if args.max_scrolls < 1:
         ap.error("--max-scrolls must be >= 1")
@@ -95,7 +53,8 @@ async def main() -> int:
             await page.goto(args.url, wait_until="load")
             if args.login:
                 # attached only after login, so login traffic (tokens, account JSON) stays out of raw_capture/
-                await wait_for_start_click(page)
+                print("Log in inside the browser window (navigate as needed), then click Resume in the Playwright Inspector to start capturing...")
+                await page.pause()  # opens the Inspector; headed only, which --login already requires
                 interceptor.attach(page)
             scrolls = await scroll_until_idle(page, interceptor, max_scrolls=args.max_scrolls)
             print(f"scrolled {scrolls} time(s)")
