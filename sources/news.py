@@ -30,6 +30,7 @@ NEWS_FEEDS = {
     "gma": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/feed.xml"),
     "gma/regions": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/regions/feed.xml"),  # same source: links dedup
     "gma/nation": ("GMA News", "https://data.gmanetwork.com/gno/rss/news/nation/feed.xml"),
+    "abscbn": ("ABS-CBN News", "https://www.abs-cbn.com/rss/mobile/latest-news"),  # title-only items; the old news.abs-cbn.com host 403s
     "manilabulletin": ("Manila Bulletin", "https://mb.com.ph/rss/news"),
     "ptv": ("PTV News", "https://ptvnews.ph/feed/"),
     "bworld": ("BusinessWorld", "https://www.bworldonline.com/feed/"),
