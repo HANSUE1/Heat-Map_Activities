@@ -31,7 +31,8 @@ another web page open in the browser cannot read the API or queue history downlo
 - **History:** pick a range older than 30 days and the server fetches those months (USGS earthquakes, NASA EONET events,
   Google News headlines), newest month first, once each.
 - **Sources** (the pill in the top bar; its dot turns red when a feed fails): every feed, how many events its last pull
-  stored, its median delay from event to map, and its error if it failed.
+  stored, its median delay from event to map, and its error if it failed, classified (`missing_config` when its
+  credentials are not set, else `auth`, `rate_limit`, `not_found`, `server`, `network` or `parse` — what to fix next).
 
 `python server.py --no-collect` serves the map without collecting. `ingest.py` runs one-off pulls and heavy history:
 
@@ -119,6 +120,11 @@ sources/           one module per family of feeds; parse_* functions are pure an
 store.py           SQLite schema (WAL mode), topics, categories and evidence levels, history coverage, filters, queries
 server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status
 collector.py       background threads in server.py: live pulls and history on request
+core/              optional Playwright capture (needs requirements-playwright.txt, not stdlib-only):
+  browser.py       persistent_browser_context(profile_dir, proxy=...): login survives across runs in the profile dir
+  interceptor.py   JsonResponseInterceptor(url_substrings, output_dir): saves matching application/json responses,
+                   byte-for-byte with UTC timestamp names, plus a .meta.json sidecar (URL, status, method) each
+examples/capture_json.py  `python examples/capture_json.py <url> --match api --match data` (see its docstring)
 static/            no build step, Leaflet + leaflet.heat from a CDN
   index.html       landing page (landing.css, landing.js; field.js draws the week as a chart)
   map.html         the map (app.css, app.js)
