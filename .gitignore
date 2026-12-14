@@ -3,3 +3,7 @@ events-backup-*.db
 __pycache__/
 .impeccable/review/
 .env
+# Playwright capture (core/): raw responses and the persistent browser profile
+# (session cookies -- never commit a profile dir)
+raw_capture/
+.playwright-profile/
