@@ -604,7 +604,7 @@ function renderSources(st) {
     // feeds repeat their newest items every pull: how many were new says whether the source moved
     const n = s.state === 'running' ? 'pulling…' : s.new != null ? `${s.new.toLocaleString()} new / ${s.rows.toLocaleString()}`
       : s.rows != null ? `${s.rows.toLocaleString()} events` : s.state === 'waiting' ? 'waiting' : '';
-    const sub = s.state === 'failed' ? el('small', { className: 'err', textContent: s.error })
+    const sub = s.state === 'failed' ? el('small', { className: 'err', textContent: `${s.error_kind ? s.error_kind + ': ' : ''}${s.error}` })
       : el('small', { textContent: s.state === 'off' ? `${what}. ${s.error}`
           : `${what}${s.at ? ` · ${hhmm(s.at)}` : ''}${s.delay_min != null ? ` · delay ${delayText(s.delay_min)}` : ''}` });
     const row = el('li', { className: 'src' }, el('span', { className: 'dot' }), el('b', { textContent: label }),
