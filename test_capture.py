@@ -80,27 +80,44 @@ class FakeMouse:
 
     async def wheel(self, dx, dy):
         self.deltas.append(dy)
-        if len(self.deltas) <= self.loads:  # first `loads` scrolls each trigger a response
+        # every scroll loads noise the interceptor rejects; only the first `loads` also load feed JSON
+        self.page.emit_response(FakeResponse("https://x.test/api/img.png", content_type="image/png"))
+        self.page.emit_response(FakeResponse("https://analytics.test/collect"))
+        if len(self.deltas) <= self.loads:
             self.page.emit_response(FakeResponse("https://x.test/api/feed"))
 
 
 class ScrollerUnit(unittest.IsolatedAsyncioTestCase):
-    async def test_stops_after_three_idle_scrolls_and_detaches(self):
+    async def asyncSetUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.page = FakePage()
+        self.ic = JsonResponseInterceptor(["/api/"], self._tmp.name).attach(self.page)
+
+    async def asyncTearDown(self):
+        await self.ic.detach()
+        self._tmp.cleanup()
+
+    async def test_only_matching_json_resets_idle_counter(self):
         from core.scroller import scroll_until_idle
 
-        page = FakePage()
-        page.mouse = FakeMouse(page, loads=4)
-        n = await scroll_until_idle(page, min_step=100, max_step=300, min_wait=0, max_wait=0)
-        self.assertEqual(n, 4 + 3)
-        self.assertTrue(all(100 <= d <= 300 for d in page.mouse.deltas))
-        self.assertNotIn("response", page.handlers)
+        self.page.mouse = FakeMouse(self.page, loads=4)
+        n = await scroll_until_idle(self.page, self.ic, min_step=100, max_step=300, min_wait=0, max_wait=0)
+        self.assertEqual(n, 4 + 3)  # image/analytics on scrolls 5-7 did not reset the counter
+        self.assertEqual(len(self.ic.saved), 4)
+        self.assertTrue(all(100 <= d <= 300 for d in self.page.mouse.deltas))
 
-    async def test_max_scrolls_caps_a_page_that_never_goes_idle(self):
+    async def test_max_scrolls_defaults_to_25(self):
         from core.scroller import scroll_until_idle
 
-        page = FakePage()
-        page.mouse = FakeMouse(page, loads=10**6)
-        self.assertEqual(await scroll_until_idle(page, min_wait=0, max_wait=0, max_scrolls=5), 5)
+        self.page.mouse = FakeMouse(self.page, loads=10**6)
+        self.assertEqual(await scroll_until_idle(self.page, self.ic, min_wait=0, max_wait=0), 25)
+        self.assertEqual(await scroll_until_idle(self.page, self.ic, min_wait=0, max_wait=0, max_scrolls=5), 5)
+
+    async def test_unattached_interceptor_is_an_error(self):
+        from core.scroller import scroll_until_idle
+
+        with self.assertRaises(ValueError):
+            await scroll_until_idle(FakePage(), self.ic)
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -159,6 +176,32 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
                 bodies = sorted(p.read_bytes() for p in out.glob("*.json") if not p.name.endswith(".meta.json"))
                 self.assertEqual(bodies.count(PAYLOAD), 4)  # 2 fetches x 2 runs, byte-for-byte
                 self.assertEqual(len(list(out.glob("*.meta.json"))), 6)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    async def test_login_start_button_survives_navigation_and_resumes_on_click(self):
+        import asyncio
+
+        from core.browser import get_or_create_page, persistent_browser_context
+        from examples.capture_json import START_BUTTON_ID, wait_for_start_click
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{server.server_address[1]}"
+            with tempfile.TemporaryDirectory() as d:
+                async with persistent_browser_context(Path(d) / "profile", headless=True) as ctx:
+                    page = await get_or_create_page(ctx)
+                    await page.goto(base + "/")
+                    waiter = asyncio.create_task(wait_for_start_click(page))
+                    await page.wait_for_selector("#" + START_BUTTON_ID)
+                    await page.goto(base + "/")  # a login redirect: the button must come back on the new page
+                    await page.wait_for_selector("#" + START_BUTTON_ID)
+                    self.assertFalse(waiter.done())
+                    await page.click("#" + START_BUTTON_ID)
+                    await asyncio.wait_for(waiter, 5)
+                    self.assertEqual(await page.locator("#" + START_BUTTON_ID).count(), 0)
         finally:
             server.shutdown()
             server.server_close()

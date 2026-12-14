@@ -99,6 +99,11 @@ class JsonResponseInterceptor:
         return True
 
     # -- wiring -----------------------------------------------------------
+    @property
+    def page(self) -> Page | None:
+        """The page this interceptor is attached to, or None when detached."""
+        return self._page
+
     def attach(self, page: Page) -> JsonResponseInterceptor:
         if self._page is not None:
             raise RuntimeError("already attached; call detach() first")
