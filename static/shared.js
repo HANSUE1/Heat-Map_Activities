@@ -82,6 +82,7 @@ const SOURCES = {
   instagram: ['Instagram', 'Accounts you list, as RSS feeds from a bridge'],
   'instagram-api': ['Instagram (Graph API)', 'Business and creator accounts you list'],
   x: ['X', 'Timelines you scrolled and captured (ingest.py --captures)'],
+  captures: ['Captured feeds', 'X, Instagram and Facebook pages a browser scrolls (CAPTURE_URLS)'],
   collector: ['Collector', 'Background collection'],
 };
 const sourceInfo = name => SOURCES[name] || [name, ''];

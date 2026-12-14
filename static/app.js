@@ -559,7 +559,7 @@ async function load(live = false) {
 
 
 // ---- sources and history: what the server is collecting, from /api/status
-const SOCIAL_JOBS = ['mastodon', 'bluesky', 'reddit', 'telegram', 'facebook', 'instagram', 'instagram-api'];
+const SOCIAL_JOBS = ['mastodon', 'bluesky', 'reddit', 'telegram', 'facebook', 'instagram', 'instagram-api', 'captures'];
 const jobEvidence = n => n === 'gdelt' ? 'coded' : ['google-news', 'news-feeds', 'search'].includes(n) ? 'headline'
   : SOCIAL_JOBS.includes(n) ? 'social' : 'official';
 const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines', acled: 'ACLED conflict events' };

@@ -1095,6 +1095,33 @@ class Server(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
 
+    def test_captures_start_only_when_configured_and_a_failure_does_not_end_the_loop(self):
+        import server
+
+        def started(env):
+            with mock.patch.dict("os.environ", env, clear=True), mock.patch.object(server.threading, "Thread") as thread, \
+                    mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+                server.start_captures()
+                return thread.call_args.kwargs["args"] if thread.called else None
+        self.assertIsNone(started({}))  # no CAPTURE_URLS
+        self.assertIsNone(started({"CAPTURE_URLS": "https://x.com/search?q=baha", "CAPTURE_INTERVAL_MINUTES": "0"}))
+        self.assertIsNone(started({"CAPTURE_URLS": "https://x.com/search?q=baha", "CAPTURE_INTERVAL_MINUTES": "soon"}))
+        self.assertEqual(started({"CAPTURE_URLS": " https://x.com/a , https://x.com/b ,"}), (["https://x.com/a", "https://x.com/b"], None, 15))
+        self.assertEqual(started({"CAPTURE_URLS": "https://x.com/a", "CAPTURE_CDP_URL": "http://localhost:9222",
+                                  "CAPTURE_INTERVAL_MINUTES": "5"}), (["https://x.com/a"], "http://localhost:9222", 5))
+
+        class Stop(BaseException):  # ends the endless loop after its first sleep
+            pass
+        reports = []
+        collector = mock.Mock(report=lambda *a, **k: reports.append(a[:2]))
+        with mock.patch.object(server, "COLLECTOR", collector), mock.patch("sys.stderr"), \
+                mock.patch.object(server.ingest, "run_social_captures", side_effect=ImportError("No module named 'playwright'")), \
+                mock.patch.object(server.time, "sleep", side_effect=Stop) as sleep:
+            with self.assertRaises(Stop):
+                server.capture_loop(["https://x.com/a"], None, 15)
+        self.assertEqual(reports, [("captures", "failed")])
+        sleep.assert_called_once_with(900)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -144,6 +144,7 @@ class _Handler(BaseHTTPRequestHandler):
               fetch('/api/problem').then(r=>r.text());
               fetch('/api/plain').then(r=>r.text());
               fetch('/other.json').then(r=>r.text());
+              fetch('/graphql').then(r=>r.text());
             </script>"""
             self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers()
             self.wfile.write(body)
@@ -156,6 +157,9 @@ class _Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/plain":
             self.send_response(200); self.send_header("Content-Type", "text/plain"); self.end_headers()
             self.wfile.write(b'{"not": "json content type"}')
+        elif self.path == "/graphql":
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+            self.wfile.write(b'{"data": {"posts": []}}')
         elif self.path == "/other.json":
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
             self.wfile.write(b'{"unmatched": true}')
@@ -220,6 +224,53 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse([p for c in check.contexts for p in c.pages if p.url.endswith("/#cdp")])
                 finally:
                     await users.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+    async def test_run_social_captures_stores_posts_and_deletes_the_files(self):
+        import asyncio
+        import os
+        from unittest import mock
+
+        import ingest
+        import store
+
+        row = {"source": "x", "source_id": "1", "category": "disaster.flood", "event_time": "2026-12-08 12:00:00",
+               "time_kind": "posted", "lat": 14.6, "lng": 120.98, "located": "point", "title": "Flood in Manila"}
+        seen = []
+
+        def parse(url, payload):  # stands in for the site parsers: the local server is no real site
+            seen.append(url)
+            return [row]
+
+        real_read = ingest.read_captures
+        folders = []
+
+        def read(folder):
+            folders.append(folder)
+            files = os.listdir(folder)
+            self.assertTrue(any(f.endswith(".meta.json") for f in files), "the page's /graphql reply was captured")
+            return real_read(folder)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{server.server_address[1]}"
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(store, "DB_PATH", os.path.join(d, "events.db")), \
+                    mock.patch.object(ingest, "parse_capture", parse), mock.patch.object(ingest, "read_captures", read):
+                # a sync helper (the server calls it from a thread): run it off this test's event loop
+                n, err = await asyncio.to_thread(ingest.run_social_captures, [base + "/", "http://127.0.0.1:1/dead"],
+                                                 os.path.join(d, "profile"), max_scrolls=1)
+                self.assertEqual((n, err), (1, None))  # the dead URL was skipped, not fatal
+                self.assertEqual(seen, [base + "/graphql"])
+                self.assertFalse(os.path.exists(folders[0]), "captured files are deleted afterwards")
+                con = store.connect()
+                try:
+                    self.assertEqual(con.execute("SELECT source, source_id FROM events").fetchall(), [("x", "1")])
+                finally:
+                    con.close()
         finally:
             server.shutdown()
             server.server_close()

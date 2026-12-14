@@ -5,6 +5,8 @@ GET /api/meta[?start=&end=]                    categories with counts (in the ra
 GET /api/heatmap?start=&end=&categories=&evidence=&bbox=w,s,e,n&zoom=[&hours=]   [[lat, lng, count], ...]
 GET /api/events  (same params)                 raw points, newest first, max 1000
 GET /api/status                                every feed's last pull, and history progress
+
+With CAPTURE_URLS set (.env), a browser also scrolls those pages every CAPTURE_INTERVAL_MINUTES (ingest.run_social_captures).
 """
 import json
 import os
@@ -12,9 +14,11 @@ import re
 import socket
 import sys
 import threading
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import ingest
 import store
 from collector import Collector
 
@@ -81,6 +85,38 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
+def capture_loop(urls, cdp_url, every_min):
+    """Scroll the CAPTURE_URLS pages and store their posts, every every_min minutes, forever (a daemon thread)."""
+    while True:
+        try:
+            ingest.run_social_captures(urls, cdp_url=cdp_url, report=COLLECTOR.report)
+        except Exception as e:  # no Playwright, profile in use, browser gone: log it, show it, try again next time
+            err = f"{type(e).__name__}: {e}"
+            print(f"captures: FAILED {err}", file=sys.stderr, flush=True)
+            COLLECTOR.report("captures", "failed", None, err)
+        time.sleep(every_min * 60)
+
+
+def start_captures():
+    """Start capture_loop if CAPTURE_URLS is set and CAPTURE_INTERVAL_MINUTES (default 15) is not 0."""
+    urls = [u.strip() for u in os.environ.get("CAPTURE_URLS", "").split(",") if u.strip()]
+    if not urls:
+        return
+    try:
+        every = float(os.environ.get("CAPTURE_INTERVAL_MINUTES") or 15)
+    except ValueError:
+        every = -1
+    if every < 0:
+        print(f"captures: off, CAPTURE_INTERVAL_MINUTES is not a number of minutes: {os.environ['CAPTURE_INTERVAL_MINUTES']!r}",
+              file=sys.stderr, flush=True)
+    elif every == 0:
+        print("captures: off (CAPTURE_INTERVAL_MINUTES=0)", flush=True)
+    else:
+        cdp_url = os.environ.get("CAPTURE_CDP_URL") or None
+        threading.Thread(target=capture_loop, args=(urls, cdp_url, every), name="captures", daemon=True).start()
+        print(f"captures: {len(urls)} page(s) every {every:g} min" + (f" in {cdp_url}" if cdp_url else ""), flush=True)
+
+
 class V6Server(ThreadingHTTPServer):
     address_family = socket.AF_INET6
 
@@ -99,6 +135,7 @@ if __name__ == "__main__":
     if "--no-collect" not in sys.argv:
         COLLECTOR = Collector()
         COLLECTOR.start()
+        start_captures()
     # Browsers try "localhost" as ::1 first; with nothing there, Windows waits ~0.2 s per request before falling back to
     # 127.0.0.1. Listening on both loopbacks (and nothing else) answers either at once.
     try:

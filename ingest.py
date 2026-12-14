@@ -4,7 +4,8 @@ region.py decides what counts as the Philippines.
 Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub. Conflict: ACLED (with a free
 account). News: GDELT events, Google News (Philippines edition) and Philippine outlet feeds. Social: Mastodon and
 Bluesky, plus Reddit, Telegram, Facebook and Instagram when their env vars are set. --captures stores the X, Instagram
-and Facebook posts in feeds you scrolled with examples/capture_json.py.
+and Facebook posts in feeds you scrolled with examples/capture_json.py; run_social_captures does the scrolling itself
+(server.py runs it every CAPTURE_INTERVAL_MINUTES when CAPTURE_URLS is set).
 
 You usually don't need this: server.py collects live data and history on its own. Use it for a one-off pull,
 for heavy history (--since 2013-04-01 --history gdelt), or on a machine that only collects.
@@ -128,6 +129,55 @@ def read_captures(folder):
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             print(f"captures: skipped {meta_path.name}: {type(e).__name__}: {e}", file=sys.stderr)
     return dedup(rows)
+
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+PROFILE_DIR = os.path.join(ROOT, ".playwright-profile")  # as examples/capture_json.py: log in there once with --login
+# shortcut: every reply whose URL has "graphql" is captured (X, Instagram and Facebook feeds all load through one);
+# the rest (inbox, ads) parse to nothing and are deleted with the others. Narrow it if captures get slow.
+CAPTURE_MATCH = ["graphql"]
+
+
+def run_social_captures(targets, profile_dir=PROFILE_DIR, cdp_url=None, max_scrolls=5, report=None):
+    """Open each URL (e.g. an X, Instagram or Facebook search for "baha"), scroll it, and store the posts in the JSON its
+    page loads (read_captures). The browser is your logged-in profile_dir, headless, or your own running Chrome at
+    cdp_url. The captured files go in a temporary folder that is deleted afterwards. Returns (rows, error) as pull does;
+    raises if the browser cannot start. Needs Playwright (requirements-playwright.txt): only this function does."""
+    import asyncio
+    import tempfile
+    from contextlib import AsyncExitStack
+
+    from core.browser import cdp_page, get_or_create_page, persistent_browser_context
+    from core.interceptor import JsonResponseInterceptor
+    from core.scroller import scroll_until_idle
+
+    async def capture(folder):
+        async with AsyncExitStack() as stack:
+            if cdp_url:
+                page = await stack.enter_async_context(cdp_page(cdp_url))
+            else:
+                page = await get_or_create_page(
+                    await stack.enter_async_context(persistent_browser_context(profile_dir, headless=True)))
+            interceptor = JsonResponseInterceptor(CAPTURE_MATCH, folder).attach(page)
+            try:
+                for url in targets:
+                    try:
+                        await page.goto(url, wait_until="load")
+                        await scroll_until_idle(page, interceptor, max_scrolls=max_scrolls)
+                    except Exception as e:  # one dead or slow URL must not lose the others' captures
+                        print(f"captures: skipped {url}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            finally:
+                await interceptor.detach()
+
+    if report:
+        report("captures", "running")
+    with tempfile.TemporaryDirectory(prefix="heatmap-capture-") as folder:
+        asyncio.run(capture(folder))
+        con = store.connect()
+        try:
+            return pull(con, "captures", lambda: read_captures(folder), report)
+        finally:
+            con.close()
 
 
 def months(since, until):

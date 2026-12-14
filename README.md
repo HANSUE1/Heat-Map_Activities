@@ -34,7 +34,30 @@ another web page open in the browser cannot read the API or queue history downlo
   stored, its median delay from event to map, and its error if it failed, classified (`missing_config` when its
   credentials are not set, else `auth`, `rate_limit`, `not_found`, `server`, `network` or `parse` — what to fix next).
 
-`python server.py --no-collect` serves the map without collecting. `ingest.py` runs one-off pulls and heavy history:
+### Captured feeds (X, Instagram, Facebook)
+
+These sites have no free post search, so a browser can scroll their search pages for you and the map keeps the posts
+their pages load. It needs Playwright (`pip install -r requirements-playwright.txt`, then
+`python -m playwright install chromium`). Set these in `.env`:
+
+| Setting | Meaning |
+|---|---|
+| `CAPTURE_URLS` | Comma-separated pages to scroll, e.g. `https://x.com/search?q=baha&f=live,https://x.com/search?q=lindol&f=live`. Off when unset. Write a comma inside a URL as `%2C` |
+| `CAPTURE_CDP_URL` | Optional. Use your own running Chrome instead of the server's headless one, e.g. `http://localhost:9222` |
+| `CAPTURE_INTERVAL_MINUTES` | Minutes between runs (default 15). `0` turns captures off |
+
+Each run opens every URL, scrolls it up to 5 times, stores the posts that use a search word and name a Philippine
+place (like the other social feeds), then deletes the captured files. A failed run is logged and shown on the Sources
+tab as `captures`, and the server keeps running.
+
+Without `CAPTURE_CDP_URL`, the run uses the profile in `.playwright-profile/`, headless. Log in to each site there once
+with `python examples/capture_json.py https://x.com --match graphql --login`. Some sites serve less to a headless
+browser; if posts stop coming, use `CAPTURE_CDP_URL` with Chrome started as
+`chrome --remote-debugging-port=9222 --user-data-dir=C:\chrome-debug` (log in to the sites in that window once). While
+that port is open, any program on this machine can control that Chrome: start it only on a machine you trust.
+`python ingest.py --captures raw_capture` stores the posts in files you captured by hand with `examples/capture_json.py`.
+
+`python server.py --no-collect` serves the map without collecting (and without captures). `ingest.py` runs one-off pulls and heavy history:
 
 ```
 python ingest.py --since 2013-04-01 --history gdelt   # GDELT news events, ~10 MB download per day
@@ -90,6 +113,7 @@ menu has four starting points; **Edit types** opens every type against the four 
 | Mastodon | any, by the word in the post | Public hashtag timelines; bot accounts skipped |
 | Bluesky | same | Public post search, last hour; bot-labelled accounts and logged-out-hidden posts skipped |
 | Reddit, Telegram, Facebook pages, Instagram | same | Optional; see `.env.example` |
+| Captured feeds: X, Instagram, Facebook | same | Optional pages a browser scrolls (`CAPTURE_URLS`, see [Captured feeds](#captured-feeds-x-instagram-facebook)) |
 | Your searches | same | Optional Google News Philippines searches of your own, last day (`SEARCH_QUERIES`); stored as Google News headlines |
 
 Headlines and posts are placed by coordinates in the post, else by the biggest Philippine place named in the text, from
@@ -114,16 +138,19 @@ sources/           one module per family of feeds; parse_* functions are pure an
   conflict.py      ACLED (optional account)
   gdelt.py         GDELT 2.0 live and 1.0 history
   news.py          Google News Philippines and Philippine outlet feeds
-  social.py        Mastodon, Bluesky, Reddit, Telegram, Facebook and Instagram
+  social.py        Mastodon, Bluesky, Reddit, Telegram, Facebook and Instagram; parse_capture for captured X, Instagram
+                   and Facebook replies
   keywords.py      search words shared by news and social
   places.py        coordinates in a post, else a Philippine place name
 store.py           SQLite schema (WAL mode), topics, categories and evidence levels, history coverage, filters, queries
 server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status
-collector.py       background threads in server.py: live pulls and history on request
+collector.py       background threads in server.py: live pulls and history on request (server.py adds the captures thread)
 core/              optional Playwright capture (needs requirements-playwright.txt, not stdlib-only):
-  browser.py       persistent_browser_context(profile_dir, proxy=...): login survives across runs in the profile dir
-  interceptor.py   JsonResponseInterceptor(url_substrings, output_dir): saves matching application/json responses,
-                   byte-for-byte with UTC timestamp names, plus a .meta.json sidecar (URL, status, method) each
+  browser.py       persistent_browser_context(profile_dir, proxy=...): login survives across runs in the profile dir;
+                   cdp_page(cdp_url): a tab in your own running Chrome
+  interceptor.py   JsonResponseInterceptor(url_substrings, output_dir): saves matching JSON responses with UTC timestamp
+                   names, plus a .meta.json sidecar (URL, status, method) each
+  scroller.py      scroll_until_idle(page, interceptor): scrolls until 3 scrolls in a row capture nothing new
 examples/capture_json.py  `python examples/capture_json.py <url> --match api --match data` (see its docstring)
 static/            no build step, Leaflet + leaflet.heat from a CDN
   index.html       landing page (landing.css, landing.js; field.js draws the week as a chart)
