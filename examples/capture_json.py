@@ -18,7 +18,8 @@ import logging
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root, so `core` imports when run as a script
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))  # repo root, so `core` imports when run as a script
 
 from core.browser import get_or_create_page, persistent_browser_context
 from core.interceptor import JsonResponseInterceptor
@@ -29,7 +30,10 @@ async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("url")
     ap.add_argument("--match", action="append", required=True, help="URL substring to capture (repeatable)")
-    ap.add_argument("--profile-dir", default=".playwright-profile")
+    # fixed to the repo root, not the current folder: run from anywhere, it reopens the same logged-in profile.
+    # .playwright-profile/ is gitignored (it holds session cookies); a different --profile dir inside the repo is not.
+    ap.add_argument("--profile", "--profile-dir", dest="profile_dir", default=str(ROOT / ".playwright-profile"),
+                    help="browser profile dir that keeps logins between runs (default: %(default)s)")
     ap.add_argument("--output-dir", default="raw_capture")
     ap.add_argument("--proxy", help="e.g. http://127.0.0.1:8080")
     ap.add_argument("--headless", action="store_true")

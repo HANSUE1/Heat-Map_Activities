@@ -11,7 +11,10 @@ gets wrong:
 - Many sites serve JSON as text/javascript, application/x-javascript or
   text/plain. Those types are accepted too, but since the same types also carry
   real scripts, such a body is kept only if it parses as JSON (or JSON lines).
-  application/json and *+json bodies are saved without that check.
+  application/json and *+json bodies are saved even when they do not parse.
+- Newline-delimited JSON (several documents, one per line, as GraphQL streams
+  send) is saved as one JSON array of those documents, so every file parses with
+  a single json.load. Each document keeps its exact bytes inside the array.
 - The registered handler is synchronous and schedules the async save as a tracked
   task. Playwright does not await coroutine handlers reliably across versions, so
   an `async def` handler can be fire-and-forget with exceptions swallowed; here
@@ -55,7 +58,7 @@ def _slug(url: str, limit: int = 60) -> str:
 
 # shortcut: only `for (;;);` is cut; other guards such as Google's `)]}'` are not, add them here if a site needs it
 GUARD = re.compile(rb"\A\s*for\s*\(\s*;\s*;\s*\)\s*;\s*")
-# served with these types, a body may be JSON or a real script: kept only when it parses (_is_json)
+# served with these types, a body may be JSON or a real script: kept only when it parses (_json_docs)
 TEXT_TYPES = {"text/javascript", "application/x-javascript", "text/plain"}
 
 
@@ -63,20 +66,20 @@ def _content_type(response: Response) -> str:
     return response.headers.get("content-type", "").split(";")[0].strip().lower()
 
 
-def _is_json(body: bytes) -> bool:
-    """True for one JSON document, or JSON lines (one document per non-empty line, as GraphQL streams send)."""
+def _json_docs(body: bytes) -> list[bytes]:
+    """[body] for one JSON document; each line's bytes for newline-delimited JSON (2+ documents); [] if not JSON."""
     try:
         json.loads(body)
-        return True
+        return [body]
     except ValueError:
         pass
+    lines = [line.strip() for line in body.splitlines() if line.strip()]
     try:
-        lines = [line for line in body.splitlines() if line.strip()]
         for line in lines:
             json.loads(line)
-        return len(lines) > 1
     except ValueError:
-        return False
+        return []
+    return lines if len(lines) > 1 else []
 
 
 def _write_atomic(final: Path, data: bytes) -> None:
@@ -185,9 +188,12 @@ class JsonResponseInterceptor:
         if not body.strip():
             logger.warning("skipping %s %s: empty body", response.status, response.url)
             return None
-        if self._require_json and _content_type(response) in TEXT_TYPES and not _is_json(body):
+        docs = await asyncio.to_thread(_json_docs, body)  # a feed page can be megabytes: parse off the event loop
+        if not docs and self._require_json and _content_type(response) in TEXT_TYPES:
             logger.info("skipping %s %s: %s body is not JSON", response.status, response.url, _content_type(response))
             return None
+        if len(docs) > 1:
+            body = b"[" + b",".join(docs) + b"]"  # each line already parsed as JSON, so the array is valid JSON
 
         stem = f"{stamp.strftime('%Y%m%dT%H%M%S_%f')}Z_{seq:04d}_{response.status}_{_slug(response.url)}"
         target = self.output_dir / f"{stem}.json"
@@ -199,6 +205,7 @@ class JsonResponseInterceptor:
             "request_method": response.request.method,
             "file": target.name,
             "guard_stripped": guard.group().decode().strip() if guard else None,
+            "ndjson_lines": len(docs) if len(docs) > 1 else None,  # set when the body was JSON lines, saved as an array
         }
         try:
             await asyncio.to_thread(_write_atomic, target, body)

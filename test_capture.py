@@ -70,6 +70,10 @@ class InterceptorUnit(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((Path(d) / "raw" / guarded["file"]).read_bytes(), b'{"x": 1}')  # guard cut off
             self.assertEqual(guarded["guard_stripped"], "for (;;);")
             self.assertIsNone(metas["https://x.test/api/problem"]["guard_stripped"])
+            lines = metas["https://x.test/api/lines"]
+            self.assertEqual(json.loads((Path(d) / "raw" / lines["file"]).read_bytes()), [{"a": 1}, {"b": 2}])
+            self.assertEqual(lines["ndjson_lines"], 2)
+            self.assertIsNone(guarded["ndjson_lines"])
             self.assertEqual(saved[0].read_bytes(), PAYLOAD)
             meta = json.loads(Path(str(saved[0])[:-len(".json")] + ".meta.json").read_text())
             self.assertEqual(meta["status"], 200)
