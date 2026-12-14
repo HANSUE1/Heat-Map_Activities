@@ -624,6 +624,36 @@ class History(unittest.TestCase):
             settle({"firms"})
         self.assertEqual(sorted(calls), ["firms", "usgs"])
 
+    def test_error_kind_classifies_pull_failures(self):
+        import collector
+        cases = [
+            ("HTTPError: HTTP Error 429: Too Many Requests", "rate_limit"),
+            ("HTTPError: HTTP Error 403: Forbidden", "auth"),
+            ("HTTPError: HTTP Error 401: Unauthorized", "auth"),
+            ("HTTPError: HTTP Error 404: Not Found", "not_found"),
+            ("HTTPError: HTTP Error 503: Service Unavailable", "server"),
+            ("URLError: <urlopen error timed out>", "network"),
+            ("TimeoutError: timed out", "network"),
+            ("ParseError: no element found: line 1, column 0", "parse"),
+            ("JSONDecodeError: Expecting value: line 1 column 1 (char 0)", "parse"),
+            ("RuntimeError: every Google News query failed", "other"),
+            (None, None),
+        ]
+        self.assertEqual([(e, collector.error_kind(e)) for e, _ in cases], cases)
+
+    def test_report_records_error_kind_until_the_next_result(self):
+        import collector
+        c = collector.Collector()
+        c.report("reddit", "failed", None, "HTTPError: HTTP Error 401: Unauthorized")
+        self.assertEqual(c.sources["reddit"]["error_kind"], "auth")
+        c.report("reddit", "running")  # a retry keeps showing the last failure
+        self.assertEqual(c.sources["reddit"]["error_kind"], "auth")
+        c.report("reddit", "ok", 3)
+        self.assertIsNone(c.sources["reddit"]["error_kind"])
+        c.report("facebook", "off", None, "off: set FACEBOOK_FEEDS")  # missing config is not a failure
+        self.assertEqual(c.sources["facebook"]["error_kind"], "missing_config")
+        self.assertEqual(c.status()["sources"]["facebook"]["error_kind"], "missing_config")
+
     def test_region_keeps_philippine_land_and_nearby_sea_only(self):
         import region
         for name, (lat, lng), want in [("Manila", (14.6, 121.0), True), ("Philippine Sea", (15, 125), True),
