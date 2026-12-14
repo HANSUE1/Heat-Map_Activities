@@ -338,6 +338,90 @@ class Social(unittest.TestCase):
                          ("instagram", "https://www.instagram.com/p/a/", "unrest.protest", "2026-11-27 10:00:00",
                           "@cityoffice", "Protest in Manila today"))
 
+    def test_x_capture_reads_timeline_tweets_reposts_and_long_posts(self):
+        def tweet(rid, text, user="pagasa", ms=1796731200000, **extra):  # 2026-12-08 12:00:00 UTC
+            return {"__typename": "Tweet", "rest_id": rid, "details": {"full_text": text, "created_at_ms": ms},
+                    "core": {"user_results": {"result": {"core": {"screen_name": user}}}}, "legacy": {}, **extra}
+
+        def entry(result, promoted=False):
+            content = {"__typename": "TimelineTweet", "tweet_results": {"rest_id": result.get("rest_id"), "result": result}}
+            if promoted:
+                content["promotedMetadata"] = {"advertiser_results": {}}
+            return {"entry_id": "tweet-x", "content": {"__typename": "TimelineTimelineItem", "content": content}}
+
+        long_post = tweet("3", "Signal no. 3 raised over…", note_tweet={"note_tweet_results": {"result": {"text": "Signal no. 3 raised over Quezon City as the typhoon nears"}}})
+        repost = tweet("4", "RT @news: Earthquake…", user="someone",
+                       legacy={"retweeted_status_results": {"result": tweet("5", "Earthquake felt in Manila", user="news")}})
+        hidden = {"__typename": "TweetWithVisibilityResults", "tweet": tweet("6", "Protest at Manila city hall")}
+        payload = {"data": {"home": {"home_timeline_urt": {"instructions": [{"entries": [
+            entry(tweet("1", "Flood in Manila now https://t.co/a", url_entities=[{"expanded_url": "https://maps.google.com/?q=14.5,121.0"}])),
+            entry(tweet("2", "Good morning Manila")),  # no search word
+            entry(tweet("7", "Flood sale in Manila!"), promoted=True),  # an ad
+            entry(long_post), entry(repost), entry(hidden)]}]}}}}
+        rows = {r["source_id"]: r for r in social.parse_capture("https://api.x.com/graphql/abc/HomeTimeline", payload)}
+        self.assertEqual(sorted(rows), ["1", "3", "5", "6"])
+        flood = rows["1"]
+        self.assertEqual((flood["source"], flood["category"], flood["event_time"], flood["actors"], flood["url"], flood["located"]),
+                         ("x", "disaster.flood", "2026-12-08 12:00:00", "@pagasa", "https://x.com/pagasa/status/1", "point"))
+        self.assertEqual((flood["lat"], flood["lng"]), (14.5, 121.0))  # the expanded link's coordinates
+        self.assertEqual(rows["3"]["title"], "Signal no. 3 raised over Quezon City as the typhoon nears")  # the long post's full text
+        self.assertEqual((rows["5"]["actors"], rows["5"]["url"]), ("@news", "https://x.com/news/status/5"))  # the original
+        self.assertEqual(rows["6"]["category"], "unrest.protest")
+        self.assertEqual(store.evidence_of("x"), "social")
+
+    def test_instagram_capture_reads_feed_and_suggested_posts_not_ads(self):
+        def media(code, caption, taken_at=1796731200, location=None):
+            return {"pk": code, "code": code, "taken_at": taken_at, "user": {"username": "mmda"},
+                    "caption": {"text": caption} if caption is not None else None, "location": location,
+                    "carousel_media": [{"pk": "slide", "code": "slide", "taken_at": taken_at, "user": {"username": "mmda"},
+                                        "caption": {"text": "Flood slide in Manila"}}]}
+        payload = {"data": {"xdt_api__v1__feed__timeline__connection": {"edges": [
+            {"node": {"__typename": "XDTFeedItem", "media": media("A1", "Flood on\nEspaña, Manila")}},
+            {"node": {"__typename": "XDTFeedItem", "explore_story": {"media": media(
+                "B2", "Protest today", location={"lat": 14.6, "lng": 121.0, "name": "Mendiola"})}}},
+            {"node": {"__typename": "XDTFeedItem", "media": media("C3", None)}},  # no caption
+            {"node": {"__typename": "XDTFeedItem", "ad": {"items": [media("D4", "Flood insurance Manila")]}}}]}}}
+        rows = {r["source_id"]: r for r in social.parse_capture("https://www.instagram.com/graphql/query", payload)}
+        self.assertEqual(sorted(rows), ["https://www.instagram.com/p/A1/", "https://www.instagram.com/p/B2/"])
+        a = rows["https://www.instagram.com/p/A1/"]
+        self.assertEqual((a["source"], a["category"], a["event_time"], a["actors"], a["title"], a["located"]),
+                         ("instagram", "disaster.flood", "2026-12-08 12:00:00", "@mmda", "Flood on España, Manila", "name"))
+        b = rows["https://www.instagram.com/p/B2/"]
+        self.assertEqual((b["lat"], b["lng"], b["located"]), (14.6, 121.0, "point"))  # placed by its location tag
+        self.assertEqual(social.parse_capture("https://www.instagram.com/ads/igwww_ads_graphql/", {"data": {}}), [])
+
+    def test_facebook_capture_reads_stories_from_json_lines(self):
+        def story(post_id, text, when=1796731200, sponsored=None, attached=None):
+            return {"__typename": "Story", "post_id": post_id, "sponsored_data": sponsored, "comet_sections": {
+                "content": {"story": {"wwwURL": f"https://www.facebook.com/cdrrmo/posts/{post_id}",
+                                      "actors": [{"__typename": "Page", "name": "City DRRMO"}],
+                                      "message": {"text": text} if text else None, "attached_story": attached}},
+                "context_layout": {"story": {"comet_sections": {"metadata": [{"story": {"creation_time": when}}]}}}}}
+        payload = [  # ndjson saved as an array by core/interceptor.py: the first page, then streamed stories
+            {"data": {"viewer": {"news_feed": {"edges": [{"node": story("1", "Flood warning for Manila tonight")}]}}}},
+            {"label": "feed$stream", "data": {"node": story("2", "Earthquake felt in Quezon City", sponsored={"id": "ad"})}},
+            {"label": "feed$stream", "data": {"node": story("3", "Shared this", attached=story("4", "Protest in Manila"))}}]
+        rows = {r["source_id"]: r for r in social.parse_capture("https://www.facebook.com/api/graphql/", payload)}
+        self.assertEqual(sorted(rows), ["https://www.facebook.com/cdrrmo/posts/1", "https://www.facebook.com/cdrrmo/posts/4"])
+        f = rows["https://www.facebook.com/cdrrmo/posts/1"]
+        self.assertEqual((f["source"], f["category"], f["event_time"], f["actors"], f["url"]),
+                         ("facebook", "disaster.flood", "2026-12-08 12:00:00", "City DRRMO", f["source_id"]))
+
+    def test_read_captures_uses_each_files_site_and_skips_bad_files(self):
+        import tempfile
+        from pathlib import Path
+
+        payload = {"data": {"node": {"__typename": "Story", "post_id": "9", "creation_time": 1796731200,
+                                     "message": {"text": "Flood in Manila"}, "wwwURL": "https://www.facebook.com/p/9"}}}
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stderr"):
+            for name, url, body in (("a", "https://www.facebook.com/api/graphql/", json.dumps(payload)),
+                                    ("b", "https://www.reddit.com/svc/shreddit/graphql", json.dumps(payload)),  # no parser
+                                    ("c", "https://www.facebook.com/api/graphql/", "{not json")):
+                Path(d, f"{name}.json").write_text(body, encoding="utf-8")
+                Path(d, f"{name}.meta.json").write_text(json.dumps({"url": url, "file": f"{name}.json"}), encoding="utf-8")
+            (row,) = ingest.read_captures(d)
+        self.assertEqual((row["source"], row["source_id"]), ("facebook", "https://www.facebook.com/p/9"))
+
 
     def test_word_category_needs_word_start(self):
         self.assertIsNone(keywords.word_category("Patriots win in Manila"))  # "riot" inside "patriot"

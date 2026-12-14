@@ -3,26 +3,30 @@ region.py decides what counts as the Philippines.
 
 Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub. Conflict: ACLED (with a free
 account). News: GDELT events, Google News (Philippines edition) and Philippine outlet feeds. Social: Mastodon and
-Bluesky, plus Reddit, Telegram, Facebook and Instagram when their env vars are set.
+Bluesky, plus Reddit, Telegram, Facebook and Instagram when their env vars are set. --captures stores the X, Instagram
+and Facebook posts in feeds you scrolled with examples/capture_json.py.
 
 You usually don't need this: server.py collects live data and history on its own. Use it for a one-off pull,
 for heavy history (--since 2013-04-01 --history gdelt), or on a machine that only collects.
 Idempotent: re-running replaces events it has seen.
 """
 import argparse
+import json
 import os
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import region
 import store
-from sources.common import get
+from sources.common import dedup, get
 from sources.conflict import fetch_acled
 from sources.gdelt import fetch_gdelt, fetch_gdelt_days
 from sources.hazards import GVP_FEED, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs, parse_gvp_rss
 from sources.news import fetch_google_news, fetch_news_feeds
-from sources.social import fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram
+from sources.social import (fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram,
+                            parse_capture)
 
 HISTORY = {  # source -> pull of one past window [start, end)
     "usgs": lambda s, e, mag: fetch_usgs(s, e, mag),
@@ -112,6 +116,20 @@ def pull(con, label, job, report=None):
         return None, err
 
 
+def read_captures(folder):
+    """Posts in the replies examples/capture_json.py saved in folder. Each <name>.meta.json names its reply's URL, which
+    picks the site's parser (sources.social.parse_capture). An unreadable file is reported and skipped."""
+    rows = []
+    for meta_path in sorted(Path(folder).glob("*.meta.json")):
+        try:
+            meta = json.loads(meta_path.read_bytes())
+            payload = json.loads((meta_path.parent / Path(meta["file"]).name).read_bytes())  # .name: stay inside folder
+            rows += parse_capture(meta["url"], payload)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            print(f"captures: skipped {meta_path.name}: {type(e).__name__}: {e}", file=sys.stderr)
+    return dedup(rows)
+
+
 def months(since, until):
     """Calendar-month windows from until back to since, newest first: a stopped backfill still has the recent years."""
     start = datetime(until.year, until.month, 1, tzinfo=timezone.utc)
@@ -174,7 +192,15 @@ def main():
     ap.add_argument("--history", default="usgs,eonet,google-news", metavar="LIST",
                     help="sources for --since (default usgs,eonet,google-news). Heavy extra: gdelt (news events from "
                          "2013-04, ~10 MB download per day). acled needs ACLED_EMAIL and ACLED_PASSWORD")
+    ap.add_argument("--captures", metavar="DIR",
+                    help="only store the posts in replies captured by examples/capture_json.py in DIR (e.g. raw_capture), "
+                         "then exit. Re-running on the same files is harmless")
     a = ap.parse_args()
+    if a.captures:
+        con = store.connect()
+        err = pull(con, "captures", lambda: read_captures(a.captures))[1]
+        con.close()
+        sys.exit(1 if err else 0)
     failed = backfill(a.since, a.history.split(","), a.min_mag) if a.since else False
     failed = run(a.days, a.gdelt_hours, a.min_mag) or failed
     while a.every:  # live mode: short windows, the upserts make repeats harmless

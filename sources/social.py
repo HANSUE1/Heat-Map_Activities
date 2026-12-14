@@ -2,6 +2,8 @@
 
 Facebook and Instagram have no public post search: they are read from pages and accounts you list, as RSS feeds made
 by a bridge, or for Instagram business and creator accounts through the Graph API. X needs a paid API plan, so it is not pulled.
+X, Instagram and Facebook posts can also come from feeds you scrolled yourself: examples/capture_json.py saves the JSON
+the sites' own pages load, and parse_capture reads it (ingest.py --captures).
 """
 import base64
 import json
@@ -9,8 +11,9 @@ import re
 import sys
 import urllib.error
 import xml.etree.ElementTree as ET
+from collections import deque
 from datetime import datetime, timezone
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from .common import dedup, get, iso, strip_html, ts
 from .keywords import SOCIAL_WORDS, word_category
@@ -202,3 +205,101 @@ def fetch_instagram(ig_user_id, token, accounts):
         fields = f"business_discovery.username({name}){{username,media.limit(50){{caption,timestamp,permalink}}}}"
         return json.loads(get(f"https://graph.facebook.com/{ig_user_id}?{urlencode({'fields': fields, 'access_token': token})}"))
     return dedup(r for a in accounts if a.strip() for r in parse_instagram(account(a.strip().lstrip("@"))))
+
+
+# ---- feeds captured in a logged-in browser (examples/capture_json.py): the JSON the sites' own pages load.
+# These are private, undocumented formats that change without notice, so each parser looks for the post objects
+# anywhere in a reply (_walk) rather than at one path: X's home, search and profile timelines share the tweet object.
+
+def _walk(payload, skip=()):
+    """Every dict in a decoded JSON reply, outermost first. Subtrees under a key in skip are not entered."""
+    queue = deque([payload])
+    while queue:
+        o = queue.popleft()
+        if isinstance(o, dict):
+            yield o
+            queue.extend(v for k, v in o.items() if k not in skip)
+        elif isinstance(o, list):
+            queue.extend(o)
+
+
+def _x_tweet(result):
+    """The tweet a timeline entry shows: unwrapped from its visibility wrapper, the original for a repost."""
+    if result.get("__typename") == "TweetWithVisibilityResults":
+        result = result.get("tweet") or {}
+    original = ((result.get("legacy") or {}).get("retweeted_status_results") or {}).get("result")
+    return _x_tweet(original) if original else result
+
+
+def parse_x_capture(payload):
+    """A captured X timeline reply (HomeTimeline, SearchTimeline, UserTweets...). Ads and posts with no search word are
+    dropped. Reads both X's current fields (details.full_text, created_at_ms) and the older legacy ones."""
+    for entry in _walk(payload):
+        if "tweet_results" not in entry or entry.get("promotedMetadata"):
+            continue
+        t = _x_tweet(entry["tweet_results"].get("result") or {})
+        details, legacy = t.get("details") or {}, t.get("legacy") or {}
+        user = ((t.get("core") or {}).get("user_results") or {}).get("result") or {}
+        name = (user.get("core") or {}).get("screen_name") or (user.get("legacy") or {}).get("screen_name")
+        note = (((t.get("note_tweet") or {}).get("note_tweet_results") or {}).get("result") or {}).get("text")
+        text = " ".join((note or details.get("full_text") or legacy.get("full_text") or "").split())  # note: a long post
+        if details.get("created_at_ms"):
+            when = ts(datetime.fromtimestamp(details["created_at_ms"] / 1000, timezone.utc))
+        elif legacy.get("created_at"):
+            when = ts(datetime.strptime(legacy["created_at"], "%a %b %d %H:%M:%S %z %Y"))
+        else:
+            continue
+        cat = word_category(text)
+        if cat and t.get("rest_id") and name:
+            links = " ".join(u.get("expanded_url") or "" for u in t.get("url_entities") or (legacy.get("entities") or {}).get("urls") or ())
+            yield social_row("x", t["rest_id"], cat, when, text, f"https://x.com/{name}/status/{t['rest_id']}", links, "@" + name)
+
+
+def parse_instagram_capture(payload):
+    """A captured Instagram feed reply (graphql/query): posts and suggested posts; ads are dropped. Keyed by permalink,
+    as parse_instagram is, so a post read both ways is one row. A post's location tag is its point."""
+    for m in _walk(payload, skip={"ad", "carousel_media"}):  # carousel slides repeat their post's fields
+        if not ("code" in m and m.get("taken_at") and (m.get("user") or {}).get("username")):
+            continue
+        text = " ".join(((m.get("caption") or {}).get("text") or "").split())
+        cat = word_category(text)
+        if not cat:
+            continue
+        loc = m.get("location") or {}
+        geo = f"geo:{loc['lat']:.6f},{loc['lng']:.6f}" if loc.get("lat") is not None and loc.get("lng") is not None else ""
+        url = f"https://www.instagram.com/p/{m['code']}/"
+        yield social_row("instagram", url, cat, ts(datetime.fromtimestamp(m["taken_at"], timezone.utc)), text, url, geo,
+                         "@" + m["user"]["username"])
+
+
+def parse_facebook_capture(payload):
+    """A captured Facebook feed reply (api/graphql, often several JSON documents saved as one array): every Story with a
+    post_id. Sponsored stories are dropped. The text, time, link and author are the first found inside the story,
+    outermost first, so a shared post's own words win over the post it shares (which is a Story of its own)."""
+    # shortcut: written from the known shape of Facebook's web feed, not from a capture (none was saved yet);
+    # check against a real raw_capture/ file and pin the paths if stories go missing
+    for story in _walk(payload):
+        if story.get("__typename") != "Story" or not story.get("post_id") or story.get("sponsored_data"):
+            continue
+        inner = list(_walk(story))
+        text = " ".join(next((d["message"]["text"] for d in inner if isinstance(d.get("message"), dict)
+                              and isinstance(d["message"].get("text"), str)), "").split())
+        when = next((d["creation_time"] for d in inner if isinstance(d.get("creation_time"), int)), None)
+        cat = word_category(text)
+        if not (cat and when):
+            continue
+        url = next((d[k] for d in inner for k in ("wwwURL", "url", "permalink_url")
+                    if isinstance(d.get(k), str) and "facebook.com/" in d[k]), None) or f"https://www.facebook.com/{story['post_id']}"
+        author = next((a["name"] for d in inner for a in d.get("actors") or () if isinstance(a, dict) and a.get("name")), None)
+        yield social_row("facebook", url, cat, ts(datetime.fromtimestamp(when, timezone.utc)), text, url, author=author)
+
+
+CAPTURE_PARSERS = {"x.com": parse_x_capture, "twitter.com": parse_x_capture, "instagram.com": parse_instagram_capture,
+                   "facebook.com": parse_facebook_capture}
+
+
+def parse_capture(url, payload):
+    """Posts in one captured reply, read by the parser for the site it came from (by its URL); [] for other sites."""
+    host = urlparse(url).hostname or ""
+    parse = next((p for h, p in CAPTURE_PARSERS.items() if host == h or host.endswith("." + h)), None)
+    return dedup(parse(payload)) if parse else []
