@@ -59,9 +59,17 @@ class InterceptorUnit(unittest.IsolatedAsyncioTestCase):
             page.emit_response(FakeResponse("https://x.test/api/html", content_type="text/html"))  # not JSON
             page.emit_response(FakeResponse("https://x.test/api/gone", fail_body=True))  # body unavailable
             page.emit_response(FakeResponse("https://x.test/api/problem", content_type="application/problem+json"))
+            page.emit_response(FakeResponse("https://x.test/api/guarded", b'for (;;);{"x": 1}', content_type="text/javascript"))
+            page.emit_response(FakeResponse("https://x.test/api/lines", b'{"a": 1}\n{"b": 2}\n', content_type="text/plain"))
+            page.emit_response(FakeResponse("https://x.test/api/app.js", b"window.a = 1;", content_type="application/x-javascript"))
             saved = await ic.detach()
-            self.assertEqual(len(saved), 3)
-            self.assertEqual(len({p.name for p in saved}), 3)  # unique filenames
+            self.assertEqual(len(saved), 5)  # items x2, problem, guarded, lines; the script is not JSON
+            self.assertEqual(len({p.name for p in saved}), 5)  # unique filenames
+            metas = {m["url"]: m for m in (json.loads(f.read_text()) for f in (Path(d) / "raw").glob("*.meta.json"))}
+            guarded = metas["https://x.test/api/guarded"]
+            self.assertEqual((Path(d) / "raw" / guarded["file"]).read_bytes(), b'{"x": 1}')  # guard cut off
+            self.assertEqual(guarded["guard_stripped"], "for (;;);")
+            self.assertIsNone(metas["https://x.test/api/problem"]["guard_stripped"])
             self.assertEqual(saved[0].read_bytes(), PAYLOAD)
             meta = json.loads(Path(str(saved[0])[:-len(".json")] + ".meta.json").read_text())
             self.assertEqual(meta["status"], 200)
@@ -171,11 +179,11 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
                         await page.wait_for_timeout(1000)
                         await ic.flush()
                         saved = await ic.detach()
-                        self.assertEqual(len(saved), 3, f"run {run}: 2x /api/data + 1x /api/problem")
+                        self.assertEqual(len(saved), 4, f"run {run}: 2x /api/data + /api/problem + /api/plain")
                     self.assertTrue(any(profile.iterdir()), "profile dir must persist on disk")
                 bodies = sorted(p.read_bytes() for p in out.glob("*.json") if not p.name.endswith(".meta.json"))
                 self.assertEqual(bodies.count(PAYLOAD), 4)  # 2 fetches x 2 runs, byte-for-byte
-                self.assertEqual(len(list(out.glob("*.meta.json"))), 6)
+                self.assertEqual(len(list(out.glob("*.meta.json"))), 8)
         finally:
             server.shutdown()
             server.server_close()

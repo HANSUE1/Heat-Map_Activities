@@ -5,7 +5,13 @@ gets wrong:
 
 - Response bodies are saved byte-for-byte (`response.body()`), never re-serialized
   from parsed JSON -- re-serialization loses key order, duplicate keys and number
-  formatting, which is exactly what you want preserved in a raw capture.
+  formatting, which is exactly what you want preserved in a raw capture. The one
+  change: a leading `for (;;);` anti-hijacking guard (Facebook and others) is cut
+  off so the file is plain JSON; the sidecar records that it was there.
+- Many sites serve JSON as text/javascript, application/x-javascript or
+  text/plain. Those types are accepted too, but since the same types also carry
+  real scripts, such a body is kept only if it parses as JSON (or JSON lines).
+  application/json and *+json bodies are saved without that check.
 - The registered handler is synchronous and schedules the async save as a tracked
   task. Playwright does not await coroutine handlers reliably across versions, so
   an `async def` handler can be fire-and-forget with exceptions swallowed; here
@@ -17,7 +23,7 @@ gets wrong:
   raise from `response.body()`; those are logged and skipped, not crashed on and
   not silently dropped.
 
-Each capture is two files: `<stamp>_<seq>_<status>_<slug>.json` (exact body) and a
+Each capture is two files: `<stamp>_<seq>_<status>_<slug>.json` (the body) and a
 `.meta.json` sidecar (URL, status, content type, request method, capture time) so
 the raw file stays usable without parsing headers out of a filename.
 """
@@ -45,6 +51,32 @@ def _slug(url: str, limit: int = 60) -> str:
     path = urlparse(url).path.rstrip("/") or "/"
     slug = re.sub(r"[^A-Za-z0-9]+", "_", path).strip("_")
     return (slug or "root")[:limit]
+
+
+# shortcut: only `for (;;);` is cut; other guards such as Google's `)]}'` are not, add them here if a site needs it
+GUARD = re.compile(rb"\A\s*for\s*\(\s*;\s*;\s*\)\s*;\s*")
+# served with these types, a body may be JSON or a real script: kept only when it parses (_is_json)
+TEXT_TYPES = {"text/javascript", "application/x-javascript", "text/plain"}
+
+
+def _content_type(response: Response) -> str:
+    return response.headers.get("content-type", "").split(";")[0].strip().lower()
+
+
+def _is_json(body: bytes) -> bool:
+    """True for one JSON document, or JSON lines (one document per non-empty line, as GraphQL streams send)."""
+    try:
+        json.loads(body)
+        return True
+    except ValueError:
+        pass
+    try:
+        lines = [line for line in body.splitlines() if line.strip()]
+        for line in lines:
+            json.loads(line)
+        return len(lines) > 1
+    except ValueError:
+        return False
 
 
 def _write_atomic(final: Path, data: bytes) -> None:
@@ -93,8 +125,8 @@ class JsonResponseInterceptor:
         if not any(n in url for n in self._needles):
             return False
         if self._require_json:
-            ctype = response.headers.get("content-type", "").split(";")[0].strip().lower()
-            if ctype != "application/json" and not ctype.endswith("+json"):
+            ctype = _content_type(response)
+            if ctype != "application/json" and not ctype.endswith("+json") and ctype not in TEXT_TYPES:
                 return False
         return True
 
@@ -147,8 +179,14 @@ class JsonResponseInterceptor:
         except Exception as e:  # noqa: BLE001 -- body gone: navigated away, redirect, failed request; log + skip, never crash the page's other handlers
             logger.warning("skipping %s %s: body unavailable (%s)", response.status, response.url, e)
             return None
-        if not body:
+        guard = GUARD.match(body)
+        if guard:
+            body = body[guard.end():]
+        if not body.strip():
             logger.warning("skipping %s %s: empty body", response.status, response.url)
+            return None
+        if self._require_json and _content_type(response) in TEXT_TYPES and not _is_json(body):
+            logger.info("skipping %s %s: %s body is not JSON", response.status, response.url, _content_type(response))
             return None
 
         stem = f"{stamp.strftime('%Y%m%dT%H%M%S_%f')}Z_{seq:04d}_{response.status}_{_slug(response.url)}"
@@ -160,6 +198,7 @@ class JsonResponseInterceptor:
             "content_type": response.headers.get("content-type"),
             "request_method": response.request.method,
             "file": target.name,
+            "guard_stripped": guard.group().decode().strip() if guard else None,
         }
         try:
             await asyncio.to_thread(_write_atomic, target, body)
