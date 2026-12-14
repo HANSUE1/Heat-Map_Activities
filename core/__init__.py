@@ -9,6 +9,7 @@ from typing import Any
 
 _LAZY = {
     "ProxyConfig": "core.browser",
+    "cdp_page": "core.browser",
     "get_or_create_page": "core.browser",
     "persistent_browser_context": "core.browser",
     "JsonResponseInterceptor": "core.interceptor",

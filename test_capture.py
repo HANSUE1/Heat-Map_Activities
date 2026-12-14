@@ -192,6 +192,38 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
             server.shutdown()
             server.server_close()
 
+    async def test_cdp_page_closes_only_its_own_tab(self):
+        import socket
+
+        from playwright.async_api import async_playwright
+
+        from core.browser import cdp_page
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with socket.socket() as s:  # a free port for the debugging endpoint
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        cdp_url = f"http://127.0.0.1:{port}"
+        try:
+            async with async_playwright() as pw:  # stands in for the user's own running browser
+                users = await pw.chromium.launch(headless=True, args=[f"--remote-debugging-port={port}"])
+                try:
+                    with tempfile.TemporaryDirectory() as d:
+                        async with cdp_page(cdp_url) as page:
+                            ic = JsonResponseInterceptor(["/api/"], d).attach(page)
+                            await page.goto(f"http://127.0.0.1:{server.server_address[1]}/#cdp")
+                            await page.wait_for_timeout(1000)
+                            self.assertEqual(len(await ic.detach()), 4)  # capture works in the CDP tab
+                    self.assertTrue(users.is_connected(), "the user's browser must stay open")
+                    check = await pw.chromium.connect_over_cdp(cdp_url)
+                    self.assertFalse([p for c in check.contexts for p in c.pages if p.url.endswith("/#cdp")])
+                finally:
+                    await users.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

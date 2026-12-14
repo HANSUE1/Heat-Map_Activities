@@ -9,6 +9,11 @@ After load it scrolls until 3 scrolls in a row capture no new matching JSON
 
 First run opens a headed browser on the persistent profile: log in by hand if
 the site needs it, then later runs (even --headless) reuse that session.
+
+Or use a browser you already run and are logged in to: start Chrome with
+`--remote-debugging-port=9222 --user-data-dir=<some dir>` and pass
+`--cdp-url http://localhost:9222`. The capture runs in a new tab, which is closed
+at the end; your browser and its other tabs stay open.
 """
 from __future__ import annotations
 
@@ -16,12 +21,13 @@ import argparse
 import asyncio
 import logging
 import sys
+from contextlib import AsyncExitStack
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))  # repo root, so `core` imports when run as a script
 
-from core.browser import get_or_create_page, persistent_browser_context
+from core.browser import cdp_page, get_or_create_page, persistent_browser_context
 from core.interceptor import JsonResponseInterceptor
 from core.scroller import scroll_until_idle
 
@@ -38,18 +44,27 @@ async def main() -> int:
     ap.add_argument("--proxy", help="e.g. http://127.0.0.1:8080")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--max-scrolls", type=int, default=25, help="hard cap on scroll steps")
+    ap.add_argument("--cdp-url", help="use an already-running Chrome instead, e.g. http://localhost:9222 "
+                    "(--profile is then ignored)")
     ap.add_argument("--login", action="store_true", help="pause after opening the page so you can log in by hand; click Resume in the Playwright Inspector to go on")
     args = ap.parse_args()
     if args.max_scrolls < 1:
         ap.error("--max-scrolls must be >= 1")
     if args.login and args.headless:
         ap.error("--login needs a visible browser window: drop --headless")
+    if args.cdp_url and (args.headless or args.proxy):
+        ap.error("--headless and --proxy are set when a browser starts; with --cdp-url it is already running")
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     proxy = {"server": args.proxy} if args.proxy else None
 
-    async with persistent_browser_context(args.profile_dir, proxy=proxy, headless=args.headless) as ctx:
-        page = await get_or_create_page(ctx)
+    async with AsyncExitStack() as stack:
+        if args.cdp_url:
+            page = await stack.enter_async_context(cdp_page(args.cdp_url))
+        else:
+            ctx = await stack.enter_async_context(
+                persistent_browser_context(args.profile_dir, proxy=proxy, headless=args.headless))
+            page = await get_or_create_page(ctx)
         interceptor = JsonResponseInterceptor(args.match, args.output_dir)
         if not args.login:
             interceptor.attach(page)

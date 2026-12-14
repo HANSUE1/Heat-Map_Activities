@@ -88,6 +88,30 @@ async def persistent_browser_context(
             await context.close()
 
 
+@asynccontextmanager
+async def cdp_page(cdp_url: str) -> AsyncIterator[Page]:
+    """Yield a new tab in a Chromium/Chrome the user already has running, reached over CDP.
+
+    Start that browser with remote debugging on, e.g.
+        chrome --remote-debugging-port=9222 --user-data-dir=C:\\chrome-debug
+    (Chrome 136+ ignores the port on the default profile, hence --user-data-dir.)
+    The tab opens in the browser's default context (browser.contexts[0]), so it shares
+    that browser's logins. On exit only this tab is closed; the browser and its other
+    tabs keep running.
+    """
+    async with async_playwright() as pw:
+        browser = await pw.chromium.connect_over_cdp(cdp_url)
+        if not browser.contexts:
+            raise RuntimeError(f"the browser at {cdp_url} has no default context to open a tab in")
+        page = await browser.contexts[0].new_page()
+        try:
+            yield page
+        finally:
+            if not page.is_closed():
+                await page.close()
+        # No browser.close(): leaving async_playwright() only drops the connection; the user's browser stays open.
+
+
 async def get_or_create_page(context: BrowserContext) -> Page:
     """Return the restored first page if the profile reopened one, else a new page.
 
@@ -100,4 +124,4 @@ async def get_or_create_page(context: BrowserContext) -> Page:
     return await context.new_page()
 
 
-__all__ = ["ProxyConfig", "get_or_create_page", "persistent_browser_context"]
+__all__ = ["ProxyConfig", "cdp_page", "get_or_create_page", "persistent_browser_context"]
