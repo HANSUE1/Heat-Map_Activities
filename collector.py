@@ -11,6 +11,7 @@ The state of every feed is kept for /api/status, which the map's Sources tab sho
 import collections
 import math
 import os
+import re
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -29,6 +30,30 @@ RETRY_S = 900  # a history month that failed is tried again at most this often
 def history_sources():
     """ACLED joins the on-demand history when an account is set: one request a month."""
     return AUTO_HISTORY + (("acled",) if os.environ.get("ACLED_EMAIL") and os.environ.get("ACLED_PASSWORD") else ())
+
+
+def error_kind(error):
+    """Failure class of a pull error string ("HTTPError: HTTP Error 403: Forbidden", ...), for /api/status.
+
+    The class says what to do next, never to retry harder: rate_limit and network/server are transient (the next
+    scheduled pull is the retry), auth and not_found need credentials or a fixed feed URL, parse means the feed
+    changed shape. None when there is no error."""
+    if not error:
+        return None
+    e = error.lower()
+    if re.search(r"\b429\b", e) or "too many requests" in e or "rate limit" in e:
+        return "rate_limit"
+    if re.search(r"\b(401|403)\b", e) or "unauthorized" in e or "forbidden" in e or "permission" in e:
+        return "auth"
+    if re.search(r"\b(404|410)\b", e) or "not found" in e:
+        return "not_found"
+    if re.search(r"\b(500|502|503|504)\b", e) or "bad gateway" in e or "service unavailable" in e:
+        return "server"
+    if any(w in e for w in ("urlerror", "timed out", "timeout", "connection", "urlopen error", "name or service", "ssl", "eof occurred")):
+        return "network"
+    if any(w in e for w in ("parseerror", "jsondecodeerror", "no element found", "mismatched tag", "expecting value")):
+        return "parse"
+    return "other"
 
 
 def utc_now():
@@ -67,7 +92,10 @@ class Collector:
     def report(self, name, state, rows=None, error=None, delay_min=None, new=None):
         with self.lock:
             prev = self.sources.get(name, {})
+            # a feed that is off is missing its credentials/config, not failing: say so in the same field
+            kind = "missing_config" if state == "off" else error_kind(error) if state == "failed" else None
             self.sources[name] = {"state": state, "error": error, "at": utc_now().strftime("%Y-%m-%d %H:%M:%S"),
+                                  "error_kind": prev.get("error_kind") if state == "running" else kind,
                                   # while running, keep showing the last result
                                   "rows": prev.get("rows") if state == "running" else rows,
                                   "new": prev.get("new") if state == "running" else new,
