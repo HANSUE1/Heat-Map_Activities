@@ -106,7 +106,7 @@ def start_captures():
         every = float(os.environ.get("CAPTURE_INTERVAL_MINUTES") or 15)
     except ValueError:
         every = -1
-    if every < 0:
+    if not 0 <= every < float("inf"):  # "nan" and "inf" are floats too, and no time to sleep
         print(f"captures: off, CAPTURE_INTERVAL_MINUTES is not a number of minutes: {os.environ['CAPTURE_INTERVAL_MINUTES']!r}",
               file=sys.stderr, flush=True)
     elif every == 0:
