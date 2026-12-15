@@ -27,7 +27,7 @@ from sources.gdelt import fetch_gdelt, fetch_gdelt_days
 from sources.hazards import GVP_FEED, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs, parse_gvp_rss
 from sources.news import fetch_google_news, fetch_news_feeds
 from sources.social import (fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram,
-                            parse_capture)
+                            parse_capture, x_page_replies)
 
 HISTORY = {  # source -> pull of one past window [start, end)
     "usgs": lambda s, e, mag: fetch_usgs(s, e, mag),
@@ -148,7 +148,7 @@ def run_social_captures(targets, profile_dir=PROFILE_DIR, cdp_url=None, max_scro
     from contextlib import AsyncExitStack
 
     from core.browser import cdp_page, get_or_create_page, persistent_browser_context
-    from core.interceptor import JsonResponseInterceptor
+    from core.interceptor import BODY_TIMEOUT_S, JsonResponseInterceptor
     from core.scroller import scroll_until_idle
 
     async def capture(folder):
@@ -160,10 +160,16 @@ def run_social_captures(targets, profile_dir=PROFILE_DIR, cdp_url=None, max_scro
                     await stack.enter_async_context(persistent_browser_context(profile_dir, headless=True)))
             interceptor = JsonResponseInterceptor(CAPTURE_MATCH, folder).attach(page)
             try:
-                for url in targets:
+                for i, url in enumerate(targets):
                     try:
-                        await page.goto(url, wait_until="load")
-                        await scroll_until_idle(page, interceptor, max_scrolls=max_scrolls)
+                        page_reply = await page.goto(url, wait_until="load")
+                        # long steps: X asks for a search's next posts only some 5,000 px down
+                        await scroll_until_idle(page, interceptor, max_scrolls=max_scrolls, min_step=2000, max_step=3000)
+                        html = await asyncio.wait_for(page_reply.text(), BODY_TIMEOUT_S) if page_reply else ""
+                        for j, reply in enumerate(x_page_replies(html)):
+                            name = f"page_{i}_{j}"
+                            Path(folder, f"{name}.json").write_text(json.dumps(reply), encoding="utf-8")
+                            Path(folder, f"{name}.meta.json").write_text(json.dumps({"url": url, "file": f"{name}.json"}), encoding="utf-8")
                     except Exception as e:  # one dead or slow URL must not lose the others' captures
                         print(f"captures: skipped {url}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             finally:
