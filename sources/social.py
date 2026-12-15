@@ -35,6 +35,12 @@ YEAR = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
 # felt reports, questions and tsunami bulletins, which is what social posts add.
 MAGNITUDE = re.compile(r"\bM[a-z]{0,2}\s?\d\.\d|\b\d\.\d\s?(?:M\b|magnitude)|\bmag(?:nitude)?\s*:?\s*\d", re.I)
 
+# A storm word without a storm: a weather bulletin that says none is being watched, and a radio song chart ("Ako Ang
+# Bagyo"). Measured on 90 stored posts (16 Dec 2026): 2 and 4 dropped, no real report among them. "Walang pasok dahil sa
+# bagyo" (no classes because of the typhoon) is news: the bulletin must say nothing is watched or seen.
+NO_STORM = re.compile(r"\bwala(?:ng?| pang?)\b[^.!?]{0,20}\b(?:binabantayan|na-?mo-?monitor|namomonitor|namataan)\b"
+                      r"|\bno (?:active )?(?:low[- ]pressure area|LPA|tropical cyclone)|\btop \d+ countdown\b", re.I)
+
 
 # Posts come from a worldwide stream, so a town's name alone does not place one: San Francisco, San Antonio and Santa
 # Cruz are also abroad. Measured on a week of posts (8 Dec 2026): 76 of 81 placed by a name were foreign (NWS
@@ -54,7 +60,8 @@ def philippine(text, place):
 def social_row(source, sid, cat, when, text, url, raw="", author=None):
     text = text and text[:1000]  # judged on the text stored, as store.replace_all judges it again at each start
     if text and (RETROSPECTIVE.search(text) or any(int(y) < int(when[:4]) for y in YEAR.findall(text))
-                 or (cat == "disaster.earthquake" and MAGNITUDE.search(text))):
+                 or (cat == "disaster.earthquake" and MAGNITUDE.search(text))
+                 or (cat == "disaster.storm" and NO_STORM.search(text))):
         return None
     loc = text and locate(text, raw)
     if not loc or (loc[2] == "name" and not philippine(text, loc[3])):
