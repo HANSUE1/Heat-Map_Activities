@@ -4,6 +4,7 @@ Unit tests use fakes and need no browser. The integration test launches real
 Chromium headless against a local HTTP server and is skipped when Playwright
 (or its browsers) is not installed, so `python -m unittest` stays stdlib-only.
 """
+import asyncio
 import importlib.util
 import json
 import tempfile
@@ -11,7 +12,9 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
+from core import interceptor
 from core.interceptor import JsonResponseInterceptor
 
 PAYLOAD = b'{ "b": 1,  "a": [1, 2] }'  # odd spacing/order: proves byte-for-byte saving
@@ -80,6 +83,17 @@ class InterceptorUnit(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(meta["request_method"], "GET")
             self.assertIn("/api/items", meta["url"])
             self.assertNotIn("response", page.handlers)  # detach removed the listener
+
+    async def test_a_body_that_never_arrives_is_skipped(self):
+        hung = FakeResponse("https://x.test/api/hung")
+        hung.body = asyncio.Event().wait  # as Playwright does when a redirect cuts the reply off
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(interceptor, "BODY_TIMEOUT_S", 0.05):
+            page = FakePage()
+            ic = JsonResponseInterceptor(["/api/"], d).attach(page)
+            page.emit_response(hung)
+            page.emit_response(FakeResponse("https://x.test/api/items"))
+            saved = await asyncio.wait_for(ic.detach(), 5)
+            self.assertEqual(len(saved), 1)
 
     async def test_empty_match_list_is_an_error_not_silent_noop(self):
         with self.assertRaises(ValueError):
@@ -230,9 +244,7 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_run_social_captures_stores_posts_and_deletes_the_files(self):
-        import asyncio
         import os
-        from unittest import mock
 
         import ingest
         import store
