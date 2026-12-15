@@ -369,6 +369,17 @@ class Social(unittest.TestCase):
         self.assertEqual(rows["6"]["category"], "unrest.protest")
         self.assertEqual(store.evidence_of("x"), "social")
 
+    def test_x_page_replies_reads_the_posts_embedded_in_a_search_page(self):
+        tweet = {"__typename": "Tweet", "rest_id": "1", "core": {"user_results": {"result": {"core": {"screen_name": "pagasa"}}}},
+                 "details": {"full_text": 'Flood in Manila: "stay <home>" \\o/', "created_at_ms": 1796731200000}}
+        reply = json.dumps({"data": {"search_by_raw_query": {"entries": [{"tweet_results": {"result": tweet}}]}}})
+        script = json.dumps(reply).replace("<", "\\x3C")  # as X writes it
+        html = f'<a title="5" wide">x</a><script>$R[1]={{kind:0,value:"{{}}"}};$R[2]={{kind:0,value:{script}}}</script>'
+        (payload,) = social.x_page_replies(html)
+        (row,) = social.parse_capture("https://x.com/search?q=flood", payload)
+        self.assertEqual((row["source_id"], row["title"]), ("1", 'Flood in Manila: "stay <home>" \\o/'))
+        self.assertEqual(social.x_page_replies("<html>value:1</html>"), [])
+
     def test_instagram_capture_reads_feed_and_suggested_posts_not_ads(self):
         def media(code, caption, taken_at=1796731200, location=None):
             return {"pk": code, "code": code, "taken_at": taken_at, "user": {"username": "mmda"},
