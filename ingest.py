@@ -14,6 +14,7 @@ Idempotent: re-running replaces events it has seen.
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -142,7 +143,8 @@ def run_social_captures(targets, profile_dir=PROFILE_DIR, cdp_url=None, max_scro
     """Open each URL (e.g. an X, Instagram or Facebook search for "baha"), scroll it, and store the posts in the JSON its
     page loads (read_captures). The browser is your logged-in profile_dir, headless, or your own running Chrome at
     cdp_url. The captured files go in a temporary folder that is deleted afterwards. Returns (rows, error) as pull does;
-    raises if the browser cannot start. Needs Playwright (requirements-playwright.txt): only this function does."""
+    raises if the browser cannot start or no page could be read (e.g. logged out). Needs Playwright
+    (requirements-playwright.txt): only this function does."""
     import asyncio
     import tempfile
     from contextlib import AsyncExitStack
@@ -152,6 +154,7 @@ def run_social_captures(targets, profile_dir=PROFILE_DIR, cdp_url=None, max_scro
     from core.scroller import scroll_until_idle
 
     async def capture(folder):
+        errors = []
         async with AsyncExitStack() as stack:
             if cdp_url:
                 page = await stack.enter_async_context(cdp_page(cdp_url))
@@ -163,17 +166,24 @@ def run_social_captures(targets, profile_dir=PROFILE_DIR, cdp_url=None, max_scro
                 for i, url in enumerate(targets):
                     try:
                         page_reply = await page.goto(url, wait_until="load")
+                        if page_reply and page_reply.status >= 400:  # X answers 403 and Facebook 404 when logged out
+                            raise RuntimeError(f"HTTP Error {page_reply.status} (logged out?)")
                         # long steps: X asks for a search's next posts only some 5,000 px down
                         await scroll_until_idle(page, interceptor, max_scrolls=max_scrolls, min_step=2000, max_step=3000)
+                        if re.search("/(login|onboarding)", page.url):
+                            raise RuntimeError("unauthorized: the site asks for a login")
                         html = await asyncio.wait_for(page_reply.text(), BODY_TIMEOUT_S) if page_reply else ""
                         for j, reply in enumerate(x_page_replies(html)):
                             name = f"page_{i}_{j}"
                             Path(folder, f"{name}.json").write_text(json.dumps(reply), encoding="utf-8")
                             Path(folder, f"{name}.meta.json").write_text(json.dumps({"url": url, "file": f"{name}.json"}), encoding="utf-8")
                     except Exception as e:  # one dead or slow URL must not lose the others' captures
-                        print(f"captures: skipped {url}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                        errors.append(f"{url}: {type(e).__name__}: {e}")
+                        print(f"captures: skipped {errors[-1]}", file=sys.stderr, flush=True)
             finally:
                 await interceptor.detach()
+        if errors and len(errors) == len(targets):
+            raise RuntimeError("; ".join(errors))
 
     if report:
         report("captures", "running")
