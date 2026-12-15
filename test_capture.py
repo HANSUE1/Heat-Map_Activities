@@ -276,6 +276,9 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
                 n, err = await asyncio.to_thread(ingest.run_social_captures, [base + "/", "http://127.0.0.1:1/dead"],
                                                  os.path.join(d, "profile"), max_scrolls=1)
                 self.assertEqual((n, err), (1, None))  # the dead URL was skipped, not fatal
+                with self.assertRaisesRegex(RuntimeError, "HTTP Error 404.*ERR_"):  # no page read: a failure, not "0 events"
+                    await asyncio.to_thread(ingest.run_social_captures, [base + "/gone", "http://127.0.0.1:1/dead"],
+                                            os.path.join(d, "profile"), max_scrolls=1)
                 self.assertEqual(seen, [base + "/graphql"])
                 self.assertFalse(os.path.exists(folders[0]), "captured files are deleted afterwards")
                 con = store.connect()
