@@ -42,9 +42,12 @@ their pages load. It needs Playwright (`pip install -r requirements-playwright.t
 
 | Setting | Meaning |
 |---|---|
-| `CAPTURE_URLS` | Comma-separated pages to scroll, e.g. `https://x.com/search?q=baha&f=live,https://x.com/search?q=lindol&f=live`. Off when unset. Write a comma inside a URL as `%2C` |
+| `CAPTURE_URLS` | Comma-separated pages to scroll, e.g. `https://x.com/search?q=baha%20(Manila%20OR%20Cebu)&f=live,https://x.com/search?q=sunog%20(Manila%20OR%20Cebu)&f=live`. Off when unset. Write a comma inside a URL as `%2C` |
 | `CAPTURE_CDP_URL` | Optional. Use your own running Chrome instead of the server's headless one, e.g. `http://localhost:9222` |
 | `CAPTURE_INTERVAL_MINUTES` | Minutes between runs (default 15). `0` turns captures off |
+
+Name places in the searches: a post that names no Philippine place is dropped, and so is an earthquake post that only
+relays a magnitude. A home feed (`https://x.com`) rarely has posts the map keeps. Facebook search needs a login.
 
 Each run opens every URL, scrolls it up to 5 times, stores the posts that use a search word and name a Philippine
 place (like the other social feeds), then deletes the captured files. A failed run is logged and shown on the Sources
