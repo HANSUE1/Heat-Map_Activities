@@ -255,6 +255,16 @@ def parse_x_capture(payload):
             yield social_row("x", t["rest_id"], cat, when, text, f"https://x.com/{name}/status/{t['rest_id']}", links, "@" + name)
 
 
+# X puts a search's first posts in the page itself, as JSON in a JavaScript string; only later ones come as replies
+X_EMBEDDED = re.compile(r'value:("[^"\\]*(?:\\.[^"\\]*)*")')
+
+
+def x_page_replies(html):
+    """The timeline replies embedded in an X page's HTML, decoded: each is a payload for parse_x_capture."""
+    # \x3C ("<") is the one escape JavaScript has here and JSON does not
+    return [json.loads(json.loads(s.replace("\\x3C", "\\u003C"))) for s in X_EMBEDDED.findall(html) if "tweet_results" in s]
+
+
 def parse_instagram_capture(payload):
     """A captured Instagram feed reply (graphql/query): posts and suggested posts; ads are dropped. Keyed by permalink,
     as parse_instagram is, so a post read both ways is one row. A post's location tag is its point."""
