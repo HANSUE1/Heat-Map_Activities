@@ -369,6 +369,17 @@ class Social(unittest.TestCase):
         self.assertEqual(rows["6"]["category"], "unrest.protest")
         self.assertEqual(store.evidence_of("x"), "social")
 
+    def test_storm_posts_without_a_storm_are_dropped(self):
+        row = lambda text: social.social_row("x", "1", "disaster.storm", "2026-12-13 00:00:00", text, None)
+        for text in ("WEATHER UPDATE Walang binabantayan na anumang low pressure area o bagyo sa Manila",
+                     "Walang namo-monitor na Low Pressure Area (LPA) na posibleng maging bagyo sa Davao",
+                     "No low pressure area or typhoon near Manila today",
+                     "[Manila] Top 20 Countdown | 2. Ako Ang Bagyo"):
+            self.assertIsNone(row(text), text)
+        for text in ("Walang pasok sa Manila dahil sa bagyo", "Wala pang kuryente sa Manila matapos ang bagyo",
+                     "No classes in Manila due to the typhoon"):
+            self.assertIsNotNone(row(text), text)
+
     def test_x_page_replies_reads_the_posts_embedded_in_a_search_page(self):
         tweet = {"__typename": "Tweet", "rest_id": "1", "core": {"user_results": {"result": {"core": {"screen_name": "pagasa"}}}},
                  "details": {"full_text": 'Flood in Manila: "stay <home>" \\o/', "created_at_ms": 1796731200000}}
@@ -1116,7 +1127,8 @@ class Server(unittest.TestCase):
                 return thread.call_args.kwargs["args"] if thread.called else None
         self.assertIsNone(started({}))  # no CAPTURE_URLS
         self.assertIsNone(started({"CAPTURE_URLS": "https://x.com/search?q=baha", "CAPTURE_INTERVAL_MINUTES": "0"}))
-        self.assertIsNone(started({"CAPTURE_URLS": "https://x.com/search?q=baha", "CAPTURE_INTERVAL_MINUTES": "soon"}))
+        for bad in ("soon", "-5", "nan", "inf"):
+            self.assertIsNone(started({"CAPTURE_URLS": "https://x.com/search?q=baha", "CAPTURE_INTERVAL_MINUTES": bad}), bad)
         self.assertEqual(started({"CAPTURE_URLS": " https://x.com/a , https://x.com/b ,"}), (["https://x.com/a", "https://x.com/b"], None, 15))
         self.assertEqual(started({"CAPTURE_URLS": "https://x.com/a", "CAPTURE_CDP_URL": "http://localhost:9222",
                                   "CAPTURE_INTERVAL_MINUTES": "5"}), (["https://x.com/a"], "http://localhost:9222", 5))
