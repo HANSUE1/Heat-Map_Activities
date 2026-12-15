@@ -60,6 +60,8 @@ def _slug(url: str, limit: int = 60) -> str:
 GUARD = re.compile(rb"\A\s*for\s*\(\s*;\s*;\s*\)\s*;\s*")
 # served with these types, a body may be JSON or a real script: kept only when it parses (_json_docs)
 TEXT_TYPES = {"text/javascript", "application/x-javascript", "text/plain"}
+# a reply cut off by a redirect (x.com -> x.com/home) never ends: without a limit, flush() would wait for it forever
+BODY_TIMEOUT_S = 15
 
 
 def _content_type(response: Response) -> str:
@@ -178,9 +180,9 @@ class JsonResponseInterceptor:
 
     async def _save(self, response: Response, seq: int, stamp: datetime) -> Path | None:
         try:
-            body = await response.body()
+            body = await asyncio.wait_for(response.body(), BODY_TIMEOUT_S)
         except Exception as e:  # noqa: BLE001 -- body gone: navigated away, redirect, failed request; log + skip, never crash the page's other handlers
-            logger.warning("skipping %s %s: body unavailable (%s)", response.status, response.url, e)
+            logger.warning("skipping %s %s: body unavailable (%s: %s)", response.status, response.url, type(e).__name__, e)
             return None
         guard = GUARD.match(body)
         if guard:
