@@ -36,6 +36,7 @@ class ProxyConfig(TypedDict, total=False):
     bypass: str  # comma-separated hosts that skip the proxy, e.g. "localhost"
 
 
+# AUTH: the profile on disk keeps logins between runs; a logged-out capture needs browser.launch() + new_context()
 @asynccontextmanager
 async def persistent_browser_context(
     profile_dir: str | Path,
@@ -88,6 +89,7 @@ async def persistent_browser_context(
             await context.close()
 
 
+# AUTH: opens its tab in the user's own browser, with that browser's logins
 @asynccontextmanager
 async def cdp_page(cdp_url: str) -> AsyncIterator[Page]:
     """Yield a new tab in a Chromium/Chrome the user already has running, reached over CDP.

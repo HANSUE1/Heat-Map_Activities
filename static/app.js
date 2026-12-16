@@ -436,7 +436,7 @@ function reportRow(e, fresh = false) {
                   el('span', { className: 'sourcing' }, evMark(e.evidence, color(e.category)), `${evLabels[e.evidence] || e.evidence} · ${sourceName(e)}`));
   if (fresh) slug.prepend(el('span', { className: 'tag new', textContent: 'New' }));
   if (e.deaths) line.append(el('span', { className: 'tag danger', textContent: `${e.deaths} killed` }));
-  if (e.sources > 1) line.append(el('span', { className: 'tag', textContent: `${e.sources} sources`, title: 'Outlets, posters or feeds carrying this story' }));
+  if (e.sources > 1) line.append(el('span', { className: 'tag', textContent: `${e.sources} sources`, title: 'Outlets, sites or feeds carrying this story' }));
   if (APPROX[e.located]) line.append(el('span', { className: 'tag quiet', textContent: APPROX[e.located], title: LOCATED[e.located] }));
   const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: plain(e.title) || labels[e.category] }), line);
   const li = el('li', {}, b);

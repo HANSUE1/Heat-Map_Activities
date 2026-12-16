@@ -53,6 +53,12 @@ Each run opens every URL, scrolls it up to 5 times, stores the posts that use a 
 place (like the other social feeds), then deletes the captured files. A failed run is logged and shown on the Sources
 tab as `captures`, and the server keeps running.
 
+Social capture: authors are not stored and only a 200-character title is kept.
+Some captures use an authenticated session (saved Playwright profile or your own
+Chrome via CDP) — X and Facebook return 403/404 when logged out. Post URLs may
+still contain the author handle for Mastodon, Bluesky, Telegram and some Facebook
+rows. Do not treat these rows as anonymous.
+
 Without `CAPTURE_CDP_URL`, the run uses the profile in `.playwright-profile/`, headless. Log in to each site there once
 with `python examples/capture_json.py https://x.com --match graphql --login`. Some sites serve less to a headless
 browser; if posts stop coming, use `CAPTURE_CDP_URL` with Chrome started as

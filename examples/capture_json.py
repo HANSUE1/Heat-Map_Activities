@@ -36,6 +36,7 @@ async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("url")
     ap.add_argument("--match", action="append", required=True, help="URL substring to capture (repeatable)")
+    # AUTH: --profile, --cdp-url and --login exist to capture from a logged-in session
     # fixed to the repo root, not the current folder: run from anywhere, it reopens the same logged-in profile.
     # .playwright-profile/ is gitignored (it holds session cookies); a different --profile dir inside the repo is not.
     ap.add_argument("--profile", "--profile-dir", dest="profile_dir", default=str(ROOT / ".playwright-profile"),

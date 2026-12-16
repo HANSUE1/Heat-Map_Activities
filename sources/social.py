@@ -10,7 +10,6 @@ import json
 import re
 import sys
 import urllib.error
-import xml.etree.ElementTree as ET
 from collections import deque
 from datetime import datetime, timezone
 from urllib.parse import urlencode, urlparse
@@ -57,8 +56,9 @@ def philippine(text, place):
     return bool(town) and town[0] >= BIG_CITY
 
 
-def social_row(source, sid, cat, when, text, url, raw="", author=None):
-    text = text and text[:1000]  # judged on the text stored, as store.replace_all judges it again at each start
+def social_row(source, sid, cat, when, text, url, raw=""):
+    """One post as an event row, or None. The author is never stored, and only the first 200 characters are (the title)."""
+    text = text and text[:1000]  # judged on more than is stored: a place may be named past the cut
     if text and (RETROSPECTIVE.search(text) or any(int(y) < int(when[:4]) for y in YEAR.findall(text))
                  or (cat == "disaster.earthquake" and MAGNITUDE.search(text))
                  or (cat == "disaster.storm" and NO_STORM.search(text))):
@@ -68,7 +68,7 @@ def social_row(source, sid, cat, when, text, url, raw="", author=None):
         return None
     return {"source": source, "source_id": sid, "category": cat, "event_time": when, "time_kind": "posted",
             "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3],
-            "title": text[:200], "detail": text[:1000] if len(text) > 200 else None, "actors": author, "url": url}
+            "title": text[:200], "url": url}
 
 
 def parse_mastodon(statuses, cat):
@@ -76,7 +76,7 @@ def parse_mastodon(statuses, cat):
         if (s.get("account") or {}).get("bot"):  # feed mirrors (USGS, PHIVOLCS...): the map has seismic data first-hand
             continue
         yield social_row("mastodon", s["uri"], cat, iso(s["created_at"]), strip_html(s["content"]),
-                         s.get("url") or s["uri"], s["content"], "@" + (s.get("account") or {}).get("acct", "?"))
+                         s.get("url") or s["uri"], s["content"])
 
 
 def fetch_mastodon():
@@ -106,8 +106,7 @@ def parse_bluesky(posts, cat):
         rec = p["record"]
         link = ((rec.get("embed") or {}).get("external") or {}).get("uri", "")
         yield social_row("bluesky", p["uri"], cat, iso(p["indexedAt"]), " ".join(rec.get("text", "").split()),
-                         f"https://bsky.app/profile/{p['author']['handle']}/post/{p['uri'].rsplit('/', 1)[-1]}", link,
-                         "@" + p["author"]["handle"])
+                         f"https://bsky.app/profile/{p['author']['handle']}/post/{p['uri'].rsplit('/', 1)[-1]}", link)
 
 
 def fetch_bluesky(since, handle=None, app_password=None):
@@ -122,6 +121,7 @@ def fetch_bluesky(since, handle=None, app_password=None):
     except urllib.error.HTTPError as e:
         if e.code not in (401, 403) or not (handle and app_password):
             raise
+    # AUTH: logged-in search with BSKY_HANDLE and BSKY_APP_PASSWORD, from here to the end of the function
     # shortcut: a new session per pull; Bluesky allows 300 a day, so keep this fallback's interval at 5 min or more
     body = json.dumps({"identifier": handle, "password": app_password}).encode()
     jwt = json.loads(get("https://bsky.social/xrpc/com.atproto.server.createSession", tries=1, data=body,
@@ -136,10 +136,11 @@ def parse_reddit(listing, cat):
             continue
         yield social_row("reddit", d["id"], cat, ts(datetime.fromtimestamp(d["created_utc"], timezone.utc)),
                          " ".join(d["title"].split()), "https://www.reddit.com" + d["permalink"],
-                         f"{d.get('url', '')} {d.get('selftext', '')}", f"r/{d.get('subreddit', '?')}")
+                         f"{d.get('url', '')} {d.get('selftext', '')}")
 
 
 def fetch_reddit(client_id, secret):
+    # AUTH: app credentials (REDDIT_CLIENT_ID, REDDIT_SECRET), no user login
     # app-only OAuth: create a "script" app at https://www.reddit.com/prefs/apps
     basic = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
     token = json.loads(get("https://www.reddit.com/api/v1/access_token", tries=1, data=b"grant_type=client_credentials",
@@ -160,7 +161,7 @@ def parse_telegram(page):
         cat = word_category(text)
         if cat and when:
             yield social_row("telegram", post, cat, ts(datetime.fromisoformat(when.group(1))), text,
-                             f"https://t.me/{post}", chunk, post.split("/")[0])
+                             f"https://t.me/{post}", chunk)
 
 
 def fetch_telegram(channels):
@@ -170,12 +171,11 @@ def fetch_telegram(channels):
 def parse_page_feed(xml, source):
     """RSS or Atom of a Facebook page or Instagram account, made by a bridge (RSS.app, FetchRSS, RSS-Bridge, RSSHub).
     Kept only if the post uses a search word, like Telegram."""
-    page = (ET.fromstring(xml).findtext(".//{*}title") or "").strip() or None  # the feed's own title: the page's name
     for title, link, when, summary in parse_feed(xml):
         text = summary if len(summary) > len(title) else " ".join(title.split())  # bridges cut the title, the summary has the post
         cat = word_category(text)
         if cat:
-            yield social_row(source, link or text[:200], cat, when, text, link, link, page)
+            yield social_row(source, link or text[:200], cat, when, text, link, link)
 
 
 def fetch_page_feeds(source, urls):
@@ -201,11 +201,11 @@ def parse_instagram(reply):
         cat = word_category(text)
         if cat:
             yield social_row("instagram", m["permalink"], cat,
-                             ts(datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z")), text, m["permalink"],
-                             author="@" + bd["username"])
+                             ts(datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z")), text, m["permalink"])
 
 
 def fetch_instagram(ig_user_id, token, accounts):
+    # AUTH: your own account's user token (IG_USER_ID, IG_TOKEN)
     # Business Discovery: your own Instagram professional account (linked to a Facebook page) reads other public
     # business and creator accounts. Personal accounts cannot be read. Token: a Facebook app's user token with instagram_basic.
     def account(name):
@@ -214,6 +214,7 @@ def fetch_instagram(ig_user_id, token, accounts):
     return dedup(r for a in accounts if a.strip() for r in parse_instagram(account(a.strip().lstrip("@"))))
 
 
+# AUTH: the capture parsers below read pages an account may be logged in to; see AUTH in ingest.py and core/browser.py
 # ---- feeds captured in a logged-in browser (examples/capture_json.py): the JSON the sites' own pages load.
 # These are private, undocumented formats that change without notice, so each parser looks for the post objects
 # anywhere in a reply (_walk) rather than at one path: X's home, search and profile timelines share the tweet object.
@@ -246,8 +247,6 @@ def parse_x_capture(payload):
             continue
         t = _x_tweet(entry["tweet_results"].get("result") or {})
         details, legacy = t.get("details") or {}, t.get("legacy") or {}
-        user = ((t.get("core") or {}).get("user_results") or {}).get("result") or {}
-        name = (user.get("core") or {}).get("screen_name") or (user.get("legacy") or {}).get("screen_name")
         note = (((t.get("note_tweet") or {}).get("note_tweet_results") or {}).get("result") or {}).get("text")
         text = " ".join((note or details.get("full_text") or legacy.get("full_text") or "").split())  # note: a long post
         if details.get("created_at_ms"):
@@ -257,9 +256,9 @@ def parse_x_capture(payload):
         else:
             continue
         cat = word_category(text)
-        if cat and t.get("rest_id") and name:
+        if cat and t.get("rest_id"):
             links = " ".join(u.get("expanded_url") or "" for u in t.get("url_entities") or (legacy.get("entities") or {}).get("urls") or ())
-            yield social_row("x", t["rest_id"], cat, when, text, f"https://x.com/{name}/status/{t['rest_id']}", links, "@" + name)
+            yield social_row("x", t["rest_id"], cat, when, text, f"https://x.com/i/status/{t['rest_id']}", links)  # /i/: no handle
 
 
 # X puts a search's first posts in the page itself, as JSON in a JavaScript string; only later ones come as replies
@@ -285,13 +284,12 @@ def parse_instagram_capture(payload):
         loc = m.get("location") or {}
         geo = f"geo:{loc['lat']:.6f},{loc['lng']:.6f}" if loc.get("lat") is not None and loc.get("lng") is not None else ""
         url = f"https://www.instagram.com/p/{m['code']}/"
-        yield social_row("instagram", url, cat, ts(datetime.fromtimestamp(m["taken_at"], timezone.utc)), text, url, geo,
-                         "@" + m["user"]["username"])
+        yield social_row("instagram", url, cat, ts(datetime.fromtimestamp(m["taken_at"], timezone.utc)), text, url, geo)
 
 
 def parse_facebook_capture(payload):
     """A captured Facebook feed reply (api/graphql, often several JSON documents saved as one array): every Story with a
-    post_id. Sponsored stories are dropped. The text, time, link and author are the first found inside the story,
+    post_id. Sponsored stories are dropped. The text, time and link are the first found inside the story,
     outermost first, so a shared post's own words win over the post it shares (which is a Story of its own)."""
     # shortcut: written from the known shape of Facebook's web feed, not from a capture (none was saved yet);
     # check against a real raw_capture/ file and pin the paths if stories go missing
@@ -307,8 +305,7 @@ def parse_facebook_capture(payload):
             continue
         url = next((d[k] for d in inner for k in ("wwwURL", "url", "permalink_url")
                     if isinstance(d.get(k), str) and "facebook.com/" in d[k]), None) or f"https://www.facebook.com/{story['post_id']}"
-        author = next((a["name"] for d in inner for a in d.get("actors") or () if isinstance(a, dict) and a.get("name")), None)
-        yield social_row("facebook", url, cat, ts(datetime.fromtimestamp(when, timezone.utc)), text, url, author=author)
+        yield social_row("facebook", url, cat, ts(datetime.fromtimestamp(when, timezone.utc)), text, url)
 
 
 CAPTURE_PARSERS = {"x.com": parse_x_capture, "twitter.com": parse_x_capture, "instagram.com": parse_instagram_capture,

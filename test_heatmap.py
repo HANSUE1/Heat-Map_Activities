@@ -326,17 +326,17 @@ class Social(unittest.TestCase):
           <item><title>Happy holidays from Manila</title><link>https://www.facebook.com/p/2</link>
             <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>"""
         (f,) = social.parse_page_feed(feed, "facebook")  # no search word in the second post: dropped
-        self.assertEqual((f["source_id"], f["category"], f["event_time"], f["actors"], f["title"]),
-                         ("https://www.facebook.com/p/1", "disaster.flood", "2026-11-27 09:00:00", "City Disaster Office",
+        self.assertEqual((f["source_id"], f["category"], f["event_time"], f["title"]),
+                         ("https://www.facebook.com/p/1", "disaster.flood", "2026-11-27 09:00:00",
                           "Flood warning for Manila tonight, stay alert"))
         reply = {"id": "1", "business_discovery": {"username": "cityoffice", "id": "2", "media": {"data": [
             {"id": "a", "caption": "Protest in\nManila today", "timestamp": "2026-11-27T10:00:00+0000",
              "permalink": "https://www.instagram.com/p/a/"},
             {"id": "b", "caption": None, "timestamp": "2026-11-27T10:00:00+0000", "permalink": "https://www.instagram.com/p/b/"}]}}}
         (i,) = social.parse_instagram(reply)
-        self.assertEqual((i["source"], i["source_id"], i["category"], i["event_time"], i["actors"], i["title"]),
+        self.assertEqual((i["source"], i["source_id"], i["category"], i["event_time"], i["title"]),
                          ("instagram", "https://www.instagram.com/p/a/", "unrest.protest", "2026-11-27 10:00:00",
-                          "@cityoffice", "Protest in Manila today"))
+                          "Protest in Manila today"))
 
     def test_x_capture_reads_timeline_tweets_reposts_and_long_posts(self):
         def tweet(rid, text, user="pagasa", ms=1796731200000, **extra):  # 2026-12-08 12:00:00 UTC
@@ -361,11 +361,12 @@ class Social(unittest.TestCase):
         rows = {r["source_id"]: r for r in social.parse_capture("https://api.x.com/graphql/abc/HomeTimeline", payload)}
         self.assertEqual(sorted(rows), ["1", "3", "5", "6"])
         flood = rows["1"]
-        self.assertEqual((flood["source"], flood["category"], flood["event_time"], flood["actors"], flood["url"], flood["located"]),
-                         ("x", "disaster.flood", "2026-12-08 12:00:00", "@pagasa", "https://x.com/pagasa/status/1", "point"))
+        self.assertEqual((flood["source"], flood["category"], flood["event_time"], flood["url"], flood["located"]),
+                         ("x", "disaster.flood", "2026-12-08 12:00:00", "https://x.com/i/status/1", "point"))
         self.assertEqual((flood["lat"], flood["lng"]), (14.5, 121.0))  # the expanded link's coordinates
         self.assertEqual(rows["3"]["title"], "Signal no. 3 raised over Quezon City as the typhoon nears")  # the long post's full text
-        self.assertEqual((rows["5"]["actors"], rows["5"]["url"]), ("@news", "https://x.com/news/status/5"))  # the original
+        self.assertEqual(rows["5"]["url"], "https://x.com/i/status/5")  # the original
+        self.assertNotIn("pagasa", json.dumps(flood))  # the author is not stored
         self.assertEqual(rows["6"]["category"], "unrest.protest")
         self.assertEqual(store.evidence_of("x"), "social")
 
@@ -406,8 +407,8 @@ class Social(unittest.TestCase):
         rows = {r["source_id"]: r for r in social.parse_capture("https://www.instagram.com/graphql/query", payload)}
         self.assertEqual(sorted(rows), ["https://www.instagram.com/p/A1/", "https://www.instagram.com/p/B2/"])
         a = rows["https://www.instagram.com/p/A1/"]
-        self.assertEqual((a["source"], a["category"], a["event_time"], a["actors"], a["title"], a["located"]),
-                         ("instagram", "disaster.flood", "2026-12-08 12:00:00", "@mmda", "Flood on España, Manila", "name"))
+        self.assertEqual((a["source"], a["category"], a["event_time"], a["title"], a["located"]),
+                         ("instagram", "disaster.flood", "2026-12-08 12:00:00", "Flood on España, Manila", "name"))
         b = rows["https://www.instagram.com/p/B2/"]
         self.assertEqual((b["lat"], b["lng"], b["located"]), (14.6, 121.0, "point"))  # placed by its location tag
         self.assertEqual(social.parse_capture("https://www.instagram.com/ads/igwww_ads_graphql/", {"data": {}}), [])
@@ -426,8 +427,8 @@ class Social(unittest.TestCase):
         rows = {r["source_id"]: r for r in social.parse_capture("https://www.facebook.com/api/graphql/", payload)}
         self.assertEqual(sorted(rows), ["https://www.facebook.com/cdrrmo/posts/1", "https://www.facebook.com/cdrrmo/posts/4"])
         f = rows["https://www.facebook.com/cdrrmo/posts/1"]
-        self.assertEqual((f["source"], f["category"], f["event_time"], f["actors"], f["url"]),
-                         ("facebook", "disaster.flood", "2026-12-08 12:00:00", "City DRRMO", f["source_id"]))
+        self.assertEqual((f["source"], f["category"], f["event_time"], f["url"]),
+                         ("facebook", "disaster.flood", "2026-12-08 12:00:00", f["source_id"]))
 
     def test_read_captures_uses_each_files_site_and_skips_bad_files(self):
         import tempfile
@@ -1067,6 +1068,26 @@ class Store(unittest.TestCase):
         # 1 names no place but the desk's: the Nationwide shelf; 2 its town, not the desk; 3 its district
         self.assertEqual(con.execute("SELECT source_id, place, story IS NOT NULL FROM events ORDER BY source_id").fetchall(),
                          [("1", "Nationwide", 1), ("2", "Cebu City", 1), ("3", "Tondo, Manila", 1)])
+        con.close()
+
+    def test_v9_upgrade_removes_post_authors_and_long_text(self):
+        con = sqlite3.connect(":memory:")
+        con.executescript(store.SCHEMA)
+        cut = "Flood " + "x" * 194  # its place was named past the cut
+        row = "INSERT INTO events (source, source_id, category, evidence, event_time, time_kind, time_precision, lat, lng, " \
+              "located, title, detail, actors, url) VALUES (?, ?, 'disaster.flood', ?, '2026-11-25 01:00:00', 'posted', " \
+              "'exact', 14.6, 121.0, 'name', ?, ?, ?, ?)"
+        con.executemany(row, [("x", "1", "social", cut, cut + " in Manila", "@someone", "https://x.com/someone/status/1"),
+                              ("rss-gma", "2", "headline", "Flood in Manila", "Summary", "GMA News", "https://g/2")])
+        con.execute("PRAGMA user_version = 9")
+        places._gazetteer = {"manila": (1_600_000, 14.6, 121.0, "Manila")}
+        try:
+            store._migrate(con)
+            store.replace_all(con)  # must not drop the cut post
+        finally:
+            places._gazetteer = None
+        self.assertEqual(con.execute("SELECT title, detail, actors, url FROM events ORDER BY source_id").fetchall(),
+                         [(cut, None, None, "https://x.com/i/status/1"), ("Flood in Manila", "Summary", "GMA News", "https://g/2")])
         con.close()
 
     def test_v5_upgrade_files_search_rows_as_headlines_and_groups_them(self):

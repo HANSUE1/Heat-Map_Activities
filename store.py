@@ -72,7 +72,7 @@ def evidence_of(source):
     return "social" if source in SOCIAL_SOURCES else "official"
 
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     source         TEXT NOT NULL,
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS events (
     country        TEXT,
     severity       TEXT,           -- magnitude, alert level, intensity...
     deaths         INTEGER,
-    actors         TEXT,           -- who was involved, when the source says
+    actors         TEXT,           -- who was involved, when the source says, never a post's author
     url            TEXT,
     seen_at        TEXT,           -- UTC, when this store first got it (to the microsecond), NULL for rows stored before v4
     story          INTEGER,        -- rowid of the first report of the same story (_group): one event, however many outlets
@@ -121,6 +121,7 @@ def _migrate(con):
     v4 -> v5: adds story and groups the stored rows (_group).
     v5 -> v6: the search adapter's headlines were filed official, so never grouped: _refile files and regroups them.
     v7 -> v8: Google News' reposts of Facebook or YouTube posts go.
+    v9 -> v10: posts lose their author and all text past the title, for good; X links lose the handle.
     Where a report sits is not an upgrade step: replace_all places every stored report again at each server start.
     The server opens several connections at once, so the check and the upgrade run under one write lock: a second
     connection waits, then sees the new version. (Without it, two upgrades in a row emptied the backup.)"""
@@ -152,6 +153,8 @@ def _migrate(con):
             if "actors" in cols:  # v7 -> v8, as a pull now drops them (news.SOCIAL_OUTLETS)
                 con.execute(f"DELETE FROM events WHERE source = 'google-news' AND actors IN "
                             f"({','.join('?' * len(SOCIAL_OUTLETS))})", tuple(SOCIAL_OUTLETS))
+                con.execute("UPDATE events SET actors = NULL, detail = NULL WHERE evidence = 'social'")  # v9 -> v10
+                con.execute("UPDATE events SET url = 'https://x.com/i/status/' || source_id WHERE source = 'x'")
             _group(con)
             con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         con.commit()
@@ -188,12 +191,13 @@ def replace_all(con):
     drops (gdelt.misplaced). Returns (moved, dropped)."""
     rows = con.execute("SELECT rowid, source, source_id, category, evidence, event_time, url, title, detail, lat, lng, "
                        "located, place FROM events WHERE (evidence = 'headline' AND located != 'point') "
-                       "OR (evidence = 'social' AND located IN ('name', 'area'))").fetchall()
+                       # a title of 200 characters was cut: the place may have been named past the cut, so the post stays as placed
+                       "OR (evidence = 'social' AND located IN ('name', 'area') AND LENGTH(title) < 200)").fetchall()
     moved, dropped = [], []
     for rowid, source, sid, cat, evidence, when, url, title, detail, *was in rows:
         title, detail = title or "", detail or ""
-        if evidence == "social":  # as the pull: the post's text is its detail when longer than a title, else its title
-            row = social_row(source, sid, cat, when, detail or title, url)
+        if evidence == "social":
+            row = social_row(source, sid, cat, when, title, url)
             loc = row and (row["lat"], row["lng"], row["located"], row["place"])
         else:
             loc = place_of(title, detail) or unplaced(url, title, detail)
@@ -420,7 +424,7 @@ def heatmap(con, f):
 
 def events(con, f, limit=1000):
     """Raw events for the list and the dots, newest first, with every field, plus story and how many sources carry it:
-    outlets and posters for headlines and posts (Google News lists many outlets), else feeds."""
+    outlets for headlines (Google News lists many), else feeds: posts on one site count once, their authors are not stored."""
     sql, args = _where(f)
     sources = ("(SELECT COUNT(DISTINCT CASE WHEN s.evidence IN ('headline', 'social') THEN COALESCE(s.actors, s.source) "
                "ELSE s.source END) FROM events s WHERE s.story = events.story) AS sources")

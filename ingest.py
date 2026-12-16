@@ -133,6 +133,7 @@ def read_captures(folder):
 
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+# AUTH: the logged-in profile every capture uses unless cdp_url is set
 PROFILE_DIR = os.path.join(ROOT, ".playwright-profile")  # as examples/capture_json.py: log in there once with --login
 # shortcut: every reply whose URL has "graphql" is captured (X, Instagram and Facebook feeds all load through one);
 # the rest (inbox, ads) parse to nothing and are deleted with the others. Narrow it if captures get slow.
@@ -156,6 +157,7 @@ def run_social_captures(targets, profile_dir=PROFILE_DIR, cdp_url=None, max_scro
     async def capture(folder):
         errors = []
         async with AsyncExitStack() as stack:
+            # AUTH: both branches can carry a login: cdp_page the user's own Chrome, the other the saved profile
             if cdp_url:
                 page = await stack.enter_async_context(cdp_page(cdp_url))
             else:

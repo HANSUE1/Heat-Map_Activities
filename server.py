@@ -112,6 +112,7 @@ def start_captures():
     elif every == 0:
         print("captures: off (CAPTURE_INTERVAL_MINUTES=0)", flush=True)
     else:
+        # AUTH: captures in the user's own logged-in Chrome
         cdp_url = os.environ.get("CAPTURE_CDP_URL") or None
         threading.Thread(target=capture_loop, args=(urls, cdp_url, every), name="captures", daemon=True).start()
         print(f"captures: {len(urls)} page(s) every {every:g} min" + (f" in {cdp_url}" if cdp_url else ""), flush=True)
