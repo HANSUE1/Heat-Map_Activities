@@ -269,6 +269,13 @@ class Social(unittest.TestCase):
             self.assertEqual(social.without_handle(source, *row), row)  # a later upgrade runs it again
         self.assertEqual(social.without_handle("instagram", "https://www.instagram.com/p/A/", "u"), ("https://www.instagram.com/p/A/", "u"))
 
+    def test_every_form_of_a_mastodon_address_gives_one_key(self):
+        uri, web, plain = "https://m.s/users/ana/statuses/12", "https://m.s/@ana/12", "https://m.s/statuses/12"
+        forms = [(uri, web), (web, web), (plain, plain), (uri, None), ("https://m.s/ap/users/7/statuses/12", web),
+                 ("0" * 32, plain)]  # the last: a row v11 keyed by its uri
+        self.assertEqual(len({social.without_handle("mastodon", *f) for f in forms}), 1)
+        self.assertNotEqual(social.without_handle("mastodon", uri, web), social.without_handle("mastodon", "https://n.s/statuses/12", None))
+
     def test_bluesky_and_reddit_rows(self):
         (b,) = social.parse_bluesky([{"uri": "at://did:plc:x/app.bsky.feed.post/3kabc", "author": {"handle": "a.bsky.social"},
                                       "indexedAt": "2026-11-27T10:00:00.123Z", "record": {"text": "Shooting in Manila"}}], "crime.violent")

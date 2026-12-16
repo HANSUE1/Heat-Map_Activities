@@ -57,7 +57,7 @@ def philippine(text, place):
     return bool(town) and town[0] >= BIG_CITY
 
 
-MASTODON_LINK = re.compile(r"(https://[^/]+)/(?:@[^/]+|users/[^/]+/statuses)/(\d+)/?$")
+MASTODON_LINK = re.compile(r"(https://[^/]+)/(?:@[^/]+|(?:users/[^/]+/)?statuses)/(\d+)/?$")
 BLUESKY_URI = re.compile(r"at://(did:[^/]+)/[^/]+/([^/]+)$")
 FACEBOOK_LINK = re.compile(r"facebook\.com/(\d+)/?$"
                            r"|(?:/posts/|/videos/|/reel/|/permalink/|story_fbid=|[?&]fbid=|[?&]v=)(?:[^/?&#]+/)?(\d+)(?![^/?&#])")
@@ -65,12 +65,15 @@ FACEBOOK_LINK = re.compile(r"facebook\.com/(\d+)/?$"
 
 def without_handle(source, sid, url):
     """(source_id, url) with no author handle in either; url is None when the post has no such link. Safe to run twice."""
+    m = source == "mastodon" and (MASTODON_LINK.match(sid) or MASTODON_LINK.match(url or ""))
+    if m:  # every form of a post's address gives one key; before the check below, so rows keyed by v11 are keyed again
+        link = f"{m[1]}/statuses/{m[2]}"
+        return hashlib.sha256(link.encode()).hexdigest()[:32], link
     if re.fullmatch(r"[0-9a-f]{32}|\d+", sid):
         return sid, url
     digest = hashlib.sha256(sid.encode()).hexdigest()[:32]  # one post keeps one key, so it is still stored once
-    if source == "mastodon":
-        m = MASTODON_LINK.match(url or "")  # other fediverse software has its own link shapes: no link
-        return digest, f"{m[1]}/statuses/{m[2]}" if m else None
+    if source == "mastodon":  # other fediverse software has its own link shapes: no link
+        return digest, None
     if source == "bluesky":  # the DID is the account's permanent id, not its handle; no post link works without one
         m = BLUESKY_URI.match(sid)
         return (sid, f"https://bsky.app/profile/{m[1]}/post/{m[2]}") if m else (digest, None)
