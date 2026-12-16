@@ -169,7 +169,8 @@ def run_social_captures(targets, profile_dir=PROFILE_DIR, cdp_url=None, max_scro
                         if page_reply and page_reply.status >= 400:  # X answers 403 and Facebook 404 when logged out
                             raise RuntimeError(f"HTTP Error {page_reply.status} (logged out?)")
                         # long steps: X asks for a search's next posts only some 5,000 px down
-                        await scroll_until_idle(page, interceptor, max_scrolls=max_scrolls, min_step=2000, max_step=3000)
+                        await scroll_until_idle(page, interceptor, max_scrolls=max_scrolls, min_step=2000, max_step=3000,
+                                                count=lambda: len(read_captures(folder)))
                         if re.search("/(login|onboarding)", page.url):
                             raise RuntimeError("unauthorized: the site asks for a login")
                         html = await asyncio.wait_for(page_reply.text(), BODY_TIMEOUT_S) if page_reply else ""

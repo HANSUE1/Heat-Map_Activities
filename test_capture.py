@@ -95,6 +95,15 @@ class InterceptorUnit(unittest.IsolatedAsyncioTestCase):
             saved = await asyncio.wait_for(ic.detach(), 5)
             self.assertEqual(len(saved), 1)
 
+    async def test_flush_returns_when_a_save_has_just_finished(self):
+        with tempfile.TemporaryDirectory() as d:
+            ic = JsonResponseInterceptor(["/api/"], d)
+            task = asyncio.create_task(asyncio.sleep(0))
+            await task
+            ic._tasks.add(task)
+            task.add_done_callback(ic._tasks.discard)  # scheduled, not run yet
+            self.assertEqual(await ic.flush(), [])  # without a yield in flush() this never returns
+
     async def test_empty_match_list_is_an_error_not_silent_noop(self):
         with self.assertRaises(ValueError):
             JsonResponseInterceptor([])
@@ -131,6 +140,33 @@ class ScrollerUnit(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(n, 4 + 3)  # image/analytics on scrolls 5-7 did not reset the counter
         self.assertEqual(len(self.ic.saved), 4)
         self.assertTrue(all(100 <= d <= 300 for d in self.page.mouse.deltas))
+
+    async def test_slow_replies_do_not_end_the_scroll(self):
+        from core import scroller
+
+        tasks = []
+
+        async def late():
+            await asyncio.sleep(0.25)  # later than three fixed waits of 0.05 s
+            self.page.emit_response(FakeResponse("https://x.test/api/feed"))
+
+        async def wheel(dx, dy):
+            if len(self.ic.saved) < 3 and all(t.done() for t in tasks):
+                tasks.append(asyncio.create_task(late()))
+
+        self.page.mouse = mock.Mock(wheel=wheel)
+        with mock.patch.object(scroller, "POLL_S", 0.01):
+            n = await scroller.scroll_until_idle(self.page, self.ic, min_wait=0.05, max_wait=0.05)
+        self.assertEqual(len(self.ic.saved), 3)
+        self.assertLess(n, 25)  # and it still stops
+
+    async def test_json_without_new_items_counts_as_idle(self):
+        from core.scroller import scroll_until_idle
+
+        self.page.mouse = FakeMouse(self.page, loads=10**6)  # matching JSON on every scroll, as a polling API sends
+        n = await scroll_until_idle(self.page, self.ic, min_wait=0, max_wait=0,
+                                    count=lambda: min(len(self.ic.saved), 2))
+        self.assertEqual(n, 2 + 3)
 
     async def test_max_scrolls_defaults_to_25(self):
         from core.scroller import scroll_until_idle
@@ -262,8 +298,6 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
 
         def read(folder):
             folders.append(folder)
-            files = os.listdir(folder)
-            self.assertTrue(any(f.endswith(".meta.json") for f in files), "the page's /graphql reply was captured")
             return real_read(folder)
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
@@ -279,7 +313,7 @@ class InterceptorIntegration(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaisesRegex(RuntimeError, "HTTP Error 404.*ERR_"):  # no page read: a failure, not "0 events"
                     await asyncio.to_thread(ingest.run_social_captures, [base + "/gone", "http://127.0.0.1:1/dead"],
                                             os.path.join(d, "profile"), max_scrolls=1)
-                self.assertEqual(seen, [base + "/graphql"])
+                self.assertEqual(set(seen), {base + "/graphql"})  # read after scrolls too, to count new posts
                 self.assertFalse(os.path.exists(folders[0]), "captured files are deleted afterwards")
                 con = store.connect()
                 try:

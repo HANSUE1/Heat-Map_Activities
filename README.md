@@ -153,7 +153,8 @@ core/              optional Playwright capture (needs requirements-playwright.tx
                    cdp_page(cdp_url): a tab in your own running Chrome
   interceptor.py   JsonResponseInterceptor(url_substrings, output_dir): saves matching JSON responses with UTC timestamp
                    names, plus a .meta.json sidecar (URL, status, method) each
-  scroller.py      scroll_until_idle(page, interceptor): scrolls until 3 scrolls in a row capture nothing new
+  scroller.py      scroll_until_idle(page, interceptor): scrolls until 3 scrolls in a row capture nothing new,
+                   waiting longer on slow pages
 examples/capture_json.py  `python examples/capture_json.py <url> --match api --match data` (see its docstring)
 static/            no build step, Leaflet + leaflet.heat from a CDN
   index.html       landing page (landing.css, landing.js; field.js draws the week as a chart)

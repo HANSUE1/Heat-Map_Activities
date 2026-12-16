@@ -159,6 +159,7 @@ class JsonResponseInterceptor:
         """Await every in-flight save. Returns the paths saved so far."""
         while self._tasks:
             await asyncio.gather(*list(self._tasks), return_exceptions=True)
+            await asyncio.sleep(0)  # gather() on finished tasks may not yield: let their discard callbacks run
         return list(self.saved)
 
     # -- handler ----------------------------------------------------------
