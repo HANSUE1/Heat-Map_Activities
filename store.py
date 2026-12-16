@@ -10,7 +10,7 @@ import region
 from sources.gdelt import misplaced
 from sources.keywords import NEWS_WORDS, word_category
 from sources.news import SOCIAL_OUTLETS, place_of, unplaced
-from sources.social import social_row
+from sources.social import social_row, without_handle
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
 
@@ -72,7 +72,7 @@ def evidence_of(source):
     return "social" if source in SOCIAL_SOURCES else "official"
 
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     source         TEXT NOT NULL,
@@ -122,6 +122,7 @@ def _migrate(con):
     v5 -> v6: the search adapter's headlines were filed official, so never grouped: _refile files and regroups them.
     v7 -> v8: Google News' reposts of Facebook or YouTube posts go.
     v9 -> v10: posts lose their author and all text past the title, for good; X links lose the handle.
+    v10 -> v11: so do the links and ids of the other sites' posts (social.without_handle), as a pull now stores them.
     Where a report sits is not an upgrade step: replace_all places every stored report again at each server start.
     The server opens several connections at once, so the check and the upgrade run under one write lock: a second
     connection waits, then sees the new version. (Without it, two upgrades in a row emptied the backup.)"""
@@ -155,6 +156,9 @@ def _migrate(con):
                             f"({','.join('?' * len(SOCIAL_OUTLETS))})", tuple(SOCIAL_OUTLETS))
                 con.execute("UPDATE events SET actors = NULL, detail = NULL WHERE evidence = 'social'")  # v9 -> v10
                 con.execute("UPDATE events SET url = 'https://x.com/i/status/' || source_id WHERE source = 'x'")
+                con.executemany("UPDATE OR REPLACE events SET source_id = ?, url = ? WHERE rowid = ?",  # v10 -> v11
+                                [(*without_handle(s, sid, url), i) for i, s, sid, url in con.execute(
+                                    "SELECT rowid, source, source_id, url FROM events WHERE evidence = 'social'").fetchall()])
             _group(con)
             con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         con.commit()

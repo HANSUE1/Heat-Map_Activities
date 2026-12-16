@@ -6,6 +6,7 @@ X, Instagram and Facebook posts can also come from feeds you scrolled yourself: 
 the sites' own pages load, and parse_capture reads it (ingest.py --captures).
 """
 import base64
+import hashlib
 import json
 import re
 import sys
@@ -56,6 +57,32 @@ def philippine(text, place):
     return bool(town) and town[0] >= BIG_CITY
 
 
+MASTODON_LINK = re.compile(r"(https://[^/]+)/(?:@[^/]+|users/[^/]+/statuses)/(\d+)/?$")
+BLUESKY_URI = re.compile(r"at://(did:[^/]+)/[^/]+/([^/]+)$")
+FACEBOOK_LINK = re.compile(r"facebook\.com/(\d+)/?$"
+                           r"|(?:/posts/|/videos/|/reel/|/permalink/|story_fbid=|[?&]fbid=|[?&]v=)(?:[^/?&#]+/)?(\d+)(?![^/?&#])")
+
+
+def without_handle(source, sid, url):
+    """(source_id, url) with no author handle in either; url is None when the post has no such link. Safe to run twice."""
+    if re.fullmatch(r"[0-9a-f]{32}|\d+", sid):
+        return sid, url
+    digest = hashlib.sha256(sid.encode()).hexdigest()[:32]  # one post keeps one key, so it is still stored once
+    if source == "mastodon":
+        m = MASTODON_LINK.match(url or "")  # other fediverse software has its own link shapes: no link
+        return digest, f"{m[1]}/statuses/{m[2]}" if m else None
+    if source == "bluesky":  # the DID is the account's permanent id, not its handle; no post link works without one
+        m = BLUESKY_URI.match(sid)
+        return (sid, f"https://bsky.app/profile/{m[1]}/post/{m[2]}") if m else (digest, None)
+    if source == "telegram":  # a public post's only link is t.me/<channel>/<number>
+        return digest, None
+    if source == "facebook":
+        m = FACEBOOK_LINK.search(url or "")
+        post = m and (m[1] or m[2])
+        return (post, f"https://www.facebook.com/{post}") if post else (digest, None)
+    return sid, url
+
+
 def social_row(source, sid, cat, when, text, url, raw=""):
     """One post as an event row, or None. The author is never stored, and only the first 200 characters are (the title)."""
     text = text and text[:1000]  # judged on more than is stored: a place may be named past the cut
@@ -66,6 +93,7 @@ def social_row(source, sid, cat, when, text, url, raw=""):
     loc = text and locate(text, raw)
     if not loc or (loc[2] == "name" and not philippine(text, loc[3])):
         return None
+    sid, url = without_handle(source, sid, url)
     return {"source": source, "source_id": sid, "category": cat, "event_time": when, "time_kind": "posted",
             "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3],
             "title": text[:200], "url": url}
@@ -105,8 +133,7 @@ def parse_bluesky(posts, cat):
             continue
         rec = p["record"]
         link = ((rec.get("embed") or {}).get("external") or {}).get("uri", "")
-        yield social_row("bluesky", p["uri"], cat, iso(p["indexedAt"]), " ".join(rec.get("text", "").split()),
-                         f"https://bsky.app/profile/{p['author']['handle']}/post/{p['uri'].rsplit('/', 1)[-1]}", link)
+        yield social_row("bluesky", p["uri"], cat, iso(p["indexedAt"]), " ".join(rec.get("text", "").split()), None, link)
 
 
 def fetch_bluesky(since, handle=None, app_password=None):
@@ -160,8 +187,7 @@ def parse_telegram(page):
         text = strip_html(m.group(1)) if m else ""
         cat = word_category(text)
         if cat and when:
-            yield social_row("telegram", post, cat, ts(datetime.fromisoformat(when.group(1))), text,
-                             f"https://t.me/{post}", chunk)
+            yield social_row("telegram", post, cat, ts(datetime.fromisoformat(when.group(1))), text, None, chunk)
 
 
 def fetch_telegram(channels):
@@ -289,7 +315,7 @@ def parse_instagram_capture(payload):
 
 def parse_facebook_capture(payload):
     """A captured Facebook feed reply (api/graphql, often several JSON documents saved as one array): every Story with a
-    post_id. Sponsored stories are dropped. The text, time and link are the first found inside the story,
+    post_id. Sponsored stories are dropped. The text and time are the first found inside the story,
     outermost first, so a shared post's own words win over the post it shares (which is a Story of its own)."""
     # shortcut: written from the known shape of Facebook's web feed, not from a capture (none was saved yet);
     # check against a real raw_capture/ file and pin the paths if stories go missing
@@ -303,8 +329,7 @@ def parse_facebook_capture(payload):
         cat = word_category(text)
         if not (cat and when):
             continue
-        url = next((d[k] for d in inner for k in ("wwwURL", "url", "permalink_url")
-                    if isinstance(d.get(k), str) and "facebook.com/" in d[k]), None) or f"https://www.facebook.com/{story['post_id']}"
+        url = f"https://www.facebook.com/{story['post_id']}"
         yield social_row("facebook", url, cat, ts(datetime.fromtimestamp(when, timezone.utc)), text, url)
 
 

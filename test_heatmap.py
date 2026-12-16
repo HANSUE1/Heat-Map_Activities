@@ -250,10 +250,29 @@ class Social(unittest.TestCase):
         self.assertEqual((e["title"], e["lat"], e["event_time"], e["category"]),
                          ("Big #flood in Manila & suburbs", 14.6, "2026-11-27 10:00:00", "disaster.flood"))
 
+    def test_links_and_ids_hold_no_handle(self):
+        fb = "https://www.facebook.com/"
+        for source, sid, url, want in (
+                ("mastodon", "https://m.s/users/ana/statuses/12", "https://m.s/@ana/12", "https://m.s/statuses/12"),
+                ("mastodon", "https://m.s/users/ana/statuses/12", "https://m.s/users/ana/statuses/12", "https://m.s/statuses/12"),
+                ("mastodon", "https://p.x/p/ana/12", "https://p.x/p/ana/12", None),
+                ("telegram", "ana/12", "https://t.me/ana/12", None),
+                ("bluesky", "at://did:plc:x/app.bsky.feed.post/3k", "https://bsky.app/profile/ana.b/post/3k", "https://bsky.app/profile/did:plc:x/post/3k"),
+                ("bluesky", "at://ana.b/app.bsky.feed.post/3k", None, None),
+                ("facebook", fb + "ana/posts/12", fb + "ana/posts/12", fb + "12"),
+                ("facebook", fb + "ana/videos/a-title/12/", fb + "ana/videos/a-title/12/", fb + "12"),
+                ("facebook", fb + "permalink.php?story_fbid=12&id=99", fb + "permalink.php?story_fbid=12&id=99", fb + "12"),
+                ("facebook", fb + "99/posts/pfbid0ana", fb + "99/posts/pfbid0ana", None)):  # 99 is the page, not the post
+            row = social.without_handle(source, sid, url)
+            self.assertEqual(row[1], want)
+            self.assertNotIn("ana", " ".join(filter(None, row)))
+            self.assertEqual(social.without_handle(source, *row), row)  # a later upgrade runs it again
+        self.assertEqual(social.without_handle("instagram", "https://www.instagram.com/p/A/", "u"), ("https://www.instagram.com/p/A/", "u"))
+
     def test_bluesky_and_reddit_rows(self):
         (b,) = social.parse_bluesky([{"uri": "at://did:plc:x/app.bsky.feed.post/3kabc", "author": {"handle": "a.bsky.social"},
                                       "indexedAt": "2026-11-27T10:00:00.123Z", "record": {"text": "Shooting in Manila"}}], "crime.violent")
-        self.assertEqual(b["url"], "https://bsky.app/profile/a.bsky.social/post/3kabc")
+        self.assertEqual(b["url"], "https://bsky.app/profile/did:plc:x/post/3kabc")
         listing = {"data": {"children": [
             {"data": {"id": "r1", "title": "Protest in Manila", "permalink": "/r/x/1", "created_utc": 1795780800, "over_18": False}},
             {"data": {"id": "r2", "title": "Protest in Manila", "permalink": "/r/x/2", "created_utc": 1795780800, "over_18": True}}]}}
@@ -317,17 +336,17 @@ class Social(unittest.TestCase):
                 '<time datetime="2026-11-27T10:00:00+00:00"></time></div>')
         (e,) = social.parse_telegram(page)
         self.assertEqual((e["source_id"], e["category"], e["url"], e["title"]),
-                         ("chan/1", "disaster.earthquake", "https://t.me/chan/1", "Earthquake felt in Manila"))
+                         (social.without_handle("telegram", "chan/1", None)[0], "disaster.earthquake", None, "Earthquake felt in Manila"))
 
     def test_facebook_and_instagram_pages(self):
         feed = b"""<rss><channel><title>City Disaster Office</title>
           <item><title>Flood warning...</title><description>Flood warning for &lt;b&gt;Manila&lt;/b&gt; tonight, stay alert</description>
-            <link>https://www.facebook.com/p/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 +01:00</pubDate></item>
+            <link>https://www.facebook.com/cityoffice/posts/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 +01:00</pubDate></item>
           <item><title>Happy holidays from Manila</title><link>https://www.facebook.com/p/2</link>
             <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>"""
         (f,) = social.parse_page_feed(feed, "facebook")  # no search word in the second post: dropped
         self.assertEqual((f["source_id"], f["category"], f["event_time"], f["title"]),
-                         ("https://www.facebook.com/p/1", "disaster.flood", "2026-11-27 09:00:00",
+                         ("1", "disaster.flood", "2026-11-27 09:00:00",
                           "Flood warning for Manila tonight, stay alert"))
         reply = {"id": "1", "business_discovery": {"username": "cityoffice", "id": "2", "media": {"data": [
             {"id": "a", "caption": "Protest in\nManila today", "timestamp": "2026-11-27T10:00:00+0000",
@@ -425,10 +444,10 @@ class Social(unittest.TestCase):
             {"label": "feed$stream", "data": {"node": story("2", "Earthquake felt in Quezon City", sponsored={"id": "ad"})}},
             {"label": "feed$stream", "data": {"node": story("3", "Shared this", attached=story("4", "Protest in Manila"))}}]
         rows = {r["source_id"]: r for r in social.parse_capture("https://www.facebook.com/api/graphql/", payload)}
-        self.assertEqual(sorted(rows), ["https://www.facebook.com/cdrrmo/posts/1", "https://www.facebook.com/cdrrmo/posts/4"])
-        f = rows["https://www.facebook.com/cdrrmo/posts/1"]
+        self.assertEqual(sorted(rows), ["1", "4"])
+        f = rows["1"]
         self.assertEqual((f["source"], f["category"], f["event_time"], f["url"]),
-                         ("facebook", "disaster.flood", "2026-12-08 12:00:00", f["source_id"]))
+                         ("facebook", "disaster.flood", "2026-12-08 12:00:00", "https://www.facebook.com/1"))
 
     def test_read_captures_uses_each_files_site_and_skips_bad_files(self):
         import tempfile
@@ -443,7 +462,7 @@ class Social(unittest.TestCase):
                 Path(d, f"{name}.json").write_text(body, encoding="utf-8")
                 Path(d, f"{name}.meta.json").write_text(json.dumps({"url": url, "file": f"{name}.json"}), encoding="utf-8")
             (row,) = ingest.read_captures(d)
-        self.assertEqual((row["source"], row["source_id"]), ("facebook", "https://www.facebook.com/p/9"))
+        self.assertEqual((row["source"], row["source_id"]), ("facebook", "9"))
 
 
     def test_word_category_needs_word_start(self):

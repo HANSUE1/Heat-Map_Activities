@@ -55,9 +55,11 @@ tab as `captures`, and the server keeps running.
 
 Social capture: authors are not stored and only a 200-character title is kept.
 Some captures use an authenticated session (saved Playwright profile or your own
-Chrome via CDP) — X and Facebook return 403/404 when logged out. Post URLs may
-still contain the author handle for Mastodon, Bluesky, Telegram and some Facebook
-rows. Do not treat these rows as anonymous.
+Chrome via CDP) — X and Facebook return 403/404 when logged out. Post URLs and
+ids from X, Mastodon, Bluesky, Telegram and Facebook hold no author handle, but a
+link still opens the author's post, Bluesky links and ids hold the account's
+permanent id (DID), and post text may @mention people. Do not treat these rows as
+anonymous.
 
 Without `CAPTURE_CDP_URL`, the run uses the profile in `.playwright-profile/`, headless. Log in to each site there once
 with `python examples/capture_json.py https://x.com --match graphql --login`. Some sites serve less to a headless
