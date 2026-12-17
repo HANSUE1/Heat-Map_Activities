@@ -22,10 +22,10 @@ import ingest
 import store
 from collector import Collector
 
-COLLECTOR = None  # set in __main__; None when started with --no-collect
+COLLECTOR = None  # set in main; None when started with --no-collect
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}  # the server listens on loopback only (see __main__)
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}  # the server listens on loopback only (see main)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -118,15 +118,26 @@ def start_captures():
         print(f"captures: {len(urls)} page(s) every {every:g} min" + (f" in {cdp_url}" if cdp_url else ""), flush=True)
 
 
-class V6Server(ThreadingHTTPServer):
+class Server(ThreadingHTTPServer):
+    # http.server turns address reuse on, and on Windows that lets a second server take the same port without an error:
+    # both then collect, and the browser may be answered by the old one. Elsewhere it only skips the wait after a restart.
+    allow_reuse_address = os.name != "nt"
+
+
+class V6Server(Server):
     address_family = socket.AF_INET6
 
 
-if __name__ == "__main__":
+def main():
+    global COLLECTOR
     sys.stdout.reconfigure(errors="replace")  # feed text in log lines must not crash a Windows console
     sys.stderr.reconfigure(errors="replace")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     port = int(args[0]) if args else 8000
+    try:  # before any work on the store: a second server must not get that far
+        httpd = Server(("127.0.0.1", port), Handler)
+    except OSError as e:
+        sys.exit(f"cannot use port {port}: {e}. Is the map already running? Stop it, or pick another port: python server.py 8001")
     con = store.connect()
     try:  # the stored reports, placed again with today's rules: a gazetteer or filter fix reaches them too
         moved, dropped = store.replace_all(con)
@@ -145,4 +156,8 @@ if __name__ == "__main__":
     except OSError:  # IPv6 off on this machine: 127.0.0.1 alone still works
         pass
     print(f"http://localhost:{port}" + ("" if COLLECTOR else "  (not collecting: --no-collect)"), flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
