@@ -1,4 +1,9 @@
 'use strict';
+if (!window.L || !L.heatLayer) {  // the page has no other use for the CDN, so say what is missing instead of "Loading…"
+  $('status').textContent = 'Could not load the map library from unpkg.com. Check the internet connection, then reload.';
+  $('status').classList.add('error');
+  throw new Error('Leaflet or leaflet.heat did not load');
+}
 const POINTS_ZOOM = 6;      // at or above this zoom, also draw individual events
 const REPORTS_SHOWN = 100;  // /api/events returns up to 1000, newest first
 const LIVE_MS = 60e3;       // re-pull the view this often (server.py collects new data every 5 minutes)
@@ -181,7 +186,7 @@ function drawBubbles(cells) {
   });
 }
 
-// ---- panel: sidebar on desktop (folds to its header); on phones a bottom sheet at three heights:
+// ---- panel: sidebar on desktop; on phones a bottom sheet at three heights (the toggle and data-sheet do nothing wider):
 // peek (header and the newest report, the start), half (filters and feed), full (room to edit layers)
 const SHEETS = ['peek', 'half', 'full'];
 const sheet = () => $('panel').dataset.sheet;
@@ -189,16 +194,9 @@ function setSheet(s) {
   $('panel').dataset.sheet = document.body.dataset.sheet = s;
   $('toggle').setAttribute('aria-expanded', String(s !== 'peek'));
 }
-function setCollapsed(c) {
-  if (phone.matches) return setSheet(c ? 'peek' : 'half');
-  $('panel').classList.toggle('collapsed', c);
-  $('toggle').setAttribute('aria-expanded', String(!c));
-}
-$('toggle').addEventListener('click', () =>
-  setCollapsed(phone.matches ? sheet() !== 'peek' : !$('panel').classList.contains('collapsed')));
-setCollapsed(phone.matches);
-// crossing the phone width (a rotated tablet, a resized window): drop the other layout's fold, which would hide the feed
-phone.addEventListener('change', () => { $('panel').classList.remove('collapsed'); setCollapsed(phone.matches); });
+$('toggle').addEventListener('click', () => setSheet(sheet() === 'peek' ? 'half' : 'peek'));
+setSheet('peek');
+phone.addEventListener('change', () => setSheet('peek'));  // a rotated tablet, a resized window
 // swipe the sheet's header up or down to change its height; a short touch is left to the buttons in it
 let dragFrom = null;
 $('panel').querySelector('.bar').addEventListener('pointerdown', e => { if (phone.matches) dragFrom = e.clientY; });
@@ -240,6 +238,7 @@ function showNatTab(on) {
   if (!on && $('tab-nat').getAttribute('aria-selected') === 'true') selectTab($('feed-title'));
 }
 
+let reportsTotal = '';  // what the Reports badge shows once its roll ends
 // ---- guide words: the span of reports in view, as at the head of a lexicon page, recomputed as the list scrolls
 function guide() {
   const rows = [...$('reports').querySelectorAll('li[data-topic]')];
@@ -249,7 +248,7 @@ function guide() {
   if (!seen.length) return;
   const t = r => r.querySelector('time').textContent.split(' · ')[0];
   $('guide-span').textContent = `${t(seen[0])} → ${t(seen.at(-1))}`;
-  $('guide-count').textContent = `${rows.indexOf(seen[0]) + 1}–${rows.indexOf(seen.at(-1)) + 1} of ${$('reports-badge').textContent || rows.length}`;
+  $('guide-count').textContent = `${rows.indexOf(seen[0]) + 1}–${rows.indexOf(seen.at(-1)) + 1} of ${reportsTotal}`;
 }
 let guideFrame = 0;
 $('body').addEventListener('scroll', () => { cancelAnimationFrame(guideFrame); guideFrame = requestAnimationFrame(guide); }, { passive: true });
@@ -389,6 +388,10 @@ function perStory(all) {
     return fresh;
   });
 }
+// the report under the pointer or the focus: its place lit and named
+let lit = null;
+const light = e => { lit = keyOf(e); lampOn([e.lat, e.lng]); announce(e); };
+const unlight = () => { lit = null; lampOff(); announce(null); };
 function renderReports(all, live) {
   const evs = perStory(all);
   // NEW = arrived since the previous live refresh; a filter or map change starts a fresh baseline
@@ -398,22 +401,25 @@ function renderReports(all, live) {
   const sig = `${all.length >= 1000}\n${evs.map(keyOf).join('\n')}`;
   if (!live && sig === shownSig) return;
   shownSig = sig;
-  const list = $('reports');
+  const rows = [];
   let arrived = false;
-  list.replaceChildren();
   const n = Math.min(evs.length, REPORTS_SHOWN);
   // the server sends at most 1000 (before the article dedup above): a full answer means there are more
-  roll($('reports-badge'), evs.length ? (all.length >= 1000 ? '1k+' : evs.length.toLocaleString()) : '');
+  reportsTotal = evs.length ? (all.length >= 1000 ? '1k+' : evs.length.toLocaleString()) : '';
+  roll($('reports-badge'), reportsTotal);
   placeCounts = new Map();
   for (const e of evs) if (e.located !== 'country') placeCounts.set(dateline(e), (placeCounts.get(dateline(e)) || 0) + 1);
   $('reports-count').textContent = evs.length > n ? `Showing the newest ${n}.` : '';
-  if (!evs.length) list.append(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
+  if (!evs.length) rows.push(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
   for (const e of evs.slice(0, n)) {
     const fresh = isNew(e);
     arrived ||= fresh;
-    list.append(reportRow(e, fresh));
+    rows.push(reportRow(e, fresh));
     if (fresh && e.located !== 'country') ripple([e.lat, e.lng]);
   }
+  setRows($('reports'), rows);
+  // a removed row never says the pointer or focus left it: put the lamp out when its report is no longer listed
+  if (lit && !evs.slice(0, n).some(e => keyOf(e) === lit)) unlight();
   if (arrived) {  // restart the one-shot pulse on the Live chip
     $('live').classList.remove('arrived'); void $('live').offsetWidth; $('live').classList.add('arrived');
   }
@@ -427,7 +433,7 @@ function renderReports(all, live) {
 // and flies there; a nationwide one has no place to show, so it opens in the list itself, never on the map.
 const APPROX = { name: 'Approx. place' };
 const APPROX_M = { name: 2000, area: 25000 };  // ring radius, metres: about a town's or district's reach, a province's
-function reportRow(e, fresh = false) {
+function reportRow(e, fresh = false, open = false) {
   const kind = el('span', { className: 'kind', textContent: labels[e.category] });
   kind.style.setProperty('--c', color(e.category));
   const slug = el('span', { className: 'slug' }, el('span', { className: 'dateline', textContent: dateline(e) }), ' · ', kind);
@@ -441,25 +447,25 @@ function reportRow(e, fresh = false) {
   const b = el('button', { type: 'button', className: 'report' }, slug, el('b', { className: 'headline', textContent: plain(e.title) || labels[e.category] }), line);
   const li = el('li', {}, b);
   li.dataset.topic = topicOf(e.category);
+  li.dataset.key = keyOf(e);
   if (e.located === 'country') {
     b.setAttribute('aria-expanded', 'false');
     b.addEventListener('click', () => {
-      const open = b.getAttribute('aria-expanded') !== 'true';
-      b.setAttribute('aria-expanded', String(open));
-      if (open) li.append(el('div', { className: 'nat-detail' }, popup(e))); else li.querySelector('.nat-detail').remove();
+      const opening = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(opening));
+      if (opening) li.append(el('div', { className: 'nat-detail' }, popup(e))); else li.querySelector('.nat-detail').remove();
     });
+    if (open) b.click();
     return li;
   }
   if (fresh) b.classList.add('fresh');
-  b.addEventListener('pointerenter', () => { lampOn([e.lat, e.lng]); announce(e); });
-  b.addEventListener('focus', () => { lampOn([e.lat, e.lng]); announce(e); });
-  b.addEventListener('pointerleave', () => { lampOff(); announce(null); });
-  b.addEventListener('blur', () => { lampOff(); announce(null); });
+  for (const ev of ['pointerenter', 'focus']) b.addEventListener(ev, () => light(e));
+  for (const ev of ['pointerleave', 'blur']) b.addEventListener(ev, unlight);
   b.addEventListener('click', () => {
-    if (phone.matches) setCollapsed(true);
+    setSheet('peek');
     // open once the flight lands: auto-pan is skipped mid-flight, which left popups under the filter sheet
     map.once('moveend', () => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map));
-    map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10));
+    map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10), { animate: !calm.matches });
   });
   return li;
 }
@@ -476,7 +482,9 @@ function loadNationwide(q, force) {
     const seen = new Set(), evs = rows.filter(e => !seen.has(e.story) && seen.add(e.story));
     showNatTab(evs.length > 0);
     roll($('nat-badge'), rows.length >= 1000 ? '1k+' : evs.length.toLocaleString());
-    $('nat-reports').replaceChildren(...evs.slice(0, NATIONWIDE_SHOWN).map(e => reportRow(e)));
+    // a live tick must not fold the report being read
+    const open = new Set([...$('nat-reports').querySelectorAll('[aria-expanded="true"]')].map(b => b.closest('li').dataset.key));
+    setRows($('nat-reports'), evs.slice(0, NATIONWIDE_SHOWN).map(e => reportRow(e, false, open.has(keyOf(e)))));
   }).catch(() => showNatTab(false));
 }
 
@@ -907,7 +915,8 @@ setInterval(() => {
 
 // ---- the Philippines' status: how much is being reported inside its border, the last 7 days, day by day and by topic.
 // Heat cells over its box at a fine zoom, kept only if they fall inside the border. Fire hotspots left out, as on
-// the rest of the map. The level compares today with the week's daily average: it measures reporting, not danger, and says so.
+// the rest of the map. The level compares the last 24 hours with the six full days before today: a day so far against full
+// days read "Easing" every morning. It measures reporting, not danger, and says so.
 async function countryStatus(f) {
   try {
     const m = await getJSON(`/api/meta?${new URLSearchParams({ tz: tzParam() })}`);
@@ -918,27 +927,29 @@ async function countryStatus(f) {
     const known = new Map();
     const within = (lat, lng) => { const k = `${lat},${lng}`; if (!known.has(k)) known.set(k, Places.contains(f, lng, lat)); return known.get(k); };
     const inside = cells => cells.reduce((s, [lat, lng, n]) => s + (within(lat, lng) ? n : 0), 0);
-    const ask = (start, end, ids) => ids.length
-      ? getJSON(`/api/heatmap?${new URLSearchParams({ start, end, tz: tzParam(), categories: ids.join(','), bbox, zoom: '9' })}`).then(inside)
+    const ask = (start, end, ids, more = {}) => ids.length
+      ? getJSON(`/api/heatmap?${new URLSearchParams({ start, end, tz: tzParam(), categories: ids.join(','), bbox, zoom: '9', ...more })}`).then(inside)
       : 0;
-    const [perDay, perTopic] = await Promise.all([
-      Promise.all(days.map(d => ask(d, d, cats.map(c => c.id)))),
+    const all = cats.map(c => c.id);
+    const [last24, perDay, perTopic] = await Promise.all([
+      ask(days[5], days[6], all, { hours: '24' }),
+      Promise.all(days.map(d => ask(d, d, all))),
       Promise.all(m.topics.map(t => ask(days[0], days[6], cats.filter(c => c.topic === t.id).map(c => c.id)))),
     ]);
-    const week = perDay.reduce((s, n) => s + n, 0), today = perDay[6], avg = week / 7, ratio = today / Math.max(avg, 1);
+    const week = perDay.reduce((s, n) => s + n, 0), avg = (week - perDay[6]) / 6, ratio = last24 / Math.max(avg, 1);
     const [level, led, why] = !week ? ['Quiet', 'off', 'No reports placed inside this border in the last 7 days.']
-      : ratio >= 2.5 && today >= 10 ? ['Surging', 'danger', `Today has ${ratio.toFixed(1)}× the week's daily average.`]
-      : ratio >= 1.4 ? ['Rising', 'amber', "Today is running above the week's daily average."]
-      : ratio <= .5 && avg >= 4 ? ['Easing', 'ink-2', "Today is well below the week's daily average."]
-      : ['Steady', 'ok', "Today is in line with the week's daily average."];
+      : ratio >= 2.5 && last24 >= 10 ? ['Surging', 'danger', `The last 24 hours have ${ratio.toFixed(1)}× the week's daily average.`]
+      : ratio >= 1.4 ? ['Rising', 'amber', "The last 24 hours are running above the week's daily average."]
+      : ratio <= .5 && avg >= 4 ? ['Easing', 'ink-2', "The last 24 hours are well below the week's daily average."]
+      : ['Steady', 'ok', "The last 24 hours are in line with the week's daily average."];
     $('status-level').textContent = level;
     $('status-led').classList.toggle('off', led === 'off');
     if (led !== 'off') $('status-led').style.setProperty('--c', `var(--${led})`);
     $('title-block').dataset.level = level.toLowerCase();
     $('cond').hidden = false;
-    $('status-why').textContent = `${why} Counts are reports placed inside the border; today is your calendar day so far.`;
+    $('status-why').textContent = `${why} Counts are reports placed inside the border. The average is of the six full days before today.`;
     const fmt = n => Math.round(n).toLocaleString();
-    roll($('st-week'), fmt(week)); roll($('st-today'), fmt(today)); roll($('st-avg'), fmt(avg));
+    roll($('st-week'), fmt(week)); roll($('st-last'), fmt(last24)); roll($('st-avg'), fmt(avg));
     const top = Math.max(1, ...perDay), wd = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
     $('st-spark').replaceChildren(...perDay.map((n, i) => {
       const bar = el('i');
