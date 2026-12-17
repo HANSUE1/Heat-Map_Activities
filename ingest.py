@@ -22,13 +22,15 @@ from pathlib import Path
 
 import region
 import store
-from sources.common import dedup, get
+from sources.common import Partial, dedup, get
 from sources.conflict import fetch_acled
 from sources.gdelt import fetch_gdelt, fetch_gdelt_days
 from sources.hazards import GVP_FEED, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs, parse_gvp_rss
 from sources.news import fetch_google_news, fetch_news_feeds
 from sources.social import (fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram,
                             parse_capture, x_page_replies)
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
 
 HISTORY = {  # source -> pull of one past window [start, end)
     "usgs": lambda s, e, mag: fetch_usgs(s, e, mag),
@@ -42,7 +44,7 @@ HISTORY = {  # source -> pull of one past window [start, end)
 def load_env(path):
     """KEY=value lines of a .env file into os.environ (as .env.example says). Variables already set win."""
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:  # -sig: Notepad and PowerShell may save a BOM, which hid the first key
             for line in f:
                 key, sep, value = line.strip().partition("=")
                 if sep and not key.startswith("#"):
@@ -51,7 +53,7 @@ def load_env(path):
         pass
 
 
-load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+load_env(os.path.join(ROOT, ".env"))
 
 
 def live_jobs(days, gdelt_hours, min_mag):
@@ -97,19 +99,25 @@ def live_jobs(days, gdelt_hours, min_mag):
 
 
 def pull(con, label, job, report=None):
-    """Run one fetch and store it. Returns (rows, error); one broken feed must not stop the others.
+    """Run one fetch and store it. Returns (rows, error); one broken feed must not stop the others. Both are set when
+    only part of it arrived (common.Partial).
     report(label, state, rows, error, delay_min) is told before and after, for the server's Sources tab."""
     if report:
         report(label, "running")
+    err = None
     try:
-        rows, seen = [r for r in job() if region.keep(r["lat"], r["lng"])], store.stamp()  # only the region's reports
+        try:
+            fetched = job()
+        except Partial as e:
+            fetched, err = e.rows, str(e)
+        rows, seen = [r for r in fetched if region.keep(r["lat"], r["lng"])], store.stamp()  # only the region's reports
         n = store.upsert(con, rows, seen)
         # feeds repeat their newest items on every pull: the count fetched stays alike, the new rows say what changed
         new = con.execute("SELECT COUNT(*) FROM events WHERE seen_at = ?", (seen,)).fetchone()[0]
-        print(f"{label}: {n} events, {new} new", flush=True)
+        print(f"{label}: {n} events, {new} new" + (f", INCOMPLETE: {err}" if err else ""), flush=True)
         if report:
-            report(label, "ok", n, None, store.delay_min(con, seen, {r["source"] for r in rows}), new=new)
-        return n, None
+            report(label, "failed" if err else "ok", n, err, store.delay_min(con, seen, {r["source"] for r in rows}), new=new)
+        return n, err
     except Exception as e:
         err = f"{type(e).__name__}: {e}"
         print(f"{label}: FAILED {err}", file=sys.stderr, flush=True)
@@ -132,7 +140,6 @@ def read_captures(folder):
     return dedup(rows)
 
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
 # AUTH: the logged-in profile every capture uses unless cdp_url is set
 PROFILE_DIR = os.path.join(ROOT, ".playwright-profile")  # as examples/capture_json.py: log in there once with --login
 # shortcut: every reply whose URL has "graphql" is captured (X, Instagram and Facebook feeds all load through one);
@@ -218,7 +225,7 @@ def history_jobs(con, since, names):
 
 def fetch_month(con, name, s, e, min_mag, report=None):
     """Pull one month of one history source; a complete month is recorded so it is never fetched again."""
-    n, err = pull(con, f"{name} {s:%Y-%m}", lambda: HISTORY[name](s, e, min_mag), report)
+    _, err = pull(con, f"{name} {s:%Y-%m}", lambda: HISTORY[name](s, e, min_mag), report)
     if err is None and e < datetime.now(timezone.utc) - timedelta(days=2):  # the current month keeps growing
         store.mark_covered(con, name, f"{s:%Y-%m}")
     return err
@@ -275,7 +282,7 @@ def main():
     while a.every:  # live mode: short windows, the upserts make repeats harmless
         time.sleep(a.every * 60)
         print(f"--- {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC")
-        run(1, 1, a.min_mag)
+        run(1, int(a.every // 60) + 1, a.min_mag)  # GDELT has one file per 15 minutes: cover the whole pause
     sys.exit(1 if failed else 0)
 
 

@@ -49,7 +49,7 @@ def error_kind(error):
         return "not_found"
     if re.search(r"\b(500|502|503|504)\b", e) or "bad gateway" in e or "service unavailable" in e:
         return "server"
-    if any(w in e for w in ("urlerror", "timed out", "timeout", "connection", "urlopen error", "name or service", "ssl", "eof occurred")):
+    if any(w in e for w in ("urlerror", "timed out", "timeout", "connection", "urlopen error", "name or service", "ssl", "eof occurred", "incompleteread")):
         return "network"
     if any(w in e for w in ("parseerror", "jsondecodeerror", "no element found", "mismatched tag", "expecting value")):
         return "parse"
