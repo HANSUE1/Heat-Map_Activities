@@ -215,12 +215,21 @@ def replace_all(con):
     dropped += [(i,) for i, place in con.execute("SELECT rowid, place FROM events WHERE source = 'gdelt'") if misplaced(place)]
     with con:
         con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
+        twins = _drop_twins(con)
         con.executemany("UPDATE events SET lat = ?, lng = ?, located = ?, place = ?, story = NULL WHERE rowid = ?", moved)
         # a dropped report may have been the first of its story: the rest are grouped again, else a new row that reuses
         # the freed rowid would join a story it has nothing to do with
         con.execute("UPDATE events SET story = NULL WHERE story NOT IN (SELECT rowid FROM events)")
         _group(con)  # a moved report joins the story at its new place
-    return len(moved), len(dropped)
+    return len(moved), len(dropped) + twins
+
+
+def _drop_twins(con):
+    """Delete EMSC's copy of a quake USGS also has; returns how many. EMSC often lists a quake first, so when it was
+    pulled there was no USGS solution to compare it with (hazards.parse_emsc, the same 2 minutes and 1 degree)."""
+    return con.execute("DELETE FROM events WHERE source = 'emsc' AND EXISTS (SELECT 1 FROM events u WHERE u.source = 'usgs' "
+                       "AND u.event_time BETWEEN datetime(events.event_time, '-119 seconds') AND datetime(events.event_time, '+119 seconds') "
+                       "AND ABS(u.lat - events.lat) < 1 AND ABS(u.lng - events.lng) < 1)").rowcount
 
 
 # Two reports are one story when their titles share STORY_OVERLAP of their words (Jaccard), they are placed within
@@ -321,6 +330,8 @@ def upsert(con, rows, seen=None):
     con.executemany(f"INSERT INTO events ({', '.join(COLUMNS)}, seen_at) VALUES ({', '.join(':' + c for c in COLUMNS)}, :seen_at) "
                     f"ON CONFLICT (source, source_id) DO UPDATE SET {', '.join(sets)}",
                     [row(r) for r in rows])
+    if any(r["source"] in ("usgs", "emsc") for r in rows):
+        _drop_twins(con)
     _group(con)  # the new rows; a replaced row keeps its story
     con.commit()
     return len(rows)
@@ -368,6 +379,8 @@ def parse_filters(qs):
     # a year typed digit by digit into a date input passes through 0002, 0020, 0202: each would queue history back to it
     if start < OLDEST:
         raise ValueError(f"start before {OLDEST}")
+    if end.year > 9000:  # utc_bounds adds a day, and Python's dates stop at 9999
+        raise ValueError("end out of range")
     cats = [c for c in one("categories", "").split(",") if c] or list(CATEGORIES)
     bad = [c for c in cats if c not in CATEGORIES]
     if bad:
@@ -380,6 +393,8 @@ def parse_filters(qs):
     # shortcut: clamps to one world copy, so a view straddling the antimeridian shows one side only.
     try:
         w, s, e, n = (float(v) for v in one("bbox", "-180,-90,180,90").split(","))
+        if not (w <= e and s <= n):  # "nan" is a float too, and compares false
+            raise ValueError
     except ValueError:
         raise ValueError("bbox must be west,south,east,north") from None
     bbox = (max(w, -180.0), max(s, -90.0), min(e, 180.0), min(n, 90.0))
