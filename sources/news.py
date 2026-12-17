@@ -89,7 +89,7 @@ NATIONAL = re.compile(r"\b(Philippines?|Filipinos?|Pinoys?|Pilipinas|PH|Marcos|P
 INSTITUTIONS = re.compile(r"\b(Senate|Senators?|Sen\.|House|Congress|Speaker|Ombudsman|Supreme Court|Palace|VP|"
                           r"Vice President|Cabinet|ERC|ICC)\b")
 # shortcut: the countries, capitals and people world news names most in Philippine feeds; extend when world news
-# lands on the Nationwide shelf
+# lands on the Nationwide shelf. Not "Hindi": it is also Tagalog for "not", and dropped Tagalog news
 FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden|Canada|Mexico|Brazil|Chile|Argentina|"
                      r"Peru|Colombia|Venezuela|ICE|TX|Texas|California|Florida|New York|Chicago|Hawaii|Hondura[ns]|UK|U\.K\.|Britain|British|"
                      r"England|London|France|French|Paris|Germany|"
@@ -98,8 +98,8 @@ FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden
                      r"Lebanon|Yemen|Saudi|Qatar|UAE|Dubai|Egypt|Nigeria|Sudan|Kenya|Africa|African|India|Pakistan|"
                      r"Bangladesh|Afghanistan|China|Chinese|Tsina|Beijing|Xi|Hong Kong|Taiwan|Japan|Japanese|Tokyo|"
                      r"Korea|Korean|Seoul|Vietnam|Thailand|Bangkok|Indonesia|Jakarta|Malaysia|Singapore|Myanmar|"
-                     r"Cambodia|Australia|Australian|New Zealand|Hollywood|Bollywood|Telugu|Tamil|Hindi|Olympics?|Golden Globes?|Oscars?|"
-                     r"San Diego|San Francisco|UC Santa Cruz|Spurs|NBA)\b")
+                     r"Cambodia|Australia|Australian|New Zealand|Hollywood|Bollywood|Telugu|Tamil|Olympics?|Golden Globes?|Oscars?|"
+                     r"San Diego|San Francisco|UC Santa Cruz)\b")
 # Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
 LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8, "leytesamar": 8, "bandera": 8, "cebudailynews": 8}
 
