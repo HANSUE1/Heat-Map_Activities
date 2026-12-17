@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 
-from .common import dedup, get, strip_html, ts
+from .common import Partial, dedup, get, strip_html, ts
 from .keywords import NEWS_WORDS, word_category
 from .places import locate, within
 
@@ -191,11 +191,14 @@ def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False, queries=()):
     urls = [_gnews_url("rss/search", ed, f"{q.strip()} {when}") for q in queries if q.strip() for ed in editions]
     if top:
         urls += [_gnews_url(path, ed) for path in ("rss", "rss/headlines/section/topic/NATION") for ed in editions]
+    failed = []
+
     def page(url):  # one throttled or failed query must not drop the others
         try:
             return get(url)
         except Exception as e:
-            print(f"google-news: {type(e).__name__}: {e}", file=sys.stderr)
+            failed.append(f"{type(e).__name__}: {e}")
+            print(f"google-news: {failed[-1]}", file=sys.stderr)
             return None
     with ThreadPoolExecutor(4) as pool:
         pages = [p for p in pool.map(page, urls) if p]
@@ -204,7 +207,10 @@ def fetch_google_news(when, editions=GNEWS_EDITIONS, top=False, queries=()):
     # Google's "when:7d" still returns stories weeks old; they would fill past days at every pull
     days = re.fullmatch(r"when:(\d+)d", when)
     oldest = ts(datetime.now(timezone.utc) - timedelta(days=int(days[1]) + 1)) if days else ""
-    return dedup(r for p in pages for r in parse_news(p, "google-news") if r["event_time"] >= oldest)
+    rows = dedup(r for p in pages for r in parse_news(p, "google-news") if r["event_time"] >= oldest)
+    if failed and not days:  # a past month is fetched once; a live pull asks again in minutes
+        raise Partial(rows, f"{len(failed)} of {len(urls)} searches failed, {failed[0]}")
+    return rows
 
 
 def fetch_news_feeds():
