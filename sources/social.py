@@ -9,13 +9,12 @@ import base64
 import hashlib
 import json
 import re
-import sys
 import urllib.error
 from collections import deque
 from datetime import datetime, timezone
 from urllib.parse import urlencode, urlparse
 
-from .common import dedup, get, iso, strip_html, ts
+from .common import dedup, each, get, iso, strip_html, ts
 from .keywords import SOCIAL_WORDS, word_category
 from .news import FOREIGN, NATIONAL, parse_feed
 from .places import BIG_CITY, gazetteer, locate
@@ -111,18 +110,10 @@ def parse_mastodon(statuses, cat):
 
 
 def fetch_mastodon():
-    rows, errors = [], []
-    for base in MASTODON:
-        try:
-            for w, cat in SOCIAL_WORDS.items():
-                rows += parse_mastodon(json.loads(get(f"{base}/api/v1/timelines/tag/{w}?limit=40", tries=1)), cat)
-        except Exception as e:  # skip this instance, keep the others
-            errors.append(f"{base}: {type(e).__name__}: {e}")
-    if errors and len(errors) == len(MASTODON):
-        raise RuntimeError("; ".join(errors))
-    for err in errors:
-        print(f"mastodon: skipped {err}", file=sys.stderr)
-    return dedup(rows)
+    def instance(base):
+        for w, cat in SOCIAL_WORDS.items():
+            yield from parse_mastodon(json.loads(get(f"{base}/api/v1/timelines/tag/{w}?limit=40", tries=1)), cat)
+    return each("mastodon", MASTODON, instance)
 
 
 # bot: the account says it is automated (bridged Mastodon bots carry it too); !no-unauthenticated: the author asks
@@ -181,6 +172,11 @@ def fetch_reddit(client_id, secret):
         headers=auth)), cat))
 
 
+def _names(listed):
+    """The entries of a comma-separated setting, without blanks."""
+    return [n.strip() for n in listed if n.strip()]
+
+
 def parse_telegram(page):
     """Public channel web preview (t.me/s/<channel>): ~20 newest posts, kept only if they use a search word."""
     for chunk in page.split('data-post="')[1:]:
@@ -194,7 +190,7 @@ def parse_telegram(page):
 
 
 def fetch_telegram(channels):
-    return dedup(r for ch in channels if ch.strip() for r in parse_telegram(get(f"https://t.me/s/{ch.strip()}").decode()))
+    return each("telegram", _names(channels), lambda ch: parse_telegram(get(f"https://t.me/s/{ch}").decode()))
 
 
 def parse_page_feed(xml, source):
@@ -208,18 +204,7 @@ def parse_page_feed(xml, source):
 
 
 def fetch_page_feeds(source, urls):
-    urls = [u.strip() for u in urls if u.strip()]
-    rows, errors = [], []
-    for url in urls:
-        try:
-            rows += parse_page_feed(get(url, tries=1), source)
-        except Exception as e:  # one dead bridge feed must not drop the others
-            errors.append(f"{url}: {type(e).__name__}: {e}")
-    if errors and len(errors) == len(urls):
-        raise RuntimeError("; ".join(errors))
-    for err in errors:
-        print(f"{source}: skipped {err}", file=sys.stderr)
-    return dedup(rows)
+    return each(source, _names(urls), lambda url: parse_page_feed(get(url, tries=1), source))
 
 
 def parse_instagram(reply):
@@ -238,9 +223,11 @@ def fetch_instagram(ig_user_id, token, accounts):
     # Business Discovery: your own Instagram professional account (linked to a Facebook page) reads other public
     # business and creator accounts. Personal accounts cannot be read. Token: a Facebook app's user token with instagram_basic.
     def account(name):
+        name = name.lstrip("@")
         fields = f"business_discovery.username({name}){{username,media.limit(50){{caption,timestamp,permalink}}}}"
-        return json.loads(get(f"https://graph.facebook.com/{ig_user_id}?{urlencode({'fields': fields, 'access_token': token})}"))
-    return dedup(r for a in accounts if a.strip() for r in parse_instagram(account(a.strip().lstrip("@"))))
+        return parse_instagram(json.loads(get(
+            f"https://graph.facebook.com/{ig_user_id}?{urlencode({'fields': fields, 'access_token': token})}")))
+    return each("instagram-api", _names(accounts), account)
 
 
 # AUTH: the capture parsers below read pages an account may be logged in to; see AUTH in ingest.py and core/browser.py
