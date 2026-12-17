@@ -135,8 +135,12 @@ Oro"); a longer name's words are not read again ("Davao Oriental" is not Davao C
 is the one in that province ("Pilar, Bohol", not the bigger Pilar in Bataan), or the province when the list has no such
 town; a headline whose title names a province takes a town of that province from the text before its bureau's
 dateline. Names that are also common words, surnames or countries Filipinos write
-about (Jordan, Mexico) are skipped (`PLACE_STOP` in `sources/places.py`). A regional dateline ("LUNA, Apayao —") places
-a headline first; a national desk's "MANILA, Philippines —" is ignored, so a story that names no other place is dropped. Social posts about the past and earthquake
+about (Jordan, Mexico) are skipped (`PLACE_STOP` in `sources/places.py`), unless their own province follows ("Luna,
+Apayao"). Also skipped: a lawmaker's seat ("Batangas Rep. ..."), a newspaper's name ("told The Manila Times") and a
+feed's "appeared first on Edge Davao" footer. A name several provinces share is the one in the province the text names,
+else in the regional paper's own (`HOMES` in `sources/news.py`). A regional dateline ("LUNA, Apayao —") places
+a headline first, except a column or a story on the impeachment, the Vice President or the Supreme Court; a national
+desk's "MANILA, Philippines —" is ignored. A story that names no place goes on the Nationwide list, off the map. Social posts about the past and earthquake
 posts that only relay a magnitude are dropped.
 
 ## How it works

@@ -93,7 +93,8 @@ def social_row(source, sid, cat, when, text, url, raw=""):
                  or (cat == "disaster.storm" and NO_STORM.search(text))):
         return None
     loc = text and locate(text, raw)
-    if not loc or (loc[2] == "name" and not philippine(text, loc[3])):
+    # Aurora is also in Illinois and Colorado: the one province name that placed foreign posts (Dec 2026)
+    if not loc or ((loc[2] == "name" or loc[3] == "Aurora") and not philippine(text, loc[3])):
         return None
     sid, url = without_handle(source, sid, url)
     return {"source": source, "source_id": sid, "category": cat, "event_time": when, "time_kind": "posted",
