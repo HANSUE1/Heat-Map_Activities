@@ -5,9 +5,10 @@ import re
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPException
 from urllib.parse import urlparse
 
-from .common import get, noon, ts
+from .common import Partial, get, join, noon, ts
 
 # CAMEO root event codes in GDELT. Root 18 (assault) is split by sub-code in gdelt_category.
 GDELT_CATS = {
@@ -99,8 +100,8 @@ def parse_gdelt_row(r, c=GDELT2):
         "title": headline(r[c["url"]]) or what or place, "place": place,
         "country": place.rsplit(", ", 1)[-1] if place else None,
         "severity": f"{r[33]} articles, {r[32]} sources", "actors": actors or None,
-        "detail": " · ".join(x for x in (what and f"Coded as: {what}",
-                                         f"Article dates it {happened:%Y-%m-%d}" if happened.date() != added.date() else None) if x) or None,
+        "detail": join(what and f"Coded as: {what}",
+                       f"Article dates it {happened:%Y-%m-%d}" if happened.date() != added.date() else None),
         "url": r[c["url"]],
     }
 
@@ -112,13 +113,20 @@ GDELT = "https://data.gdeltproject.org/gdeltv2/"
 GDELT_FEEDS = (("lastupdate.txt", ".export.CSV.zip"), ("lastupdate-translation.txt", ".translation.export.CSV.zip"))
 
 
-def _gdelt_file(name, base=GDELT, cols=GDELT2):
+def _gdelt_file(name, base=GDELT, cols=GDELT2, failed=None):
+    """The rows of one file, none if it cannot be read. failed, when given, collects the files a later try could still
+    get: not a 404 or a broken zip, which stay that way."""
     try:
         z = zipfile.ZipFile(io.BytesIO(get(base + name)))
-    except (OSError, zipfile.BadZipFile):  # OSError: a 404, and a timeout or reset that outlived get()'s retries
+    except zipfile.BadZipFile:
+        return []
+    # OSError: a 404, and a timeout or reset that outlived get()'s retries; HTTPException: a body cut short
+    except (OSError, HTTPException) as e:
+        if failed is not None and getattr(e, "code", None) != 404:
+            failed.append(f"{name}: {type(e).__name__}: {e}")
         return []  # GDELT occasionally skips a 15-min slot or serves a truncated file; one must not sink the other 671
     text = io.TextIOWrapper(z.open(z.namelist()[0]), "utf-8", errors="replace")
-    rows = (parse_gdelt_row(r, cols) for r in csv.reader(text, delimiter="\t") if len(r) > cols["url"])
+    rows = (parse_gdelt_row(r, cols) for r in csv.reader(text, delimiter="\t", quoting=csv.QUOTE_NONE) if len(r) > cols["url"])
     return [r for r in rows if r]
 
 
@@ -129,10 +137,14 @@ def fetch_gdelt_days(start, end):
     """History from GDELT 1.0 daily files (~10 MB download per day). Older monthly/yearly files have no URLs: skipped."""
     days = [start + timedelta(days=i) for i in range((end - start).days)]
     names = [f"{d:%Y%m%d}.export.CSV.zip" for d in days if d >= GDELT1_START]
+    failed = []
     with ThreadPoolExecutor(4) as pool:
-        rows = [row for rows in pool.map(lambda n: _gdelt_file(n, "https://data.gdeltproject.org/events/", GDELT1), names)
+        rows = [row for rows in pool.map(lambda n: _gdelt_file(n, "https://data.gdeltproject.org/events/", GDELT1, failed), names)
                 for row in rows]
-    return one_per_article(rows)
+    rows = one_per_article(rows)
+    if failed:
+        raise Partial(rows, f"{len(failed)} of {len(names)} days failed, {failed[0]}")
+    return rows
 
 
 def fetch_gdelt(hours):
