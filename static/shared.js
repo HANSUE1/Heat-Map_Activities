@@ -29,13 +29,21 @@ const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : null;
 const plain = t => (t || '').replace(/\*\*|__|`/g, '');
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// motion started from script: the one curve, and nothing at all when the reader asked for less (base.css stops only CSS)
+const move = (node, frames, ms, more) => calm.matches ? null : node.animate(frames, { duration: ms, easing: token('--ease'), ...more });
+// the chosen mark (a tab's underline, the time range's white block; both ::after) travels from the old choice to the new
+function slideMark(from, to) {
+  if (!from || from === to) return;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  if (a.width && b.width) move(to, [{ transform: `translateX(${a.left - b.left}px) scaleX(${a.width / b.width})` }, { transform: 'none' }], 280, { pseudoElement: '::after' });
+}
 // a count that changes rolls to its new value (motion only when the data moved); anything not a plain number is set.
 // A newer value ends the roll before it, which would otherwise finish last and leave its old number on screen.
 const rolls = new WeakMap();  // node -> its latest roll
 function roll(node, text) {
   const mine = {};
   rolls.set(node, mine);
-  const to = Number(String(text).replace(/,/g, '')), from = Number(node.textContent.replace(/,/g, ''));
+  const to = Number(String(text).replace(/,/g, '')), from = Number(node.textContent.replace(/[,…—]/g, ''));  // a placeholder rolls up from 0
   if (!/^[\d,]+$/.test(String(text)) || !node.textContent || Number.isNaN(from) || from === to
       || calm.matches) { node.textContent = text; return; }
   const t0 = performance.now(), ms = 600;
@@ -46,10 +54,34 @@ function roll(node, text) {
 }
 
 // replace a list's rows, keeping the keyboard's place: the pages redraw every minute, and focus fell back to the top of
-// the page each time. Rows are matched by data-key.
+// the page each time. Rows are matched by data-key. Rows on screen slide from their old place to the new one and new
+// ones fade in; in the map's panel, a list scrolled down holds the row being read still instead.
+const onScreen = b => b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth;
 function setRows(list, rows) {
   const at = list.contains(document.activeElement) && document.activeElement.closest('[data-key]');
+  const was = new Map(), keyed = () => [...list.querySelectorAll('[data-key]')].map(r => [r, r.getBoundingClientRect()]);
+  const old = keyed(), tall = new Map(old.map(([r, b]) => [r.dataset.key, b.height - 1]));  // less the rule under a row
+  for (const [r, b] of old) if (onScreen(b)) was.set(r.dataset.key, b);
+  const box = list.closest('#body'), reading = box && box.scrollTop > 0 && box.getBoundingClientRect().top;
+  // rows off screen are not laid out (app.css content-visibility): their known heights keep the reading place exact
+  if (reading) for (const r of rows) if (tall.has(r.dataset.key)) r.style.containIntrinsicSize = `auto ${tall.get(r.dataset.key)}px`;
   list.replaceChildren(...rows);
+  let now = keyed();
+  if (reading) {
+    const held = now.find(([r]) => was.has(r.dataset.key) && was.get(r.dataset.key).bottom > reading + 40);
+    if (held) box.scrollTop += held[1].top - was.get(held[0].dataset.key).top;
+    now = [];
+  }
+  let i = 0;
+  for (const [r, b] of now) {
+    if (!onScreen(b)) continue;
+    const a = was.get(r.dataset.key);
+    if (!a) {  // a fresh report has its own arrival (.fresh)
+      if (!r.matches('.fresh') && !r.querySelector('.fresh'))
+        move(r, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 280, { delay: 25 * Math.min(i++, 8), fill: 'backwards' });
+    } else if (a.top !== b.top || a.left !== b.left)
+      move(r, [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], 420);
+  }
   const again = at && [...list.querySelectorAll('[data-key]')].find(r => r.dataset.key === at.dataset.key);
   if (again) again.querySelector('a, button')?.focus({ preventScroll: true });
 }
