@@ -3,7 +3,6 @@ Smithsonian GVP volcanoes, and severe official warnings from the IFRC Alert Hub 
 import csv
 import io
 import json
-import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -11,7 +10,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from region import LAT_BOX, LNG_BOX
 
-from .common import centroid, get, iso, strip_html, timed, ts
+from .common import centroid, each, get, iso, join, strip_html, timed, ts
 
 # earthquake searches ask only for the Philippine area (region.py's box); region.keep trims the rest
 BOX = {"minlatitude": LAT_BOX[0], "maxlatitude": LAT_BOX[1], "minlongitude": LNG_BOX[0], "maxlongitude": LNG_BOX[1]}
@@ -37,10 +36,6 @@ def date_only(dt, category):
     all arrive as 19:00). Storm advisories at 06:00 or 12:00 are real times and stay exact."""
     on_hour = dt.minute == 0 and dt.second == 0
     return on_hour and (dt.hour == 0 or category == "disaster.wildfire")
-
-
-def join(*parts):
-    return " · ".join(p for p in parts if p) or None
 
 
 # ---- USGS ----------------------------------------------------------------------
@@ -142,17 +137,7 @@ def parse_gdacs_rss(xml):
 
 
 def fetch_gdacs():
-    rows, errors = {}, []
-    for url in GDACS_FEEDS:
-        try:  # each feed stands alone: keep whatever arrived
-            rows.update((r["source_id"], r) for r in parse_gdacs_rss(get(url)))
-        except Exception as e:
-            errors.append(f"{url}: {type(e).__name__}: {e}")
-    if errors and not rows:
-        raise RuntimeError("; ".join(errors))
-    for err in errors:
-        print(f"gdacs: partial, {err}", file=sys.stderr)
-    return list(rows.values())
+    return each("gdacs", GDACS_FEEDS, lambda url: parse_gdacs_rss(get(url)))
 
 
 # ---- NASA FIRMS ------------------------------------------------------------------
