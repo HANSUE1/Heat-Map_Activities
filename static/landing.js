@@ -84,7 +84,7 @@ function renderLog(items, labels, colors) {
     return li;
   }));
   if (!items.length) $('log').replaceChildren(el('li', { className: 'log-empty', textContent: 'No placed reports in the last 24 hours yet.' }));
-  Field.marks(items.map(e => ({ n: e.n, lat: e.lat, lng: e.lng })));
+  Field.marks(items.map(e => ({ n: e.n, lat: e.lat, lng: e.lng, fresh: !before.has(keyOf(e)) })));
   // numbers move as reports arrive: the lamp follows its report, or goes out with it
   if (litKey) lamp([...document.querySelectorAll('.entry')].find(r => r.dataset.key === litKey) || null);
 }
