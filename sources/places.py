@@ -67,7 +67,7 @@ PLACE_STOP = {"police", "union", "liberty", "victory", "progress", "paradise", "
               "estrella", "castillo", "espiritu", "del rosario", "carmelo", "carmen", "alicia", "avila", "aguilar", "jimenez",
               "jones", "miranda", "morales", "rosales", "ramon", "imelda", "vargas", "wright", "villamor", "uson", "ivana",
               "hernani", "enrile", "flora", "gloria", "loreto", "concepcion", "balagtas", "baco", "yook", "trinidad", "cartagena",
-              "davila", "talavera", "mexico city",
+              "davila", "talavera", "isabel", "ocampo", "pastrana", "mexico city",
               # saints: cities abroad, schools, a company, an image of Our Lady
               "guadalupe", "rosario", "san antonio", "san diego", "san francisco", "san jose", "san mateo", "san miguel",
               "san pedro", "san sebastian", "san agustin", "santa clara", "santa cruz", "santa rosa", "santo tomas"}
