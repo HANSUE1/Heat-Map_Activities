@@ -11,6 +11,7 @@ const lastDay = () => ({ start: daysAgo(1), end: day(new Date()), tz: tzParam(),
 
 const ago = e => { const m = Math.round((utc(e.event_time) - Date.now()) / 6e4);
                    return Math.abs(m) < 60 ? rel.format(m, 'minute') : rel.format(Math.round(m / 60), 'hour'); };
+const keyOf = e => `${e.source} ${e.source_id}`;
 const stamp = e => hhmm(e.event_time);
 const hourOf = d => `${day(d)}T${String(d.getHours()).padStart(2, '0')}`;  // a local hour, as a datetime prefix
 const nowStore = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -33,32 +34,41 @@ const headline = (e, label) => safeUrl(e.url)
 // ---- the wire: the newest reports, set as wire items
 function renderWire(events, labels, colors) {
   const items = newest(events, 10);
-  $('wire').replaceChildren(...items.map(e => {
+  setRows($('wire'), items.map(e => {
     const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
     kind.style.color = colors[e.category.split('.')[0]];
     const mark = evMark(e.evidence, colors[e.category.split('.')[0]]);
-    return el('li', {}, el('a', { href: `/map.html`, className: 'wire-item' },
+    const li = el('li', {}, el('a', { href: '/map.html', className: 'wire-item' },
       el('span', { className: 'slug' }, `${dateline(e)} · `, kind),
       el('span', { className: 'headline', textContent: words(e.title) || labels[e.category] }),
       el('span', { className: 'line' }, el('span', { className: 'num', textContent: `${stamp(e)} · ${ago(e)}` }),
          el('span', { className: 'sourcing' }, mark, EV[e.evidence] || e.evidence))));
+    li.dataset.key = keyOf(e);
+    return li;
   }));
   if (!items.length) $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'No reports yet: the server is still collecting.' }));
 }
 
 // ---- the log: placed reports grouped by the local hour, each numbered as on the chart
+let logItems = [], logFor = '';  // the reports as last drawn, and what that drawing was made from
 function renderLog(items, labels, colors) {
+  // the log holds clock times, not ages: with the same reports in the same hour there is nothing to redraw
+  const sig = [hourOf(new Date()), ...items.map(keyOf)].join('\n');
+  if (sig === logFor) return;
+  logFor = sig;
+  const before = new Set(logItems.map(keyOf)), litKey = document.querySelector('.entry.lit')?.dataset.key;
+  logItems = items;
   const hours = new Map();
   items.forEach((e, i) => { e.n = i + 1; const h = hourOf(utc(e.event_time)); hours.set(h, [...(hours.get(h) || []), e]); });
   const thisHour = hourOf(new Date());
-  $('log').replaceChildren(...[...hours].map(([h, es]) => {
+  setRows($('log'), [...hours].map(([h, es]) => {
     const li = el('li', { className: 'hour' },
       el('time', { className: 'hour-mark num', dateTime: `${h}:00`, textContent: `${h.slice(11)}:00` }),
       el('ol', { className: 'entries' }, ...es.map(e => {
         const c = colors[e.category.split('.')[0]];
         const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
         kind.style.color = c;
-        const row = el('li', { className: 'entry' },
+        const row = el('li', { className: before.has(keyOf(e)) ? 'entry' : 'entry fresh' },
           el('span', { className: 'n num', textContent: e.n }),
           el('div', { className: 'entry-body' },
             el('p', { className: 'dl' }, `${dateline(e)} · `, kind),
@@ -67,7 +77,7 @@ function renderLog(items, labels, colors) {
               el('span', { className: 'sourcing' }, evMark(e.evidence, c), EV[e.evidence] || e.evidence),
               el('span', { className: `placed${e.located === 'point' ? '' : ' approx'}`, textContent: PLACED[e.located] || e.located }),
               el('span', { textContent: sourceName(e) }))));
-        row.dataset.n = e.n; row.dataset.located = e.located; row.style.setProperty('--i', e.n);
+        row.dataset.key = keyOf(e); row.dataset.n = e.n; row.dataset.located = e.located; row.style.setProperty('--i', e.n);
         return row;
       })));
     if (h === thisHour) li.classList.add('now');
@@ -75,33 +85,38 @@ function renderLog(items, labels, colors) {
   }));
   if (!items.length) $('log').replaceChildren(el('li', { className: 'log-empty', textContent: 'No placed reports in the last 24 hours yet.' }));
   Field.marks(items.map(e => ({ n: e.n, lat: e.lat, lng: e.lng })));
+  // numbers move as reports arrive: the lamp follows its report, or goes out with it
+  if (litKey) lamp([...document.querySelectorAll('.entry')].find(r => r.dataset.key === litKey) || null);
 }
 
 // the signature move: the entry under the pointer or focus lamps its number on the chart and its rung on the ladder
-function lamp(row, items) {
+function lamp(row) {
   const n = row ? Number(row.dataset.n) : null;
   for (const r of document.querySelectorAll('.entry')) r.classList.toggle('lit', r === row);
   $('log').toggleAttribute('data-lit', !!row);
   for (const r of document.querySelectorAll('.rungs li')) r.toggleAttribute('data-on', !!row && r.dataset.located === row.dataset.located);
-  const e = row && items[n - 1];
+  const e = row && logItems[n - 1];
   $('chart-caption').textContent = e ? `${n} · ${dateline(e)} · ${PLACED[e.located] || e.located}` : 'Point at a report to light its place.';
   Field.lamp(n);
 }
-let logItems = [];  // the log's reports as last drawn: the listeners below are added once and read it
 {
   const log = $('log'), pick = t => t.closest && t.closest('.entry');
-  log.addEventListener('pointerover', ev => { const r = pick(ev.target); if (r) lamp(r, logItems); });
-  log.addEventListener('pointerleave', () => { if (!log.contains(document.activeElement)) lamp(null, logItems); });
-  log.addEventListener('focusin', ev => lamp(pick(ev.target), logItems));
-  log.addEventListener('focusout', ev => { if (!log.contains(ev.relatedTarget)) lamp(null, logItems); });
+  log.addEventListener('pointerover', ev => { const r = pick(ev.target); if (r) lamp(r); });
+  log.addEventListener('pointerleave', () => { if (!log.contains(document.activeElement)) lamp(null); });
+  log.addEventListener('focusin', ev => lamp(pick(ev.target)));
+  log.addEventListener('focusout', ev => { if (!log.contains(ev.relatedTarget)) lamp(null); });
 }
 
 // ---- national news that names no place: listed, never drawn
 function renderNationwide(events, count, labels) {
   roll($('nat-count'), count ? count.toLocaleString() : '');
   const items = newest(events, NAT_SHOWN);
-  $('nat-list').replaceChildren(...items.map(e => el('li', {}, headline(e, labels[e.category]),
-    el('span', { className: 'nat-meta' }, `${sourceName(e)} · `, el('span', { className: 'num', textContent: stamp(e) })))));
+  setRows($('nat-list'), items.map(e => {
+    const li = el('li', {}, headline(e, labels[e.category]),
+      el('span', { className: 'nat-meta' }, `${sourceName(e)} · `, el('span', { className: 'num', textContent: stamp(e) })));
+    li.dataset.key = keyOf(e);
+    return li;
+  }));
   if (!items.length) $('nat-list').replaceChildren(el('li', { className: 'nat-empty', textContent: 'None in the last 24 hours.' }));
 }
 
@@ -148,7 +163,6 @@ function load(first) {
         ` reports in the last 24 hours${items.length ? `, the newest ${ago(items[0])}` : ''}`);
       renderWire(evs, labels, colors);
       renderLog(items, labels, colors);
-      logItems = items;
       renderNationwide(nat, located.country || 0, labels);
       $('log-rest').textContent = placed > items.length  // back to the page's own note when the log holds them all
         ? `The log shows the newest ${items.length}. The live map has all ${placed.toLocaleString()} placed reports from the last 24 hours, and every day before.`
