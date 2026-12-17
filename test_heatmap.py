@@ -636,6 +636,49 @@ class Social(unittest.TestCase):
         # an unmatched dateline stays in the text: the province's town still beats the bigger city
         self.assertEqual(place("LEGAZPI CITY, ALBAY, Philippines — A landslide in Viga", "Landslide in Catanduanes"), "Viga")
 
+    def test_a_word_that_is_not_where_it_happened_places_nothing(self):
+        places._areas = {"batangas": (2_900_000, 13.9, 121.0, "Batangas", "40.09"), "palawan": (968_795, 10.0, 118.75, "Palawan", "41.49"),
+                         "rizal": (3_330_143, 14.58, 121.17, "Rizal", "40.53"), "apayao": (124_000, 18.0, 121.2, "Apayao", "15.00"),
+                         "zambales": (900_000, 15.3, 120.2, "Zambales", "03.71"), "lanao del sur": (1_195_518, 7.85, 124.46, "Lanao del Sur", "14.36")} | places.REGIONS
+        big, small = (231_460, 14.56, 121.13, "Taytay"), (83_357, 10.82, 119.51, "Taytay")
+        places._gazetteer |= {"davao": (1_848_947, 7.07, 125.61, "Davao"), "taytay": big, "cebu": (965_332, 10.32, 123.89, "Cebu City")}
+        places._local = {("taytay", "40.53"): big, ("taytay", "41.49"): small, ("santa cruz", "03.71"): (53_867, 15.76, 119.91, "Santa Cruz")}
+
+        def where(title, summary="", source=None):
+            return (news.place_of(title, summary, source) or (0, 0, 0, None))[3]
+        # the paper's own name
+        self.assertIsNone(where("Senate probes budget", "It did. The post Senate probes budget appeared first on PALAWAN NEWS ."))
+        self.assertIsNone(where("Clark expands", "Its chief told The Manila Times on Tuesday"))
+        # a lawmaker's seat, but not a governor's province
+        self.assertIsNone(where("Budget passed", "Batangas Rep. Gerville Luistro and Manila 3rd district Rep. Joel Chua said"))
+        self.assertEqual(where("Batangas governor opens road"), "Batangas")
+        # where the writer filed a national story or a column; a local story keeps its dateline
+        dateline = "DAVAO CITY (MindaNews / 14 December 2026) — A lawyer said"
+        self.assertIsNone(where("Impeachment court to hear final arguments", dateline))
+        self.assertEqual(where("Two hurt in fire", dateline), "Davao")
+        self.assertIsNone(where("Two things to know", "(UPDATE) MANILA, Philippines — Read on"))
+        # people and everyday words
+        for title in ("Napoles, 8 others convicted", "Crowds at Simbang Gabi", "Gang leader jailed", "Catholics in Mexico City"):
+            self.assertIsNone(where(title), title)
+        # a stopped name beside its province is the town, and alone is not Manila's district
+        self.assertEqual(where("Quake 24 km east of Santa Cruz, Province of Zambales"), "Santa Cruz")
+        self.assertEqual(where("Health workers paid", "LUNA, Apayao – The province said"), "Apayao")  # no Luna listed here
+        self.assertIsNone(where("Arrest in Santa Cruz"))
+        self.assertEqual(where("Fire in Santa Cruz, Manila"), "Santa Cruz, Manila")
+        # a name two provinces share: the one the text names, else the paper's own
+        lat = lambda *a: news.place_of(*a)[0]
+        self.assertEqual(lat("Fire in Taytay", ""), 14.56)
+        self.assertEqual(lat("Fire in Taytay", "A house in Taytay, Palawan burned"), 10.82)
+        self.assertEqual(lat("Palawan police feed seniors in Taytay", ""), 10.82)
+        self.assertEqual(lat("Fire in Taytay", "", "rss-palawannews"), 10.82)
+        # short forms, the capital region and the shoals
+        self.assertEqual(where("Cigarettes seized in Lanao Sur"), "Lanao del Sur")
+        self.assertEqual(where("Gun ban in Metro Manila"), "Metro Manila")
+        self.assertEqual(where("Fire in Quezon City, Metro Manila"), "Quezon City")
+        self.assertEqual(where("Ships near Bajo de Masinloc, off Zambales"), "Scarborough Shoal")
+        # "Hindi" is Tagalog for "not", not a sign of world news
+        self.assertIsNotNone(news.unplaced("", "Hindi makakadalo ang mga suspended officials", ""))
+
 
 class NewSources(unittest.TestCase):
     def test_emsc_drops_quakes_usgs_has(self):
