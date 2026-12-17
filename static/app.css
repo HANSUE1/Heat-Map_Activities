@@ -78,6 +78,17 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .gchip .ev { --c: currentColor; justify-self: center; }
 /* the chosen line burns brightest: pointing at a topic dims the others, in the rail as on the map */
 #tchips:has(.gchip.focus) .gchip:not(.focus) { opacity: .45; }
+/* live traffic: the switch, then its key, each line drawn as on the map */
+.roads .gchip svg { width: 14px; height: 14px; justify-self: center; }
+.roads .gchip[aria-pressed="false"] ~ * { opacity: .6; }
+.road-key { display: grid; gap: 4px; margin: 0; padding: 0 8px; list-style: none; font-size: 13px; color: var(--ink-2); }
+.road-key li { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 10px; }
+.road-key i { border-top: 3px solid var(--road-moderate); border-radius: 2px; }
+.road-key [data-road="heavy"] i { border-top: 5px solid var(--road-heavy); }
+.road-key [data-road="light"] i { border-top: 1.5px solid var(--road-light); }
+.road-key [data-road="closed"] i { border-top: 3px dashed var(--road-closed); border-radius: 0; }
+.roads .note { margin: 0; padding: 0 8px; }
+.roads .note.error { color: var(--amber); overflow-wrap: anywhere; }
 .filter-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 8px; }
 .view { flex: 1 1 100%; display: flex; }
 .view select { flex: 1; min-height: 36px; padding: 0 8px; font-size: 14px; border: 1px solid var(--rule-2);
@@ -315,7 +326,7 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .leaflet-tile-pane { filter: sepia(1) hue-rotate(140deg) saturate(1.4) brightness(.82) contrast(1.45); }
 .leaflet-labels-pane { filter: sepia(.6) hue-rotate(120deg) saturate(.6) brightness(1.1); pointer-events: none; opacity: .6; }
 .leaflet-overlay-pane, .leaflet-lamp-pane { mix-blend-mode: screen; }
-.leaflet-lamp-pane { pointer-events: none; }
+.leaflet-lamp-pane, .leaflet-traffic-pane { pointer-events: none; }
 /* the bands cover a lot of land: let the map show through. New heat dissolves into the old (app.js showHeat) */
 .leaflet-heatmap-layer { opacity: .82; transition: opacity .25s var(--ease); }
 /* on a flight to a report: leaflet.heat does not scale its canvas mid-flight, so the heat steps out until the map lands */
@@ -430,6 +441,9 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .axis-label, .gchip .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .gchip { grid-template-columns: 1fr; justify-items: center; gap: 2px; min-height: 44px; padding: 4px 0; }
   .gchip .n { font-size: 11px; }
+  .road-key { padding: 0; gap: 8px; font-size: 11px; }
+  .road-key li { grid-template-columns: 1fr; gap: 4px; text-align: center; }
+  .roads .note { padding: 0; font-size: 11px; }
   .filter-tools { padding: 0; }
   .view { display: none; }
   .tool { width: 100%; padding: 4px; font-size: 12px; line-height: 1.2; white-space: normal; }
@@ -460,6 +474,11 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .gchips { display: flex; flex-wrap: nowrap; gap: 4px; }
   .gchip { flex: none; display: inline-flex; grid-template-columns: none; gap: 6px; padding: 0 10px; min-height: 36px; }
   .gchip .label { position: static; width: auto; height: auto; clip-path: none; }
+  .road-key { display: flex; gap: 12px; }
+  .road-key li { display: flex; gap: 6px; }
+  .road-key i { width: 18px; }
+  .roads { gap: 12px; }
+  .roads .note { max-width: 200px; line-height: 1.25; }
   .filter-tools { flex-wrap: nowrap; padding: 0; }
   .view { display: flex; flex: none; }
   .tool { width: auto; padding: 0 10px; white-space: nowrap; }

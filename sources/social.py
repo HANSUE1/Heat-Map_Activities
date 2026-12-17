@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlencode, urlparse
 
 from .common import dedup, each, get, iso, strip_html, ts
-from .keywords import SOCIAL_WORDS, word_category
+from .keywords import GRAVE, SOCIAL_WORDS, SOFT, word_category
 from .news import FOREIGN, NATIONAL, parse_feed
 from .places import BIG_CITY, gazetteer, locate
 
@@ -90,7 +90,8 @@ def social_row(source, sid, cat, when, text, url, raw=""):
     text = text and text[:1000]  # judged on more than is stored: a place may be named past the cut
     if text and (RETROSPECTIVE.search(text) or any(int(y) < int(when[:4]) for y in YEAR.findall(text))
                  or (cat == "disaster.earthquake" and MAGNITUDE.search(text))
-                 or (cat == "disaster.storm" and NO_STORM.search(text))):
+                 or (cat == "disaster.storm" and NO_STORM.search(text))
+                 or (SOFT.search(text) and not GRAVE.search(text))):  # sport and showbiz
         return None
     loc = text and locate(text, raw)
     # Aurora is also in Illinois and Colorado: the one province name that placed foreign posts (Dec 2026)

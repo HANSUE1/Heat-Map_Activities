@@ -9,7 +9,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 
 from .common import Partial, dedup, get, strip_html, ts
-from .keywords import NEWS_WORDS, word_category
+from .keywords import NEWS_WORDS, news_category
 from .places import locate, within
 
 # Google News search, Philippines edition: one query per kind (disasters, unrest and conflict, crime), ~100 newest items
@@ -174,7 +174,9 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
         # placed from the text stored, no more: store.replace_all places it again from that text at each start, and a
         # place past the cut moved ~20 reports back and forth between every pull and every start
         title, summary = title[:200], summary[:600]
-        cat = word_category(f"{title} {summary}", NEWS_WORDS) or "news.other"  # every headline is kept; only unplaceable ones drop
+        cat = news_category(title, summary)
+        if not cat:  # sport, showbiz, lifestyle, business: not what this map is for
+            continue
         loc = place_of(title, summary, source) or unplaced(link, title, summary)
         if not loc:
             continue

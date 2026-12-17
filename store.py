@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 import region
 from sources.gdelt import misplaced
-from sources.keywords import NEWS_WORDS, word_category
+from sources.keywords import NEWS_WORDS, news_category, word_category
 from sources.news import SOCIAL_OUTLETS, place_of, unplaced
 from sources.social import social_row, without_handle
 
@@ -22,9 +22,9 @@ TOPICS = {
     "unrest": "Civil unrest",
     "crime": "Crime & policing",
     "health": "Public health",
-    "politics": "Elections",
+    "politics": "Gov't & elections",
     "mobility": "Traffic & mobility",
-    "news": "General news",
+    "news": "Other serious news",
 }
 CATEGORIES = {
     "disaster.earthquake": "Earthquake",
@@ -46,12 +46,15 @@ CATEGORIES = {
     "crime.kidnapping": "Kidnapping / trafficking",
     "crime.robbery": "Robbery",
     "crime.arrest": "Arrest / detention",
+    "crime.drugs": "Illegal drugs / smuggling",
+    "crime.corruption": "Corruption / fraud",
     "health.disease": "Disease / outbreak",
+    "politics.government": "Government",
     "politics.election": "Elections / vote-buying",
     "mobility.traffic": "Traffic / road closure",
     "mobility.crash": "Road crash",
     "mobility.strike": "Transport strike",
-    "news.other": "Other news",  # headlines with no crisis word that name a place: politics, business, sport...
+    "news.other": "Deaths, accidents, probes",  # bad news of no one kind above (keywords.SERIOUS)
 }
 
 # Evidence, most to least reliable -> label. Set from the source on every upsert (evidence_of), never by the source module.
@@ -191,21 +194,24 @@ def _refile(con):
 def replace_all(con):
     """Every report placed from its own words (headlines, posts) is placed again with today's rules, so a fix to the
     gazetteer or the filters reaches the stored reports too: server.py runs it at each start. One that names no place
-    goes on the Nationwide shelf (located 'country', never drawn); one a pull would now drop (world news, opinion, a
-    foreign post) goes. Points from a source's own coordinates (agencies, GDELT) are kept, except GDELT places a pull now
+    goes on the Nationwide shelf (located 'country', never drawn); one a pull would now drop (world news, opinion, sport and
+    showbiz, a foreign post) goes. Headlines are filed again by topic too. Points from a source's own coordinates (agencies, GDELT) are kept, except GDELT places a pull now
     drops (gdelt.misplaced). Returns (moved, dropped)."""
     rows = con.execute("SELECT rowid, source, source_id, category, evidence, event_time, url, title, detail, lat, lng, "
                        "located, place FROM events WHERE (evidence = 'headline' AND located != 'point') "
                        # a title of 200 characters was cut: the place may have been named past the cut, so the post stays as placed
                        "OR (evidence = 'social' AND located IN ('name', 'area') AND LENGTH(title) < 200)").fetchall()
-    moved, dropped = [], []
+    moved, dropped, refiled = [], [], []
     for rowid, source, sid, cat, evidence, when, url, title, detail, *was in rows:
         title, detail = title or "", detail or ""
         if evidence == "social":
             row = social_row(source, sid, cat, when, title, url)
             loc = row and (row["lat"], row["lng"], row["located"], row["place"])
         else:
-            loc = place_of(title, detail, source) or unplaced(url, title, detail)
+            now = news_category(title, detail)
+            loc = now and (place_of(title, detail, source) or unplaced(url, title, detail))
+            if loc and now != cat:
+                refiled.append((now, rowid))
         # as ingest.pull: a place outside the region (a post's map link abroad) goes, so a restart never keeps what a pull drops
         if not loc or (loc[2] != "country" and not region.keep(loc[0], loc[1])):
             dropped.append((rowid,))
@@ -215,6 +221,7 @@ def replace_all(con):
     dropped += [(i,) for i, place in con.execute("SELECT rowid, place FROM events WHERE source = 'gdelt'") if misplaced(place)]
     with con:
         con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
+        con.executemany("UPDATE events SET category = ? WHERE rowid = ?", refiled)
         twins = _drop_twins(con)
         con.executemany("UPDATE events SET lat = ?, lng = ?, located = ?, place = ?, story = NULL WHERE rowid = ?", moved)
         # a dropped report may have been the first of its story: the rest are grouped again, else a new row that reuses

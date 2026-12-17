@@ -5,6 +5,7 @@ GET /api/meta[?start=&end=]                    categories with counts (in the ra
 GET /api/heatmap?start=&end=&categories=&evidence=&bbox=w,s,e,n&zoom=[&hours=]   [[lat, lng, count], ...]
 GET /api/events  (same params)                 raw points, newest first, max 1000
 GET /api/status                                every feed's last pull, and history progress
+GET /api/traffic/z/x/y                         road traffic now, one map tile: {level: [line, ...]} (sources/traffic.py)
 
 With CAPTURE_URLS set (.env), a browser also scrolls those pages every CAPTURE_INTERVAL_MINUTES (ingest.run_social_captures).
 """
@@ -21,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 import ingest
 import store
 from collector import Collector
+from sources import traffic
 
 COLLECTOR = None  # set in main; None when started with --no-collect
 
@@ -51,6 +53,9 @@ class Handler(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/api/status":
             return self._json(COLLECTOR.status() if COLLECTOR else {"collecting": False})
+        at = re.fullmatch(r"/api/traffic/(\d{1,2})/(\d{1,5})/(\d{1,5})", u.path)
+        if at:
+            return self._traffic(*map(int, at.groups()))
         route = {"/api/meta": None, "/api/heatmap": store.heatmap, "/api/events": store.events}
         if u.path not in route:
             return super().do_GET()
@@ -72,6 +77,17 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": f"server error: {type(e).__name__}"}, 500)
         self._json(body)
 
+    def _traffic(self, z, x, y):
+        try:
+            return self._json(traffic_tile(z, x, y))
+        except traffic.Unavailable as e:
+            self._json({"error": str(e)}, 503)
+        except ValueError as e:  # no such tile, or an answer that is not a tile
+            self._json({"error": str(e)}, 400)
+        except Exception as e:
+            self.log_error("%s: %s", type(e).__name__, e)
+            self._json({"error": f"server error: {type(e).__name__}"}, 500)
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")  # revalidate app.js/app.css, so an update shows on reload
         super().end_headers()
@@ -83,6 +99,28 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+
+def traffic_tile(z, x, y):
+    """traffic.tile, with how it went shown among the sources."""
+    try:
+        roads = traffic.tile(z, x, y)
+    except traffic.Unavailable as e:
+        if COLLECTOR:
+            COLLECTOR.report("tomtom", "failed" if os.environ.get("TOMTOM_API_KEY") else "off", None, str(e))
+        raise
+    if COLLECTOR:
+        COLLECTOR.report("tomtom", "ok")
+    return roads
+
+
+def check_traffic():
+    """Ask for central Manila once at start, so a missing or refused key shows before anyone turns the layer on."""
+    try:
+        traffic_tile(12, 3424, 1880)
+        print("traffic: live (TomTom)", flush=True)
+    except Exception as e:
+        print(f"traffic: off, {e}", file=sys.stderr, flush=True)
 
 
 def capture_loop(urls, cdp_url, every_min):
@@ -148,6 +186,7 @@ def main():
         COLLECTOR = Collector()
         COLLECTOR.start()
         start_captures()
+        threading.Thread(target=check_traffic, name="traffic check", daemon=True).start()
     # Browsers try "localhost" as ::1 first; with nothing there, Windows waits ~0.2 s per request before falling back to
     # 127.0.0.1. Listening on both loopbacks (and nothing else) answers either at once.
     try:

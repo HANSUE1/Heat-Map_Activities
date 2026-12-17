@@ -33,6 +33,8 @@
   /* topics, set to read on deep water */
   --t-disaster: #f08a3c; --t-conflict: #ef5a7a; --t-unrest: #b49cff; --t-crime: #5cc3ff; --t-news: #9fb2b0;
   --t-health: #4fd39a; --t-politics: #ff8f7a; --t-mobility: #e5e0cf;
+  /* live traffic, worst to best; width and dash say it too (traffic.js ROADS) */
+  --road-heavy: #ff4d4d; --road-moderate: #ffb02e; --road-light: #35c977; --road-closed: #c3cfcd;
   --sans: "Atkinson Next", "Segoe UI", system-ui, sans-serif;
   --mono: "Atkinson Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;  /* soundings: counts, times, coordinates */
   --ease: cubic-bezier(.16, 1, .3, 1);

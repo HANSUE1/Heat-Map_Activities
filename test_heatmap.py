@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import ingest
 import store
-from sources import common, conflict, gdelt, hazards, keywords, news, places, social
+from sources import common, conflict, gdelt, hazards, keywords, news, places, social, traffic
 
 
 def gdelt_row(root="14", geo_type="4", lat="10.5", lng="20.5"):
@@ -200,13 +200,14 @@ class Social(unittest.TestCase):
         self.assertEqual(where("Philippines, Vietnam forging logistics deal"), ("country", "Nationwide"))
         self.assertIsNone(where("US Senate passes defense bill"))  # an institution abroad
         self.assertIsNone(where("Israel confirms Hamas leader killed in Gaza airstrike"))
-        self.assertEqual(where("OIL PRICE WATCH as of Dec. 8"), ("country", "Nationwide"))  # names no place: the shelf
+        self.assertEqual(where("Two boys drown in river"), ("country", "Nationwide"))  # names no place: the shelf
+        self.assertIsNone(where("OIL PRICE WATCH as of Dec. 8"))  # not serious news
         self.assertIsNone(where("EDITORIAL — Give them help, not threats", "rss-freeman"))
         self.assertIsNone(where("Looking away", "rss-freeman", "https://www.philstar.com/opinion/2026/12/08/1/looking-away"))
         self.assertIsNone(where("SOUTH OF THE 8TH PARALLEL | Beyond the Island", "rss-mindanews"))
         # a regional paper's story naming no place is not pinned on the paper's city: it names no place
-        self.assertEqual(where("Christmas food park closes for 10 days", "rss-panaynews"), ("country", "Nationwide"))
-        self.assertEqual(where("Food park closes", "rss-sunstar", "https://www.sunstar.com.ph/superbalita-cebu/x"),
+        self.assertEqual(where("Mayor closes food park for 10 days", "rss-panaynews"), ("country", "Nationwide"))
+        self.assertEqual(where("Mayor closes food park", "rss-sunstar", "https://www.sunstar.com.ph/superbalita-cebu/x"),
                          ("country", "Nationwide"))
         self.assertIsNone(where("Chile nabs 14 French athletes", "rss-panaynews"))  # world news from a regional paper
 
@@ -493,6 +494,23 @@ class Social(unittest.TestCase):
         self.assertEqual(keywords.word_category("Gunman held", keywords.NEWS_WORDS), "crime.violent")
         self.assertEqual(set(keywords.NEWS_WORDS.values()) - set(store.CATEGORIES), set())  # every word files to a real category
 
+    def test_only_serious_news_gets_a_category(self):
+        for title, want in (("Cousins from Cebu City abducted, shot dead", "crime.kidnapping"), ("Woman nabbed at QC Hall", "crime.arrest"),
+                            ("Shabu worth P29.2M seized at Mactan warehouse", "crime.drugs"), ("Retired soldier shot in Davao", "crime.violent"),
+                            ("2 Sandigan divisions order arrest of Gardiola over flood control anomaly", "crime.corruption"),
+                            ("Magnitude 5.7 quake strikes off Davao Occidental", "disaster.earthquake"),
+                            ("Bicam approves P43.99-B DOJ budget", "politics.government"), ("Marcos leads rollout of teachers' laptops", "politics.government"),
+                            ("Two boys drown in Masantol river", "news.other"), ("Truck snarls NLEX traffic in Bulacan", "mobility.traffic"), ("Ex-PBA player shot dead in Cavite", "crime.homicide"),
+                            ("Doncic first quarter pa lang umusok na", None), ("Riot Games reveals Valorant bundle", None),
+                            ("Spurs rally from 24 down to beat Clippers", None), ("Kim Chiu confirms pregnancy in emotional vlog", None),
+                            ("Cebu mango candy bags 3 national awards", None)):
+            self.assertEqual(keywords.news_category(title), want, title)
+        self.assertIsNone(keywords.news_category("Bartender reflects on his journey", "He was hurt to lose last year."))  # one stray word
+        self.assertEqual(keywords.news_category("A long night in Tondo", "Police said two suspects were arrested."), "crime.arrest")
+        lakers = "Nagliyab ng career-high ang Lakers Miyerkules ng gabi (Huwebes sa Maynila)."
+        self.assertIsNone(places.locate(lakers))
+        self.assertEqual(places.locate("Sunog nitong Huwebes sa Maynila")[3], "Manila")
+
     def test_word_category_new_domains_and_filipino(self):
         news = keywords.NEWS_WORDS
         self.assertEqual(keywords.word_category("Baha sa Marikina", news), "disaster.flood")
@@ -528,9 +546,9 @@ class Social(unittest.TestCase):
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
         self.assertEqual(next(news.parse_news(rdf, "rss-gma", "GMA News"))["actors"], "GMA News")  # outlet name from NEWS_FEEDS
         other = b"<rss><item><title>Budget vote in Manila</title><link>https://x.org/c</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"
-        self.assertEqual(next(news.parse_news(other, "rss-x"))["category"], "news.other")  # no crisis word: still kept
-        outlet_city = b"""<rss><item><title>Clinic named among best - The Manila Times</title><link>https://g.co/5</link>
-          <description>Clinic named among best &lt;font&gt;The Manila Times&lt;/font&gt;</description>
+        self.assertEqual(next(news.parse_news(other, "rss-x"))["category"], "politics.government")
+        outlet_city = b"""<rss><item><title>Mayor named among best - The Manila Times</title><link>https://g.co/5</link>
+          <description>Mayor named among best &lt;font&gt;The Manila Times&lt;/font&gt;</description>
           <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"""
         self.assertEqual(next(news.parse_news(outlet_city, "google-news"))["place"], "Nationwide")  # the outlet's name is not where it happened
         zoned = b"<rss><item><title>Flood in Manila</title><pubDate>Sun, 29 Nov 2026 20:35:45 +09:00</pubDate></item></rss>"
@@ -556,12 +574,13 @@ class Social(unittest.TestCase):
         row = lambda sid, place, title, actors="GMA News", source="google-news", lat=1.0: {
             "source": source, "source_id": sid, "category": "news.other", "event_time": "2026-12-10 10:00:00",
             "time_kind": "published", "lat": lat, "lng": 1.0, "located": "name", "place": place, "title": title, "actors": actors}
-        store.upsert(con, [row("a", "Curry", "Stephen Curry scores 47"), row("b", "Villanueva", "Villanueva visits Manila"),
+        store.upsert(con, [row("a", "Curry", "Curry robbed at gunpoint"), row("b", "Villanueva", "Mayor Villanueva visits Manila"),
+                           row("z", "Manila", "Stephen Curry scores 47 in Manila"),
                            row("c", "Manila", "Fire in Manila", "Facebook", lat=2.0), row("d", "Manila", "Flood in Manila", lat=3.0),
                            row("e", "San Antonio", "ICE agent shot Jose Marcos in San Antonio, Texas", None, "bluesky", 4.0)])
         con.execute("PRAGMA user_version = 7")
         store._migrate(con)  # the Facebook repost goes
-        store.replace_all(con)  # as at the server's start: Curry names no place, the Texas post is foreign
+        store.replace_all(con)  # as at the server's start: "Curry" is no place, the game is not serious news, the Texas post is foreign
         self.assertEqual(con.execute("SELECT source_id, place FROM events ORDER BY 1").fetchall(),
                          [("a", "Nationwide"), ("b", "Manila"), ("d", "Manila")])
 
@@ -572,7 +591,7 @@ class Social(unittest.TestCase):
             "time_kind": "published", "lat": lat, "lng": 120.98, "located": located, "place": place, "title": title}
         store.upsert(con, [row("tondo", "Manila", "Fire hit Tondo, Manila"),  # its district now
                            row("same", "Manila", "Flood in Manila"),  # already right: untouched
-                           row("home", "Iloilo", "Food park closes", "outlet", lat=10.7),  # names no place: the shelf
+                           row("home", "Iloilo", "Mayor closes food park", "outlet", lat=10.7),  # names no place: the shelf
                            row("world", "Manila", "Chile nabs 14 French athletes"),  # world news: dropped
                            row("bot", "Manila", "HOT NIGHT 26C MANILA, 26C DILI; SMOKE BEIJING", evidence="social", source="bluesky"),
                            row("quake", "Davao", "M 4.1 near Davao", "point", "official", "usgs", 7.0)])  # own coordinates: kept
@@ -580,6 +599,8 @@ class Social(unittest.TestCase):
         self.assertEqual(con.execute("SELECT source_id, place, located FROM events ORDER BY 1").fetchall(),
                          [("home", "Nationwide", "country"), ("quake", "Davao", "point"), ("same", "Manila", "name"),
                           ("tondo", "Tondo, Manila", "name")])
+        self.assertEqual(dict(con.execute("SELECT source_id, category FROM events WHERE evidence = 'headline'").fetchall()),
+                         {"home": "politics.government", "same": "disaster.flood", "tondo": "disaster.other"})  # filed again too
         self.assertEqual(store.replace_all(con), (0, 0))  # a second start finds nothing to change
 
     def test_a_restart_drops_what_a_pull_would_and_regroups_orphaned_stories(self):
@@ -1255,6 +1276,75 @@ class Store(unittest.TestCase):
         self.assertEqual({c["id"]: c["count"] for c in m["categories"]}["unrest.protest"], 2)
         self.assertEqual(date.fromisoformat(m["last"][:10]), date(2026, 11, 21))
 
+
+
+def flow_tile(roads):
+    """A vector tile as TomTom sends it: one layer, one line feature for each (properties, [(x, y), ...])."""
+    import struct
+
+    def varint(n):
+        out = b""
+        while n > 127:
+            out, n = out + bytes([n & 127 | 128]), n >> 7
+        return out + bytes([n])
+
+    def field(n, body):
+        return varint(n << 3 | 2) + varint(len(body)) + body
+    keys, values, features = ["relative_speed", "road_closure"], [], b""
+    for props, points in roads:
+        tags = b""
+        for k, v in props.items():
+            tags += varint(keys.index(k)) + varint(len(values))
+            values.append(b"\x38\x01" if v is True else b"\x19" + struct.pack("<d", v))
+        geometry, x, y = b"", 0, 0
+        for i, (px, py) in enumerate(points):
+            geometry += varint(1 << 3 | 1) if i == 0 else varint(len(points) - 1 << 3 | 2) if i == 1 else b""
+            geometry += b"".join(varint(d * 2 if d >= 0 else -d * 2 - 1) for d in (px - x, py - y))
+            x, y = px, py
+        features += field(2, field(2, tags) + b"\x18\x02" + field(4, geometry))
+    return field(3, b"\x78\x02" + field(1, b"Traffic flow") + features + b"".join(field(3, k.encode()) for k in keys)
+                 + b"".join(field(4, v) for v in values))
+
+
+class Traffic(unittest.TestCase):
+    MANILA = (12, 3424, 1880)
+
+    def setUp(self):
+        traffic._cache.clear()
+
+    def test_a_tile_is_read_into_levels(self):
+        data = flow_tile([({"relative_speed": .2}, [(10, 20), (300, 5), (-40, 4200)]), ({"relative_speed": .35}, [(0, 0), (1, 1)]),
+                          ({"relative_speed": .75}, [(5, 5), (9, 9)]), ({"road_closure": True, "relative_speed": 0.0}, [(7, 7), (8, 8)]),
+                          ({}, [(1, 1), (2, 2)])])  # no speed: no level, so not drawn
+        self.assertEqual(traffic.parse_flow(data), {"heavy": [[10, 20, 300, 5, -40, 4200]], "moderate": [[0, 0, 1, 1]],
+                                                    "light": [[5, 5, 9, 9]], "closed": [[7, 7, 8, 8]]})
+        self.assertEqual(sum(map(len, traffic.parse_flow(b"").values())), 0)
+        with self.assertRaises(ValueError):
+            traffic.parse_flow(data[:-3])
+
+    def test_only_philippine_roads_are_kept_and_a_tile_is_asked_for_once(self):
+        road = flow_tile([({"relative_speed": .1}, [(2048, 2048), (2100, 2100)])])
+        with mock.patch.dict("os.environ", {"TOMTOM_API_KEY": "k"}), mock.patch.object(traffic, "get", return_value=road) as get:
+            self.assertEqual(len(traffic.tile(*self.MANILA)["heavy"]), 1)
+            traffic.tile(*self.MANILA)
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual(traffic.tile(8, 211, 124)["heavy"], [])  # inland Sabah, 5.3 N 117.4 E
+            for bad in ((4, 1, 1), (16, 1, 1), (5, 32, 1)):
+                with self.assertRaises(ValueError):
+                    traffic.tile(*bad)
+
+    def test_no_traffic_says_why_and_never_shows_the_key(self):
+        import urllib.error
+        import server
+        with mock.patch.dict("os.environ", {}, clear=True), self.assertRaisesRegex(traffic.Unavailable, "TOMTOM_API_KEY"):
+            traffic.tile(*self.MANILA)
+        refused = urllib.error.HTTPError("https://x/?key=SECRET", 403, "Forbidden", {}, None)
+        with mock.patch.dict("os.environ", {"TOMTOM_API_KEY": "SECRET"}), mock.patch.object(traffic, "get", side_effect=refused), \
+                mock.patch.object(server, "COLLECTOR", mock.Mock()) as collector:
+            with self.assertRaisesRegex(traffic.Unavailable, "refused the key.*403") as e:
+                server.traffic_tile(*self.MANILA)
+        self.assertNotIn("SECRET", str(e.exception))
+        self.assertEqual(collector.report.call_args.args[:2], ("tomtom", "failed"))
 
 
 class Server(unittest.TestCase):

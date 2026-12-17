@@ -95,9 +95,13 @@ the text (approximate).
 
 - **What happened:** Natural hazards (earthquake, wildfire, fire hotspot, storm, flood, volcano, drought, other),
   Conflict & security (armed clashes, mass violence, bombing), Civil unrest (protest, riot), Crime & policing (homicide,
-  assault, sexual assault, kidnapping, robbery, arrest), Public health (disease, outbreak), Elections (vote-buying,
-  Comelec, ballots), Traffic & mobility (traffic and road closures, road crashes, transport strikes) and General news
-  (headlines that name a place but no crisis word). The last three come only from headlines and posts.
+  assault, sexual assault, kidnapping, robbery, arrest,
+  illegal drugs, corruption), Public health (disease, outbreak), Gov't & elections (what the government does, votes), Traffic & mobility (traffic and road closures, road crashes, transport strikes) and
+  Other serious news (deaths, accidents and probes of no one kind). The last three come only from headlines and posts.
+- **Serious news only:** a headline gets on the map when it reports a crime, an accident, a hazard, unrest or what the
+  government does (`news_category` in `sources/keywords.py`). Sport, showbiz, lifestyle and business are dropped, also from
+  the stored reports at each start. To let a kind of story in, add its word to `SERIOUS` or `GOVERNMENT`; to keep one
+  out, add it to `SOFT`.
 - **How we know:** Official & measured (agencies, sensors, ACLED), News headline (Google News and outlet feeds),
   Machine-coded news (GDELT), Social post. On the map: solid dot official, ring headline, dashed ring coded, small ring post.
 
@@ -106,6 +110,20 @@ Filipino and Cebuano (baha, lindol, linog, bagyo, sunog, trapik, pinatay, holdap
 longer forms ("flood" finds "flooding") except those in `WHOLE_WORDS` ("baha" must not find "bahay") and the endings in
 `NOT_ENDING` ("protest" must not find "Protestant"). The **View**
 menu has four starting points; **Edit types** opens every type against the four evidence levels, with counts.
+
+## Live traffic
+
+With a free TomTom key the map draws how the roads move now: **heavy** (red, widest; under 35% of the road's free-flow
+speed), **moderate** (amber; 35 to 75%), **light** (green, thin; 75% or more) and **closed** (dashed). The cuts are
+TomTom's own. It is always the present, whatever dates are chosen. The map asks again every 2 minutes while its tab is
+visible, and the switch under "Roads right now" turns the layer off.
+
+1. Make a free account at https://developer.tomtom.com (no card) and copy its API key.
+2. In `.env`, add `TOMTOM_API_KEY=` and the key. The key stays on the server; the page never gets it.
+3. Restart `server.py`. It prints `traffic: live (TomTom)`, or why not; the Sources panel shows the same.
+
+The free tier is 200,000 tiles a month; a desktop view is about 4 to 6 tiles. The country view shows main roads only,
+city streets appear as you zoom in. Where the two directions of a road differ, the slower one shows.
 
 ## Sources
 
@@ -122,6 +140,7 @@ menu has four starting points; **Edit types** opens every type against the four 
 | GDELT 2.0 | protest, riot, arrest, assault types, armed clashes, mass violence | Machine-coded from the news, English and translingual streams. Expect noise |
 | Google News | any, by the word in the headline | Philippines edition: crisis searches limited to stories that mention the Philippines, plus top stories and national news |
 | Outlet feeds | same | National: Rappler, Inquirer (national and regions), GMA (national, nation and regions), ABS-CBN News, Philstar, Manila Times, Manila Bulletin, PTV News, BusinessWorld, Politiko, Interaksyon, Bombo Radyo, and the Tagalog tabloids Abante and Bandera. Regional: The Freeman, SunStar and Cebu Daily News (Cebu), Panay News, Leyte Samar Daily Express, MindaNews, Edge Davao, Mindanao Times, Baguio Herald Express, Palawan News (`NEWS_FEEDS` in `sources/news.py`). Inquirer's sites and Leyte Samar write Manila time labelled UTC; it is corrected |
+| TomTom Traffic | live road speeds | Optional free key (`TOMTOM_API_KEY`). A map layer, not reports: nothing is stored or counted |
 | Mastodon | any, by the word in the post | Public hashtag timelines; bot accounts skipped |
 | Bluesky | same | Public post search, last hour; bot-labelled accounts and logged-out-hidden posts skipped |
 | Reddit, Telegram, Facebook pages, Instagram | same | Optional; see `.env.example` |
@@ -156,10 +175,12 @@ sources/           one module per family of feeds; parse_* functions are pure an
   news.py          Google News Philippines and Philippine outlet feeds
   social.py        Mastodon, Bluesky, Reddit, Telegram, Facebook and Instagram; parse_capture for captured X, Instagram
                    and Facebook replies
+  traffic.py       TomTom's live traffic tiles, decoded for the map
   keywords.py      search words shared by news and social
   places.py        coordinates in a post, else a Philippine place name
 store.py           SQLite schema (WAL mode), topics, categories and evidence levels, history coverage, filters, queries
-server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status
+server.py          stdlib HTTP server: static/ plus /api/meta, /api/heatmap, /api/events, /api/status,
+                   /api/traffic
 collector.py       background threads in server.py: live pulls and history on request (server.py adds the captures thread)
 core/              optional Playwright capture (needs requirements-playwright.txt, not stdlib-only):
   browser.py       persistent_browser_context(profile_dir, proxy=...): login survives across runs in the profile dir;
@@ -171,7 +192,7 @@ core/              optional Playwright capture (needs requirements-playwright.tx
 examples/capture_json.py  `python examples/capture_json.py <url> --match api --match data` (see its docstring)
 static/            no build step, Leaflet + leaflet.heat from a CDN
   index.html       landing page (landing.css, landing.js; field.js draws the week as a chart)
-  map.html         the map (app.css, app.js)
+  map.html         the map (app.css, app.js; traffic.js draws the live roads)
   base.css         design tokens, type and evidence marks
   shared.js        small helpers: DOM, heat bands, dates, fetch (load it first)
   places.js        the Philippines' border, for framing, status and the landing chart

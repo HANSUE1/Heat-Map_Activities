@@ -117,6 +117,7 @@ const SOURCES = {
   firms: ['NASA FIRMS', 'Satellite fire hotspots (MODIS), high confidence only'],
   gdacs: ['GDACS', 'UN/EU disaster alerts: typhoons, floods, volcanoes'],
   gvp: ['Smithsonian GVP', 'Weekly volcanic activity reports: Taal, Mayon, Kanlaon…'],
+  tomtom: ['TomTom Traffic', 'Road speeds now, for the Live traffic layer (free key)'],
   gdelt: ['GDELT news events', 'Protests, clashes, assaults, arrests, coded from the news'],
   'google-news': ['Google News', 'Philippines edition: top stories, national news and crisis searches'],
   'news-feeds': ['Outlet RSS', 'Rappler, Inquirer, GMA, Philstar, Manila Times, MindaNews and regional papers in the Visayas, Mindanao and Baguio'],

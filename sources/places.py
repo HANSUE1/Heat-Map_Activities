@@ -192,6 +192,11 @@ def _beside(key, after):
             return _local.get((key, q[4])) if q[4:] else None
 
 
+# a game abroad told in local time: "Miyerkules ng gabi (Huwebes sa Maynila)" put the Lakers on Manila
+LOCAL_TIME = re.compile(r"\([^()]*\b(?:Lunes|Martes|Miyerkules|Huwebes|Biyernes|Sabado|Linggo|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)\b"
+                        r"[^()]*\b(?:Maynila|Manila|Manila time)\)", re.I)
+
+
 def locate(text, raw="", province=None):
     """(lat, lng, located, place): the post's own coordinates (raw may hold links or HTML) -> 'point',
     else a town in the province given, when one is named (a headline's own province beats its bureau's city),
@@ -204,6 +209,7 @@ def locate(text, raw="", province=None):
     for lat, lng in COORDS.findall(raw + " " + text):
         if abs(float(lat)) <= 90 and abs(float(lng)) <= 180:
             return float(lat), float(lng), "point", None
+    text = LOCAL_TIME.sub(" ", text)
     # shortcut: capitalized Latin-script names only, biggest place wins; lowercase names are missed
     words = re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text)
     gaz, provinces, district = gazetteer(), areas(), None

@@ -18,6 +18,7 @@
 <body class="desk">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-road" viewBox="0 0 16 16"><path d="M5.5 2L2.5 14M10.5 2l3 12M8 3v2M8 7.2v2M8 11.4v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-external" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
@@ -56,6 +57,18 @@
     <section class="axis">
       <h2 class="axis-label" id="how-label">How we know</h2>
       <div class="gchips" id="echips" role="group" aria-labelledby="how-label"></div>
+    </section>
+    <section class="axis roads">
+      <h2 class="axis-label" id="roads-label">Roads right now</h2>
+      <button type="button" class="gchip" id="traffic-btn" aria-pressed="false" aria-describedby="traffic-note">
+        <svg aria-hidden="true"><use href="#i-road"/></svg><span class="label">Live traffic</span></button>
+      <ul class="road-key" aria-label="Road colours">
+        <li data-road="heavy" title="Heavy: under 35% of the road's free-flow speed"><i></i>Heavy</li>
+        <li data-road="moderate" title="Moderate: 35% to 75% of the road's free-flow speed"><i></i>Moderate</li>
+        <li data-road="light" title="Light: 75% or more of the road's free-flow speed"><i></i>Light</li>
+        <li data-road="closed" title="Closed to traffic"><i></i>Closed</li>
+      </ul>
+      <p class="note" id="traffic-note"></p>
     </section>
     <section class="axis views">
       <h2 class="axis-label" id="view-label">View</h2>
@@ -169,5 +182,6 @@
 <script src="shared.js"></script>
 <script src="places.js"></script>
 <script src="app.js"></script>
+<script src="traffic.js"></script>
 </body>
 </html>
