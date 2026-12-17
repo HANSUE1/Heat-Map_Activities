@@ -146,7 +146,8 @@ map.createPane('lamp').style.zIndex = 430;  // over the heat, under the place na
 const lamp = L.marker([0, 0], { pane: 'lamp', interactive: false, keyboard: false,
                                 icon: L.divIcon({ className: 'lamp', html: '<i></i>', iconSize: [280, 280] }) });
 let popupOpen = false;  // set by the popupopen/popupclose handlers below
-const lampOn = at => { lamp.setLatLng(at).addTo(map); document.body.classList.add('lamp-on'); };
+const lampOn = at => { if (!lamp.getLatLng().equals(at)) lamp.remove();  // a new place takes a new fix
+                       lamp.setLatLng(at).addTo(map); document.body.classList.add('lamp-on'); };
 // with a popup open the lamp goes back to the popup's place (lamp.home) instead of out
 const lampOff = () => { if (popupOpen) { lamp.setLatLng(lamp.home); return; } lamp.remove(); document.body.classList.remove('lamp-on'); };
 
@@ -155,8 +156,10 @@ const BUBBLE_PX = 90;  // heat cells within the same 90px screen square merge in
 const BUBBLES_LABELLED = 10;  // the busiest areas in view that show their count
 const bubbles = L.layerGroup().addTo(map);
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+let sounded = new Map();  // the bubbles on the map, by place and count: one that did not change stays as it is
 function drawBubbles(cells) {
-  bubbles.clearLayers();
+  const before = sounded;
+  sounded = new Map();
   const z = map.getZoom(), bins = new Map();
   for (const [lat, lng, n] of cells) {
     // shortcut: fixed grid, so two bubbles either side of a square edge can overlap; switch to distance merging if that bothers
@@ -179,35 +182,47 @@ function drawBubbles(cells) {
     const top = labelled < BUBBLES_LABELLED && !hidden(at);
     if (top) labelled++;
     const size = top ? Math.round(22 + 5 * Math.log10(b.n)) : 12;
-    L.marker(at, { title: `${b.n.toLocaleString()} events. Select to zoom in.`, alt: `${b.n} events`, zIndexOffset: top ? 1000 : 0,
-                   icon: L.divIcon({ className: top ? 'bubble num' : 'bubble minor', html: top ? compact.format(b.n) : '', iconSize: [size, size] }) })
+    const id = `${z} ${at} ${b.n} ${top}`, hit = Math.max(24, size);  // the small marks keep a 24 px target
+    sounded.set(id, before.get(id) || L.marker(at, { title: `${b.n.toLocaleString()} events. Select to zoom in.`, alt: `${b.n} events`, zIndexOffset: top ? 1000 : 0,
+                   icon: L.divIcon({ className: top ? 'bubble num' : 'bubble minor', iconSize: [hit, hit],
+                                     html: `<i style="width:${size}px;height:${size}px">${top ? compact.format(b.n) : ''}</i>` }) })
       .on('click', () => map.setView(at, Math.min(z + 2, POINTS_ZOOM)))
-      .addTo(bubbles);
+      .addTo(bubbles));
+    before.delete(id);
   });
+  for (const m of before.values()) { m.getElement().classList.add('leave'); setTimeout(() => m.remove(), 160); }
 }
 
 // ---- panel: sidebar on desktop; on phones a bottom sheet at three heights (the toggle and data-sheet do nothing wider):
 // peek (header and the newest report, the start), half (filters and feed), full (room to edit layers)
 const SHEETS = ['peek', 'half', 'full'];
 const sheet = () => $('panel').dataset.sheet;
-function setSheet(s) {
-  $('panel').dataset.sheet = document.body.dataset.sheet = s;
+// the sheet takes its new height at once, then slides there by transform: one layout, not one a frame.
+// dragged: how far a finger has already moved it
+function setSheet(s, dragged = 0) {
+  const p = $('panel'), h = p.offsetHeight;
+  p.dataset.sheet = document.body.dataset.sheet = s;
   $('toggle').setAttribute('aria-expanded', String(s !== 'peek'));
+  p.style.transform = '';
+  const dy = phone.matches ? p.offsetHeight - h + dragged : 0;
+  if (dy) move(p, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], 320);
 }
 $('toggle').addEventListener('click', () => setSheet(sheet() === 'peek' ? 'half' : 'peek'));
 setSheet('peek');
 phone.addEventListener('change', () => setSheet('peek'));  // a rotated tablet, a resized window
-// swipe the sheet's header up or down to change its height; a short touch is left to the buttons in it
+// swipe the sheet's header up or down to change its height: it follows the finger. A short touch is left to the buttons in it
 let dragFrom = null;
 $('panel').querySelector('.bar').addEventListener('pointerdown', e => { if (phone.matches) dragFrom = e.clientY; });
+const dragged = e => sheet() === 'full' ? Math.max(0, e.clientY - dragFrom) : e.clientY - dragFrom;  // full has nowhere further up
+addEventListener('pointermove', e => { if (dragFrom !== null && Math.abs(dragged(e)) > 4) $('panel').style.transform = `translateY(${dragged(e)}px)`; });
 addEventListener('pointerup', e => {
   if (dragFrom === null) return;
-  const dy = e.clientY - dragFrom, i = SHEETS.indexOf(sheet());
+  const dy = dragged(e), i = SHEETS.indexOf(sheet());
   dragFrom = null;
-  if (Math.abs(dy) > 40) setSheet(SHEETS[Math.max(0, Math.min(2, i + (dy < 0 ? 1 : -1)))]);
+  if (Math.abs(dy) > 4) setSheet(SHEETS[Math.abs(dy) > 40 ? Math.max(0, Math.min(2, i + (dy < 0 ? 1 : -1))) : i], dy);
 });
 // a cancelled touch (the system took it) ends the drag: else the next map pan would move the sheet
-addEventListener('pointercancel', () => { dragFrom = null; });
+addEventListener('pointercancel', () => { if (dragFrom !== null) { dragFrom = null; setSheet(sheet()); } });
 $('feed-title').addEventListener('click', () => { if (phone.matches && sheet() === 'peek') setSheet('half'); });
 // keep the map's bottom controls and attribution above the sheet
 new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', `${$('panel').offsetHeight}px`)).observe($('panel'));
@@ -215,6 +230,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', `
 // ---- the panel's tabs: Reports, Status, Nationwide (arrow keys move between them)
 const tabs = [...document.querySelectorAll('#panel [role="tab"]')];
 function selectTab(t) {
+  const from = tabs.find(x => x.getAttribute('aria-selected') === 'true');
   for (const x of tabs) {
     const on = x === t;
     x.setAttribute('aria-selected', String(on));
@@ -222,6 +238,11 @@ function selectTab(t) {
     $(x.getAttribute('aria-controls')).hidden = !on;
   }
   $('body').scrollTop = 0;
+  if (from !== t) {  // the underline travels, and the panel comes in from the side its tab is on
+    slideMark(from, t);
+    const side = tabs.indexOf(t) > tabs.indexOf(from) ? 16 : -16;
+    move($(t.getAttribute('aria-controls')), [{ opacity: 0, transform: `translateX(${side}px)` }, { opacity: 1, transform: 'none' }], 240);
+  }
   guide();
 }
 tabs.forEach(t => t.addEventListener('click', () => selectTab(t)));
@@ -281,7 +302,9 @@ const rangeParams = () => {
 function syncDates(days) {
   $('end').min = $('start').value;
   $('start').max = $('end').value;
-  document.querySelectorAll('[data-days]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.days === String(days))));
+  const range = document.querySelector('.seg'), from = range.querySelector('[aria-pressed="true"]');
+  for (const b of range.children) b.setAttribute('aria-pressed', String(b.dataset.days === String(days)));
+  slideMark(from, range.querySelector('[aria-pressed="true"]'));
   $('dates').hidden = days !== 'custom';
   refresh();
 }
@@ -389,9 +412,12 @@ function perStory(all) {
   });
 }
 // the report under the pointer or the focus: its place lit and named
-let lit = null;
-const light = e => { lit = keyOf(e); lampOn([e.lat, e.lng]); announce(e); };
-const unlight = () => { lit = null; lampOff(); announce(null); };
+// once a frame: leaving one row for the next is one change, not "out, then on", each measuring the page
+let lit = null, litFrame = 0;
+const point = e => { lit = e && keyOf(e); cancelAnimationFrame(litFrame);
+                     litFrame = requestAnimationFrame(() => { if (e) lampOn([e.lat, e.lng]); else lampOff(); announce(e); }); };
+const light = e => point(e);
+const unlight = () => point(null);
 function renderReports(all, live) {
   const evs = perStory(all);
   // NEW = arrived since the previous live refresh; a filter or map change starts a fresh baseline
@@ -464,6 +490,8 @@ function reportRow(e, fresh = false, open = false) {
   b.addEventListener('click', () => {
     setSheet('peek');
     // open once the flight lands: auto-pan is skipped mid-flight, which left popups under the filter sheet
+    document.body.classList.add('flying');
+    map.once('moveend', () => document.body.classList.remove('flying'));
     map.once('moveend', () => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map));
     map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10), { animate: !calm.matches });
   });
@@ -489,7 +517,7 @@ function loadNationwide(q, force) {
 }
 
 // ---- loading
-let seq = 0, timer, heatScope = '';
+let seq = 0, timer;
 function refresh() { clearTimeout(timer); timer = setTimeout(load, 250); }  // debounce pans and clicks
 const setStatus = (text, error = false) => { $('status').textContent = text; $('status').classList.toggle('error', error); };
 
@@ -507,6 +535,26 @@ function updateCounts(force) {
   }).catch(() => {});
 }
 
+// new heat dissolves into the old: a copy of the old picture fades out as the new one comes up. Unchanged heat stays put.
+let heatSig = '', ghost = null;
+map.on('zoomstart', () => ghost?.remove());  // the copy does not zoom with the map
+function showHeat(cells) {
+  const sig = String(cells);
+  if (sig === heatSig) return;
+  heatSig = sig;
+  ghost?.remove();
+  const c = heat._canvas;
+  if (c.width && c.height && move(c, [{ opacity: 0 }, {}], 420, { easing: 'linear' })) {
+    ghost = c.cloneNode();
+    ghost.getContext('2d').drawImage(c, 0, 0);
+    c.before(ghost);
+    const copy = ghost;
+    move(copy, [{}, { opacity: 0 }], 420, { easing: 'linear' }).onfinish = () => copy.remove();
+  }
+  const max = Math.log1p(cells.reduce((m, c) => Math.max(m, c[2]), 1));
+  heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
+}
+
 async function load(live = false) {
   // the border's fitBounds can fire moveend before /api/meta built the layers: loading then flashed "No topics selected"
   if (!document.querySelector('#cats input')) return;
@@ -516,7 +564,7 @@ async function load(live = false) {
   showHistory();
   updateCounts(live);
   if (!cats.length || !evs.length) {
-    heat.setLatLngs([]); points.clearLayers(); bubbles.clearLayers();
+    showHeat([]); points.clearLayers(); drawBubbles([]);
     setStatus(cats.length ? 'No evidence level selected' : 'No topics selected'); $('hint').textContent = '';
     renderReports([], false);
     showNatTab(false); nationwideFor = '';
@@ -526,18 +574,13 @@ async function load(live = false) {
                                   bbox: map.getBounds().toBBoxString(), zoom: Math.round(map.getZoom()) });  // mid-flight zooms are fractional; the server wants a whole level
   const showPoints = map.getZoom() >= POINTS_ZOOM;
   loadNationwide(new URLSearchParams({ ...rangeParams(), categories: cats.join(','), evidence: evs.join(','), scope: 'nationwide' }), live);
-  $('panel').classList.add('loading');
+  $('progress').classList.add('on');
   try {
     const [cells, found] = await Promise.all([getJSON('/api/heatmap?' + q), getJSON('/api/events?' + q)]);
     if (id !== seq) return;  // a newer request superseded this one
-    const max = Math.log1p(cells.reduce((m, c) => Math.max(m, c[2]), 1));
-    heat.setLatLngs(cells.map(([lat, lng, n]) => [lat, lng, Math.log1p(n) / max]));
-    // a new time range or filter eases the heat in; a pan, a zoom or a live tick redraws it in place
-    const scope = ['start', 'end', 'categories', 'evidence'].map(k => q.get(k)).join('|');
-    if (scope !== heatScope && heat._canvas) { heat._canvas.classList.remove('reheat'); void heat._canvas.offsetWidth; heat._canvas.classList.add('reheat'); }
-    heatScope = scope;
+    renderReports(found, live);  // first: it measures the rows, which is cheap only while the page is still clean
+    showHeat(cells);
     drawBubbles(showPoints ? [] : cells);  // close in, single-event dots take over
-    renderReports(found, live);
     points.clearLayers();
     const ringed = new Set();
     const dots = showPoints ? perStory(found) : [];
@@ -561,7 +604,7 @@ async function load(live = false) {
   } catch (err) {
     if (id === seq) setStatus(`Could not load data: ${err.message || err}. Is server.py running?`, true);
   } finally {
-    if (id === seq) $('panel').classList.remove('loading');
+    if (id === seq) $('progress').classList.remove('on');
   }
 }
 
@@ -792,11 +835,11 @@ function updateSummary() {
   for (const chip of $('tchips').children) {
     const ins = topicInputs(chip.dataset.topic), on = ins.filter(i => i.checked);
     chip.setAttribute('aria-pressed', on.length === 0 ? 'false' : on.length === ins.length ? 'true' : 'mixed');
-    chip.querySelector('.n').textContent = on.length && evs.length ? compact.format(on.reduce((s, i) => s + countOf(i.value, evs), 0)) : '';
+    roll(chip.querySelector('.n'), on.length && evs.length ? compact.format(on.reduce((s, i) => s + countOf(i.value, evs), 0)) : '');
   }
   const checked = inputs.filter(i => i.checked).map(i => i.value);
   for (const chip of $('echips').children) {
-    chip.querySelector('.n').textContent = compact.format(checked.reduce((s, c) => s + countOf(c, [chip.dataset.ev]), 0));
+    roll(chip.querySelector('.n'), compact.format(checked.reduce((s, c) => s + countOf(c, [chip.dataset.ev]), 0)));
   }
   // the grid: every cell keeps its count; cells outside the filter dim
   for (const row of document.querySelectorAll('#cats .layer')) {
@@ -917,6 +960,7 @@ setInterval(() => {
 // Heat cells over its box at a fine zoom, kept only if they fall inside the border. Fire hotspots left out, as on
 // the rest of the map. The level compares the last 24 hours with the six full days before today: a day so far against full
 // days read "Easing" every morning. It measures reporting, not danger, and says so.
+let statusSig = '';
 async function countryStatus(f) {
   try {
     const m = await getJSON(`/api/meta?${new URLSearchParams({ tz: tzParam() })}`);
@@ -950,15 +994,20 @@ async function countryStatus(f) {
     $('status-why').textContent = `${why} Counts are reports placed inside the border. The average is of the six full days before today.`;
     const fmt = n => Math.round(n).toLocaleString();
     roll($('st-week'), fmt(week)); roll($('st-last'), fmt(last24)); roll($('st-avg'), fmt(avg));
+    const sig = String([days, perDay, perTopic]);
+    if (sig === statusSig) return;  // the recount found nothing new: leave the bars still
+    statusSig = sig;
     const top = Math.max(1, ...perDay), wd = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
     $('st-spark').replaceChildren(...perDay.map((n, i) => {
       const bar = el('i');
       bar.style.height = `${Math.max(6, 100 * n / top)}%`;
+      bar.style.setProperty('--i', i);
       return el('li', { title: `${i === 6 ? 'Today' : days[i]}: ${n.toLocaleString()} reports` }, bar);
     }));
     $('st-days').replaceChildren(...perDay.map((n, i) => {
       const bar = el('i');
       bar.style.height = `${Math.max(4, 100 * n / top)}%`;
+      bar.style.setProperty('--i', i);
       const li = el('li', { title: `${days[i]}: ${n.toLocaleString()} reports` }, el('span', { className: 'col' }, bar),
                     el('span', { textContent: i === 6 ? 'Today' : wd.format(new Date(`${days[i]}T12:00`)) }));
       if (i === 6) li.className = 'today';
@@ -970,6 +1019,7 @@ async function countryStatus(f) {
       dot.style.setProperty('--c', token(`--t-${t.id}`));
       bar.style.setProperty('--c', token(`--t-${t.id}`));
       bar.style.width = `${(100 * perTopic[i] / most).toFixed(1)}%`;
+      bar.style.setProperty('--i', i);
       return el('li', {}, dot, el('span', { textContent: t.label }), el('b', { className: 'num', textContent: perTopic[i].toLocaleString() }),
                 el('span', { className: 'track' }, bar));
     }));
