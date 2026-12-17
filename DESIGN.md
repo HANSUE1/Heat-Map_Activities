@@ -253,10 +253,16 @@ Gently rounded: 6 px on controls, cards, the title block and legend; 10 px on sh
 ### Motion
 
 Motion happens when live data arrives or the user acts. `prefers-reduced-motion: reduce` removes every animation and transition, and the ripple is not drawn.
-- **Arrival:** a new report's magenta wash fades over 2.4 s; its place ripples once in magenta (1.6 s, two rings); the Live dot pulses once.
-- **Reheat:** a new time range or filter eases the heat in from faint and blurred (.7 s).
+- **Arrival:** a new report's magenta wash fades over 2.4 s; its place ripples once in magenta (1.6 s, two rings); the Live dot pulses once. The rows below slide down to make room (.42 s); a list scrolled down holds the row being read still instead.
+- **Dissolve:** new heat fades up as a copy of the old fades out (.42 s, linear). Unchanged heat and unchanged count bubbles are not redrawn; a changed bubble settles in (.3 s) as the old one lifts off (.16 s).
+- **Travel:** the chosen mark slides from the old choice to the new (.28 s): the white block in the time range, the underline in the tabs. A tab's panel comes in 16 px from its side.
+- **Fix:** the lamp's ring closes on the place (.35 s). On a flight to a report the heat steps out until the map lands.
+- **Plot (landing, the one authored moment):** when the chart is first in view the day's reports are plotted on it, oldest first, each ring closing on its place (1.2 s in all).
+- **Sheet (phones):** follows the finger and slides by transform (.32 s).
+- **Between pages:** landing and map dissolve into each other (.25 s) with the masthead still, where the browser has view transitions.
 - **Rolling counts:** numbers tween to their new value over 600 ms with ease-out.
-- **Drop:** popovers, the type grid, the date picker and popups drop in 8 px over about .22 s; the place name settles in 4 px on swap; status bars grow over .6 s.
+- **Drop:** popovers, the type grid and the date picker drop in 8 px over .24 s and leave in .15 s; popups rise out of their pin; the place name settles in 4 px on swap; status bars grow over .6 s.
+- **Cost:** move by transform and opacity, never by animating height or a canvas filter; nothing animates while hidden; scripted motion goes through `move()` in shared.js, which does nothing under reduced motion.
 - **Easing and timing:** one curve, cubic-bezier(.16, 1, .3, 1); hover and state changes .15 s.
 - **Loading only:** a thin magenta line slides along the bar's foot while a view loads; a running source dot breathes. Both stop when the work does.
 
