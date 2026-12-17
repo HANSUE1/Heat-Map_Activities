@@ -39,9 +39,12 @@ NEWS_WORDS = {**SOCIAL_WORDS, "tsunami": "disaster.other", "landslide": "disaste
 # Matched as whole words only: everything else also matches longer forms ("flood" -> "flooding"), but "baha" must not
 # match "bahay" (house) and "traffic" must not match "trafficking".
 WHOLE_WORDS = {"baha", "traffic"}
+# Matched with longer forms, except these endings: "protesters", but not "Protestant"
+NOT_ENDING = {"protest": "ant"}
 
 # \b before: "riot" must not match "patriot"
-_WORD_RE = re.compile("|".join(rf"\b({re.escape(w)}){r'\b' if w in WHOLE_WORDS else ''}" for w in NEWS_WORDS), re.I)
+_WORD_RE = re.compile("|".join(rf"\b({re.escape(w)})" + (r"\b" if w in WHOLE_WORDS else f"(?!{NOT_ENDING[w]})" if w in NOT_ENDING else "")
+                               for w in NEWS_WORDS), re.I)
 
 
 def word_category(text, words=SOCIAL_WORDS):
