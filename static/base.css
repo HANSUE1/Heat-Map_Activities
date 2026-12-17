@@ -93,7 +93,15 @@ input { caret-color: var(--lamp); }
 .btn.primary:hover { background: #fff; border-color: #fff; color: var(--on-chosen); }
 .btn.ghost { background: transparent; }
 .btn svg { width: 16px; height: 16px; }
+.btn.primary svg { transition: transform .2s var(--ease); }
+.btn.primary:hover svg { transform: translateX(3px); }
+
+/* landing and map dissolve into each other, the bar holding still (browsers without it load as before) */
+@view-transition { navigation: auto; }
+.masthead { view-transition-name: masthead; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
