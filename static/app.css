@@ -48,7 +48,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 @keyframes settle { from { opacity: 0; } }
 
 /* ---- the rail: what happened, how we know, the view ---- */
-.filterbar { grid-area: rail; display: flex; flex-direction: column; gap: 24px; min-height: 0; overflow: auto; padding: 20px 12px;
+.filterbar { grid-area: rail; position: relative; display: flex; flex-direction: column; gap: 24px; min-height: 0; overflow: auto; padding: 20px 12px;
              border-right: 1px solid var(--rule); background: var(--panel); }
 .axis { display: grid; gap: 8px; }
 .axis-label { margin: 0; padding: 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
@@ -215,7 +215,6 @@ body:has(#panel.loading) #progress { visibility: visible; }
             background: var(--panel); }
 .icon-btn:hover { border-color: var(--ink-3); background: var(--raised); }
 .icon-btn svg { width: 16px; height: 16px; transition: transform .25s var(--ease); }
-#panel.collapsed #body, #panel.collapsed .foot { display: none; }
 #body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 [role="tabpanel"][hidden] { display: none; }
 .guide { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 20px;
