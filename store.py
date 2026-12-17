@@ -205,7 +205,7 @@ def replace_all(con):
             row = social_row(source, sid, cat, when, title, url)
             loc = row and (row["lat"], row["lng"], row["located"], row["place"])
         else:
-            loc = place_of(title, detail) or unplaced(url, title, detail)
+            loc = place_of(title, detail, source) or unplaced(url, title, detail)
         # as ingest.pull: a place outside the region (a post's map link abroad) goes, so a restart never keeps what a pull drops
         if not loc or (loc[2] != "country" and not region.keep(loc[0], loc[1])):
             dropped.append((rowid,))
