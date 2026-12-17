@@ -16,8 +16,19 @@ AREAS_FILE = os.path.join(ROOT, "places-ph-provinces.txt")  # the provinces (Geo
 MIN_POPULATION = 1000
 # What headlines call a city that GeoNames names otherwise
 ALIASES = {"gensan": "general santos", "cdo": "cagayan de oro", "qc": "quezon city", "negocc": "negros occidental",
-           "negor": "negros oriental", "sugbo": "cebu", "legazpi": "legaspi", "tagum": "magugpo poblacion",
-           "parañaque": "paranaque"}
+           "negor": "negros oriental", "sugbo": "cebu", "legazpi": "legaspi", "parañaque": "paranaque", "maynila": "manila",
+           "kalakhang maynila": "metro manila", "ncr": "metro manila", "kalookan": "caloocan",
+           "iligan city": "iligan",  # GeoNames lists both, 17 km apart; "Iligan" is the one on the city
+           "panatag shoal": "scarborough shoal", "bajo de masinloc": "scarborough shoal",
+           "second thomas shoal": "ayungin shoal", "camsur": "camarines sur", "camnorte": "camarines norte"} | {
+    f"{p} {side}": f"{p} del {side}" for p in ("agusan", "davao", "lanao", "surigao", "zamboanga") for side in ("norte", "sur")}
+# Towns GeoNames lists under the name of their centre
+RENAMED = {"Magugpo Poblacion": "Tagum City"}
+# Places headlines name that GeoNames files as neither a town nor a province: (rank, lat, lng, name). A province beats
+# the capital region, a shoal beats the province it lies off.
+REGIONS = {"metro manila": (0, 14.58, 121.03, "Metro Manila"),
+           "scarborough shoal": (10**8, 15.15, 117.75, "Scarborough Shoal"),
+           "ayungin shoal": (10**8, 9.73, 115.87, "Ayungin Shoal")}
 # Lowercase words a place name may hold between capitalized ones: "Agusan del Sur", "Cagayan de Oro"
 JOINERS = {"de", "del", "la"}
 # shortcut: a city that shares a province's name keeps it from this size up (Cebu City, Iloilo); Isabela City (130,000)
@@ -46,14 +57,32 @@ PLACE_STOP = {"police", "union", "liberty", "victory", "progress", "paradise", "
               # (a 4Ps slogan; "Pag-asa Island" is skipped anyway), Andres Bonifacio the hero, abaca the fibre, Caraga the region
               "quezon", "pag-asa", "andres bonifacio", "abaca", "caraga",
               # the national hero, not the Palawan town; read whole since "del" and "de" names match (Dec 2026)
-              "jose rizal"}
+              "jose rizal",
+              # the audit of 17 Dec 2026. Filipino and English words ("Simbang Gabi", "Bahay ni Kuya", "24 Oras", "Gang leader")
+              "gabi", "bahay", "gang", "oras", "parang", "polo", "batas", "solo", "masaya", "bantay", "unidos", "nato", "naval",
+              "pang", "lupon", "maya", "mabuhay", "malaya", "satan", "pura", "orion", "labrador", "bago", "katipunan", "españa",
+              "espana", "mamala", "tinutulan", "mayo", "aplaya", "lanao", "agusan", "batasan", "magallanes",
+              # people
+              "napoles", "mariano", "perez", "diaz", "leon", "luna", "javier", "burgos", "herrera", "tamayo", "sison", "tolosa",
+              "estrella", "castillo", "espiritu", "del rosario", "carmelo", "carmen", "alicia", "avila", "aguilar", "jimenez",
+              "jones", "miranda", "morales", "rosales", "ramon", "imelda", "vargas", "wright", "villamor", "uson", "ivana",
+              "hernani", "enrile", "flora", "gloria", "loreto", "concepcion", "balagtas", "baco", "yook", "trinidad", "cartagena",
+              "davila", "talavera", "mexico city",
+              # saints: cities abroad, schools, a company, an image of Our Lady
+              "guadalupe", "rosario", "san antonio", "san diego", "san francisco", "san jose", "san mateo", "san miguel",
+              "san pedro", "san sebastian", "san agustin", "santa clara", "santa cruz", "santa rosa", "santo tomas"}
+# A stopped name still counts when its own province follows: "Luna, Apayao", "Santa Cruz, Province of Zambales"
+TO_PROVINCE = {"town", "in", "sa", "ng", "Province", "province", "of"}
 
 # A name inside a longer one is not that place: "San Jose del Monte" is not San Jose. The Philippines shares its Spanish
 # names with California and Latin America, so "San Fernando Valley", "Santa Cruz Islands" and the like are skipped too.
 # A province or hero's name inside a longer one is not the province either: "Jose Rizal", "Rizal Park", "Sulu Sea".
-BEFORE = {"New", "West", "East", "North", "South", "Los", "Las", "El", "La", "Real", "Jose", "José", "Dr", "del"}  # "Gregorio del Pilar"
+BEFORE = {"New", "West", "East", "North", "South", "Los", "Las", "El", "La", "Real", "Jose", "José", "Dr", "del",  # "Gregorio del Pilar"
+          "De", "Del"}  # "Kim De Leon"
 AFTER = {"Beach", "County", "Valley", "Mountains", "Islands", "Island", "del", "de", "Park", "Avenue", "Street", "Day",
-         "Monument", "Sea", "Strait", "time", "Time"}  # "(Manila time)" ends every PHIVOLCS-style quake headline
+         "Monument", "Sea", "Strait", "Reef", "Memorial", "Grandstand", "Boulevard", "Film", "Pacific", "Electric",
+         "Bulletin", "Times", "News",  # a newspaper: "told The Manila Times"
+         "time", "Time"}  # "(Manila time)" ends every PHIVOLCS-style quake headline
 
 
 # Manila's districts (GeoNames' ADM3 points): most are listed with no population, so the 1,000 floor drops them and "a bar
@@ -63,6 +92,9 @@ DISTRICTS = {"intramuros": (14.5904, 120.97533), "binondo": (14.60108, 120.97541
              "pandacan": (14.58988, 121.00641), "port area": (14.58884, 120.96508), "sampaloc": (14.60532, 121.00363),
              "santa cruz": (14.61174, 120.98265), "paco": (14.58464, 120.99561), "san nicolas": (14.59905, 120.96802),
              "santa ana": (14.581, 121.014), "santa mesa": (14.601, 121.0151)}
+
+# "Batangas Rep. Gerville Luistro", "Leyte 3rd district Rep.": the seat a lawmaker holds, not where the news is
+SEAT = re.compile(r"(?: City)?(?: (?:st|nd|rd|th|[Ll]one))?(?: [Dd]istrict)? (?:Reps?|Representatives?|Congress(?:wo)?man|[Ss]olons?)\b")
 
 COORDS = re.compile(r"(?:[?&](?:q|ll|query)=|/@|#map=\d+/|geo:)(-?\d{1,2}\.\d+)(?:,|%2C|/)\s*(-?\d{1,3}\.\d+)")
 
@@ -86,7 +118,7 @@ def areas():
     global _areas
     with _gazetteer_lock:
         if _areas is None:
-            _areas = _load_areas()
+            _areas = _load_areas() | REGIONS
     return _areas
 
 
@@ -130,17 +162,17 @@ def _load_gazetteer(local=None):
     """The towns by name; also fills local, when given, by (name, province code)."""
     gaz = {}
     for r in _rows(GEONAMES_FILE):
-        place, code = (int(r[14] or 0), float(r[4]), float(r[5]), r[1]), f"{r[10]}.{r[11]}"
-        for name in {r[1].lower(), r[2].lower()}:
+        place, code = (int(r[14] or 0), float(r[4]), float(r[5]), RENAMED.get(r[1], r[1])), f"{r[10]}.{r[11]}"
+        for name in {place[3].lower(), r[2].lower()}:
             # GeoNames lists the big cities as "Cebu City", "Marawi City"; headlines mostly drop the "City". A stopped
             # name stays reachable as "<name> City" ("Toledo City", "Valencia City").
             base = name.removesuffix(" city")
             for key in {name, base} if base not in PLACE_STOP else {base + " city"}:
-                if len(key) >= 4 and key not in PLACE_STOP:
-                    if place > gaz.get(key, (-1,)):
-                        gaz[key] = place
-                    if local is not None and place > local.get((key, code), (-1,)):
-                        local[key, code] = place
+                if len(key) >= 4 and key not in PLACE_STOP and place > gaz.get(key, (-1,)):
+                    gaz[key] = place
+            for key in {name, base}:  # a stopped name too: locate() takes it beside its province
+                if local is not None and place > local.get((key, code), (-1,)):
+                    local[key, code] = place
     return gaz
 
 
@@ -150,6 +182,16 @@ def within(town, province):
     return bool(code) and (town.lower(), code[0]) in _local
 
 
+def _beside(key, after):
+    """The town of a stopped name, when the words after it name a province that has one, else None."""
+    after = [w for w in after if w not in TO_PROVINCE]
+    for n in (3, 2, 1):
+        name = " ".join(after[:n]).lower()
+        q = _areas.get(ALIASES.get(name, name)) if len(after) >= n else None
+        if q:
+            return _local.get((key, q[4])) if q[4:] else None
+
+
 def locate(text, raw="", province=None):
     """(lat, lng, located, place): the post's own coordinates (raw may hold links or HTML) -> 'point',
     else a town in the province given, when one is named (a headline's own province beats its bureau's city),
@@ -157,7 +199,8 @@ def locate(text, raw="", province=None):
     A town always beats a province ("Angeles, Pampanga" is Angeles). A name both share is the city when it is a big one
     ("Cebu" is Cebu City), else the province ("Leyte" is the province, not the town of 40,000). A name's words are
     used once, longest name first ("Davao Oriental" is not also Davao). A town followed by a province is the one in
-    that province ("Pilar, Bohol" is not the bigger Pilar in Bataan), or that province when the list has no such town."""
+    that province ("Pilar, Bohol" is not the bigger Pilar in Bataan), or that province when the list has no such town.
+    A name several provinces share is the town in one the text names ("Palawan police ... in Taytay")."""
     for lat, lng in COORDS.findall(raw + " " + text):
         if abs(float(lat)) <= 90 and abs(float(lng)) <= 180:
             return float(lat), float(lng), "point", None
@@ -170,19 +213,26 @@ def locate(text, raw="", province=None):
             seq = words[i:i + n]
             if used.intersection(range(i, i + n)) or not (seq[0][0].isupper() and seq[-1][0].isupper()) or not all(
                     w[0].isupper() or w in JOINERS for w in seq) or (i and words[i - 1] in BEFORE and i - 1 not in used) or (
-                    words[i + n:i + n + 1] and words[i + n] in AFTER):
+                    words[i + n:i + n + 1] and (words[i + n].title() if words[i + n].isupper() else words[i + n]) in AFTER):
                 continue
             key = " ".join(seq).lower()
             key = ALIASES.get(key, key)
             t, a = gaz.get(key), provinces.get(key)
-            if not (t or a or key in DISTRICTS):
+            if key in PLACE_STOP and not a:
+                t = t or _beside(key, words[i + n:i + n + 5])
+            # "Santa Cruz" alone is as often Laguna's, Zambales's or California's as Manila's
+            in_manila = key in DISTRICTS and (key not in PLACE_STOP or "Manila" in words or "Maynila" in words)
+            if not (t or a or in_manila):
                 continue
             used.update(range(i, i + n))
+            if SEAT.match(" " + " ".join(words[i + n:i + n + 5])):
+                continue
             found[i] = (i + n, key, t, a)
-            if key in DISTRICTS:
+            if in_manila:
                 district = district or (*DISTRICTS[key], " ".join(seq).title() + ", Manila")
     town = area = None  # town: (in the province given, place)
     qualifiers, home = set(), provinces.get((province or "").lower(), ())[4:]
+    named = [f[3][4] for f in found.values() if f[3] and f[3][4:]]  # the codes of the provinces the text names
     for i, (end, key, t, a) in sorted(found.items()):
         if i in qualifiers:
             continue
@@ -191,11 +241,12 @@ def locate(text, raw="", province=None):
             qualifiers.add(end)
             t = _local.get((key, q[4]))
             area = area if t else max(area or q, q)
-        if a and (not t or t[0] < BIG_CITY):
+        near = home and key != province.lower() and _local.get((key, home[0]))  # "Rizal" in Palawan's paper is its town
+        if a and not near and (not t or t[0] < BIG_CITY):
             area = max(area or a, a)
-        elif t:
-            near = home and _local.get((key, home[0]))
-            town = max(town or (False, t), (bool(near), near or t))
+        elif t or near:
+            t = near or next((_local[key, c] for c in named if (key, c) in _local), t)
+            town = max(town or (False, t), (bool(near), t))
     town = town and town[1]
     if district and (not town or town[3] == "Manila"):
         return district[0], district[1], "name", district[2]
