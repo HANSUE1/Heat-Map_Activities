@@ -28,15 +28,30 @@ const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : null;
 // posts arrive in markdown ("**Magnitude:** 4.9"): show the words, not the asterisks
 const plain = t => (t || '').replace(/\*\*|__|`/g, '');
 
-// a count that changes rolls to its new value (motion only when the data moved); anything not a plain number is set
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// a count that changes rolls to its new value (motion only when the data moved); anything not a plain number is set.
+// A newer value ends the roll before it, which would otherwise finish last and leave its old number on screen.
+const rolls = new WeakMap();  // node -> its latest roll
 function roll(node, text) {
+  const mine = {};
+  rolls.set(node, mine);
   const to = Number(String(text).replace(/,/g, '')), from = Number(node.textContent.replace(/,/g, ''));
   if (!/^[\d,]+$/.test(String(text)) || !node.textContent || Number.isNaN(from) || from === to
-      || matchMedia('(prefers-reduced-motion: reduce)').matches) { node.textContent = text; return; }
+      || calm.matches) { node.textContent = text; return; }
   const t0 = performance.now(), ms = 600;
-  const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
+  const step = t => { if (rolls.get(node) !== mine) return;
+                      const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
                       node.textContent = Math.round(from + (to - from) * e).toLocaleString(); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
+}
+
+// replace a list's rows, keeping the keyboard's place: the pages redraw every minute, and focus fell back to the top of
+// the page each time. Rows are matched by data-key.
+function setRows(list, rows) {
+  const at = list.contains(document.activeElement) && document.activeElement.closest('[data-key]');
+  list.replaceChildren(...rows);
+  const again = at && [...list.querySelectorAll('[data-key]')].find(r => r.dataset.key === at.dataset.key);
+  if (again) again.querySelector('a, button')?.focus({ preventScroll: true });
 }
 
 // the API answers errors as {"error": "..."}: reject with that message, else the HTTP status text
