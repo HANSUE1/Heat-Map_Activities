@@ -25,7 +25,7 @@
   --ink: #e6eee9;  --ink-2: #b2c5c1;  --ink-3: #7f9a97;                        /* chart white and two steps down: 15:1, 10:1, 5.4:1 on a panel */
   --rule: #1c3a44;  --rule-2: #2a5260;                                         /* hairlines and control outlines */
   --chosen: #e6eee9;  --on-chosen: #071a21;                                    /* the chosen control: chart white, deep-water ink */
-  --lamp: #e9559f;  --lamp-wash: rgba(233, 85, 159, .14);                      /* chart magenta: the place under the pointer */
+  --lamp: #e9559f;                                                             /* chart magenta: the place under the pointer */
   --fresh: #e9559f;                                                            /* and what just arrived: the chart's notices */
   --amber: #f2a33a;  --ok: #4fd39a;  --danger: #ff5f6d;                        /* warnings, healthy, failed */
   /* density, deep water to sand: the depth tints of a chart turned up as heat. Brighter is more. */
