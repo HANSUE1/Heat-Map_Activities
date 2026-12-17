@@ -58,7 +58,17 @@ NEWS_FEEDS = {
 
 # "MANILA, Philippines —" opens every national-desk story (Inquirer, Panay News...): it says where the desk is, not where
 # it happened, and it put national politics on Manila. A regional dateline ("LUNA, Apayao —") is where the reporter filed.
-DATELINE = re.compile(r"^([A-Z][A-Z .'-]*[A-Z])(?:,\s*[A-Z][\w .]*?)?(?:\s*[—–]|\s+-{1,2})\s*")
+# The name may carry its province, "Philippines" and the agency: "GLAN, Sarangani (MindaNews / 8 December 2026) —",
+# "(UPDATE) MANILA, Philippines —", "Cebu City, Philippines —".
+DATELINE = re.compile(r"^(?:\([^)]*\)\s*)?((?:[A-ZÑ][A-ZÑ .'-]*[A-ZÑ](?:,\s*\w[\w .]*?){0,4})|[A-Z][\w ]*?, Philippines)"
+                      r"(?:\s*\([^)]*\))?(?:\s*[—–]|\s+-{1,2})\s*")
+# "The post <title> appeared first on PALAWAN NEWS." ends a WordPress summary: it put national stories on Palawan and Davao
+FOOTER = re.compile(r"\s*The post (?:(?!The post ).)*appeared first on .*", re.S)
+# A national story or a column says nothing about the place its writer filed from ("DAVAO CITY (MindaNews) — The Senate...")
+NATIONAL_STORY = re.compile(r"\b(impeach\w*|senator-judges?|VP|Vice President|Sara|SC|Supreme Court)\b", re.I)
+# Regional papers say "Taytay" for the one in their own province: source -> that province
+HOMES = {"rss-palawannews": "Palawan", "rss-panaynews": "Iloilo", "rss-freeman": "Cebu", "rss-cebudailynews": "Cebu",
+         "rss-leytesamar": "Leyte", "rss-baguioherald": "Benguet"}
 NATIONAL_DESKS = {"MANILA", "METRO MANILA"}
 
 # A headline that names no place, from the stored feeds of 8 Dec 2026: half are national news (the Senate, DOH, Marcos),
@@ -88,7 +98,8 @@ FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden
                      r"Lebanon|Yemen|Saudi|Qatar|UAE|Dubai|Egypt|Nigeria|Sudan|Kenya|Africa|African|India|Pakistan|"
                      r"Bangladesh|Afghanistan|China|Chinese|Tsina|Beijing|Xi|Hong Kong|Taiwan|Japan|Japanese|Tokyo|"
                      r"Korea|Korean|Seoul|Vietnam|Thailand|Bangkok|Indonesia|Jakarta|Malaysia|Singapore|Myanmar|"
-                     r"Cambodia|Australia|Australian|New Zealand|Hollywood|Bollywood|Telugu|Tamil|Hindi|Olympics?|Golden Globes?|Oscars?)\b")
+                     r"Cambodia|Australia|Australian|New Zealand|Hollywood|Bollywood|Telugu|Tamil|Hindi|Olympics?|Golden Globes?|Oscars?|"
+                     r"San Diego|San Francisco|UC Santa Cruz|Spurs|NBA)\b")
 # Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
 LOCAL_AS_UTC = {"inquirer": 8, "inquirer-regions": 8, "leytesamar": 8, "bandera": 8, "cebudailynews": 8}
 
@@ -113,24 +124,26 @@ def parse_feed(xml, local_as_utc=0):
         yield text(el, "title"), text(el, "link", "guid"), ts(t - timedelta(hours=local_as_utc)), strip_html(text(el, "description", "summary"))
 
 
-def place_of(title, summary):
+def place_of(title, summary, source=None):
     """locate() for a headline: a town its title names first ("shabu in Batangas City", filed from Lucena, is
     Batangas), else a regional dateline, else the biggest place the title and summary name.
     A national desk's dateline is skipped, so a story that names no other place is None."""
-    loc = locate(title)
+    home, summary = HOMES.get(source), FOOTER.sub("", summary or "")
+    loc = locate(title, province=home)
     if loc and loc[2] == "name":  # the text may name its district: "Fire in Manila" ... "in Tondo, Manila"
-        whole = locate(f"{title}. {summary}")
+        whole = locate(f"{title}. {summary}", province=home)
+        # ... or its province: "Fire in Taytay" ... "Taytay, Palawan"
         # a point from coordinates in the summary has no place name (None): keep the town
-        return whole if whole and whole[3] and whole[3].endswith(", " + loc[3]) else loc
-    m = DATELINE.match(summary or "")
+        return whole if whole and whole[3] and (whole[3] == loc[3] or whole[3].endswith(", " + loc[3])) else loc
+    m = DATELINE.match(summary)
     summary = summary[m.end():] if m else summary
-    province = loc[3] if loc and loc[2] == "area" else None
+    province = loc[3] if loc and loc[2] == "area" else home
     whole = locate(f"{title}. {summary}", province=province)
     # a town of the title's province beats a dateline from the next one ("Landslide in Catanduanes", "LEGAZPI CITY —")
     if province and whole and whole[2] == "name" and within(whole[3], province):
         return whole
-    if m:
-        loc = m[1] not in NATIONAL_DESKS and locate(m[1].title())
+    if m and not (NATIONAL_STORY.search(title) or OPINION.search(title)):
+        loc = m[1].split(",")[0].upper() not in NATIONAL_DESKS and locate(m[1].title())
         if loc:
             return loc
     return whole
@@ -162,7 +175,7 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
         # place past the cut moved ~20 reports back and forth between every pull and every start
         title, summary = title[:200], summary[:600]
         cat = word_category(f"{title} {summary}", NEWS_WORDS) or "news.other"  # every headline is kept; only unplaceable ones drop
-        loc = place_of(title, summary) or unplaced(link, title, summary)
+        loc = place_of(title, summary, source) or unplaced(link, title, summary)
         if not loc:
             continue
         yield {"source": source, "source_id": sid,
