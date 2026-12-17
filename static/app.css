@@ -8,14 +8,16 @@ body.desk { display: flex; flex-direction: column; overflow: hidden; }
 /* ---- top bar extras: time range, live, sources ---- */
 .when { position: relative; margin-left: auto; }
 .seg { display: flex; border: 1px solid var(--rule-2); border-radius: var(--r-ctl); overflow: hidden; }
-.seg button { min-height: 32px; padding: 0 14px; border: 0; border-right: 1px solid var(--rule-2); background: none; color: var(--ink-2);
+.seg button { position: relative; z-index: 1; min-height: 32px; padding: 0 14px; border: 0; border-right: 1px solid var(--rule-2); background: none; color: var(--ink-2);
               font-size: 13px; font-weight: 600; transition: background-color .15s var(--ease), color .15s var(--ease); }
 .seg button:last-child { border-right: 0; }
 .seg button:hover { background: var(--panel); color: var(--ink); }
-.seg button[aria-pressed="true"] { color: var(--on-chosen); background: var(--chosen); }
+/* the white block is its own layer under the labels, so it can slide from the old range to the new (shared.js slideMark) */
+.seg button[aria-pressed="true"] { z-index: 0; color: var(--on-chosen); background: none; }
+.seg button[aria-pressed="true"]::after { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--chosen); transform-origin: 0 50%; }
 .dates { position: absolute; z-index: 1300; top: calc(100% + 8px); right: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
          width: 320px; padding: 16px; background: var(--panel); border: 1px solid var(--rule-2);
-         border-radius: var(--r-card); box-shadow: var(--lift); animation: drop .22s var(--ease); }
+         border-radius: var(--r-card); box-shadow: var(--lift); }
 .dates[hidden] { display: none; }
 .dates label { font-size: 12px; font-weight: 600; color: var(--ink-3); }
 input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px var(--mono); border: 1px solid var(--rule-2); border-radius: var(--r-ctl);
@@ -24,7 +26,7 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .live.arrived::before { background: var(--fresh); animation: arrived 1.4s var(--ease) forwards; }  /* once, only when a refresh brought new reports */
 .live[data-state="paused"] { color: var(--ink-3); }
-.live[data-state="paused"]::before { background: var(--rule-2); }
+.live[data-state="paused"]::before { background: var(--rule-2); animation: none; }
 @keyframes arrived { from { box-shadow: 0 0 0 0 rgba(233, 85, 159, .8); } to { box-shadow: 0 0 0 12px rgba(233, 85, 159, 0); background: var(--ok); } }
 .health { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--rule-2);
           border-radius: var(--r-ctl); background: none; color: var(--ink); font-size: 13px; }
@@ -35,12 +37,18 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .health[data-state="failed"] .dot { background: var(--danger); }
 .health-label { color: var(--ink-3); }
 
-/* loading: a thin magenta line runs along the bar's foot while the view loads (#panel carries .loading) */
-#progress { height: 2px; flex: none; margin-top: -2px; position: relative; z-index: 1101; visibility: hidden;
-            background: linear-gradient(90deg, transparent, var(--lamp), transparent) 0 0 / 30% 100% no-repeat;
-            animation: slide 1.2s linear infinite; }
-body:has(#panel.loading) #progress { visibility: visible; }
-@keyframes slide { from { background-position: -30% 0; } to { background-position: 130% 0; } }
+/* loading: a thin magenta line runs along the bar's foot while the view loads; a load under .15 s never shows it */
+#progress { height: 2px; flex: none; margin-top: -2px; position: relative; z-index: 1101; overflow: hidden; pointer-events: none;
+            opacity: 0; transition: opacity .2s; }
+#progress.on { opacity: 1; transition-delay: .15s; }
+#progress.on::before { content: ""; position: absolute; inset: 0 70% 0 0; animation: slide 1.2s linear infinite;
+                       background: linear-gradient(90deg, transparent, var(--lamp), transparent); }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
+
+/* the date picker, the type grid and the sources drop in, and leave the same way, quicker */
+.dates, #cats, .pop-panel { transition: opacity .24s var(--ease), transform .24s var(--ease), display .24s allow-discrete, overlay .24s allow-discrete; }
+.dates[hidden], #cats[hidden], .pop-panel:not(:popover-open) { opacity: 0; transform: translateY(-8px); transition-duration: .15s; }
+@starting-style { .dates:not([hidden]), #cats:not([hidden]), .pop-panel:popover-open { opacity: 0; transform: translateY(-8px); } }
 
 /* ---- the table: rail, chart, panel ---- */
 .desk-body { flex: 1 1 auto; min-height: 0; position: relative; display: grid; grid-template-columns: 248px minmax(0, 1fr) 392px;
@@ -64,7 +72,9 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .gchip[aria-pressed="true"] .n { color: var(--ink-2); }
 .gchip .n:empty { display: none; }
 .gchip .dot { width: 10px; height: 10px; border-radius: 50%; justify-self: center; }
+.gchip .dot, .gchip .ev { transition: transform .2s var(--ease), opacity .2s var(--ease); }
 .gchip[aria-pressed="false"] .dot { opacity: .25; }
+.gchip[aria-pressed="false"] .dot, .gchip[aria-pressed="false"] .ev { transform: scale(.7); }
 .gchip .ev { --c: currentColor; justify-self: center; }
 /* the chosen line burns brightest: pointing at a topic dims the others, in the rail as on the map */
 #tchips:has(.gchip.focus) .gchip:not(.focus) { opacity: .45; }
@@ -94,6 +104,10 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .group-head::-webkit-details-marker { display: none; }
 .group-head svg { width: 12px; height: 12px; transform: rotate(90deg); transition: transform .2s var(--ease); }
 .group[open] > .group-head svg { transform: rotate(180deg); }
+/* a topic's types unfold (where the browser can animate to auto height; elsewhere they open at once) */
+#cats { interpolate-size: allow-keywords; }
+.group::details-content { height: 0; overflow: clip; transition: height .25s var(--ease), content-visibility .25s allow-discrete; }
+.group[open]::details-content { height: auto; }
 .group-head .dot { width: 10px; height: 10px; border-radius: 50%; }
 .layer-name { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -182,7 +196,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
 /* the week at one scale, today in chart white */
 .spark { display: flex; align-items: flex-end; justify-self: end; gap: 3px; height: 30px; margin: 0; padding: 0; list-style: none; }
 .spark li { width: 8px; height: 100%; display: flex; align-items: flex-end; }
-.spark i { display: block; width: 100%; background: var(--b3); border-radius: 1px; transform-origin: bottom; animation: grow .6s var(--ease) both; }
+.spark i { display: block; width: 100%; background: var(--b3); border-radius: 1px; transform-origin: bottom; animation: grow .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
 .spark li:last-child i { background: var(--ink); }
 
 /* the legend: a strip under the chart, with the one control that eases the whole heat */
@@ -202,11 +216,12 @@ body:has(#panel.loading) #progress { visibility: visible; }
          border-left: 1px solid var(--rule); background: var(--panel); }
 .bar { display: flex; align-items: flex-end; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--rule); }
 .tabs { display: flex; flex: 1; min-width: 0; gap: 4px; }
-.tabs [role="tab"] { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent;
+.tabs [role="tab"] { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent;
                      background: none; color: var(--ink-3); font-size: 14px; font-weight: 600; margin-bottom: -1px;
-                     transition: color .15s var(--ease), border-color .15s var(--ease); }
+                     transition: color .15s var(--ease); }
 .tabs [role="tab"]:hover { color: var(--ink); }
-.tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--ink); }
+.tabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 -2px; height: 2px; background: var(--ink); transform-origin: 0 50%; }
 .tabs [role="tab"]:focus-visible { outline-offset: -4px; }
 .tabs [hidden] { display: none; }
 .badge { font: 12px var(--mono); color: var(--ink-3); }
@@ -215,7 +230,7 @@ body:has(#panel.loading) #progress { visibility: visible; }
             background: var(--panel); }
 .icon-btn:hover { border-color: var(--ink-3); background: var(--raised); }
 .icon-btn svg { width: 16px; height: 16px; transition: transform .25s var(--ease); }
-#body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+#body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 [role="tabpanel"][hidden] { display: none; }
 .guide { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 20px;
          font-size: 12px; color: var(--ink-3); background: var(--panel); border-bottom: 1px solid var(--rule); }
@@ -233,12 +248,15 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .report-list { list-style: none; margin: 0; padding: 0; }
 .report-list li { border-bottom: 1px solid var(--rule); transition: opacity .2s var(--ease); }
 .report-list li.dim { opacity: .35; }
+/* rows below the fold are laid out only as they come near: a full list of 100 cost a dropped frame or more per redraw */
+.report-list li:nth-child(n+20) { content-visibility: auto; contain-intrinsic-size: auto 125px; }
 .report { position: relative; display: grid; gap: 4px; width: 100%; padding: 14px 20px; border: 0; background: none; text-align: left;
           transition: background-color .15s var(--ease), opacity .2s var(--ease); }
 .report:hover, .report:focus-visible { background: var(--raised); }
 /* the row whose place the lamp is lighting carries the magenta fix at its edge */
-.report::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: transparent; }
-.report:hover::before, .report:focus-visible::before { background: var(--lamp); }
+.report::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: var(--lamp);
+                  transform: scaleY(0); transition: transform .2s var(--ease); }
+.report:hover::before, .report:focus-visible::before { transform: none; }
 .report:focus-visible { outline-offset: -2px; }
 .report-list:has(.report:hover) .report:not(:hover), .report-list:has(.report:focus-visible) .report:not(:focus-visible) { opacity: .7; }
 /* a report that just arrived is overprinted in magenta, then the wash fades */
@@ -262,7 +280,9 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .nat-why { margin: 0; padding: 12px 20px; font-size: 12px; color: var(--ink-3); border-bottom: 1px solid var(--rule); }
 .nationwide .report::before { display: none; }  /* no lamp: there is no place to light */
 .nationwide .report[aria-expanded="true"] { background: var(--raised); }
-.nat-detail { padding: 0 20px 16px; background: var(--raised); font-size: 13px; }
+.nat-detail { padding: 0 20px 16px; background: var(--raised); font-size: 13px; overflow: clip; interpolate-size: allow-keywords;
+              animation: unfold .28s var(--ease); }
+@keyframes unfold { from { height: 0; padding-bottom: 0; opacity: 0; } }
 .nat-detail .pop { max-width: none; }
 .nat-detail .pop-title { display: none; }  /* the row above already shows the headline */
 .foot { padding: 8px 20px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--ink-3); }
@@ -277,8 +297,9 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .days li { display: grid; grid-template-rows: 1fr auto; gap: 4px; min-width: 0; font-size: 11px; text-align: center; color: var(--ink-3); }
 .days .col { display: flex; align-items: flex-end; border-bottom: 1px solid var(--rule-2); }
 .days i { display: block; width: 100%; background: var(--b3); border-radius: 2px 2px 0 0; transform-origin: bottom;
-          animation: grow .6s var(--ease) both; }
+          animation: grow .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
 @keyframes grow { from { transform: scaleY(0); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
 .days .today i { background: var(--ink); }
 .days .today { color: var(--ink); font-weight: 700; }
 .status-sub { margin: 8px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
@@ -286,7 +307,8 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .status-topics li { display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--ink-2); }
 .status-topics b { font: 600 13px var(--mono); color: var(--ink); }
 .status-topics .track { grid-column: 2 / -1; height: 2px; border-radius: 1px; background: var(--rule); overflow: hidden; }
-.status-topics .track i { display: block; height: 100%; background: var(--c); }
+.status-topics .track i { display: block; height: 100%; background: var(--c); transform-origin: 0 50%;
+                          animation: grow-x .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
 
 /* ---- the basemap: Esri's dark grey canvas tinted to deep water; heat and dots add light over it (screen) ---- */
 .leaflet-container { background: var(--chart); font: inherit; }
@@ -294,10 +316,10 @@ body:has(#panel.loading) #progress { visibility: visible; }
 .leaflet-labels-pane { filter: sepia(.6) hue-rotate(120deg) saturate(.6) brightness(1.1); pointer-events: none; opacity: .6; }
 .leaflet-overlay-pane, .leaflet-lamp-pane { mix-blend-mode: screen; }
 .leaflet-lamp-pane { pointer-events: none; }
-.leaflet-heatmap-layer { opacity: .82; }  /* the bands cover a lot of land: let the map show through */
-/* a new time range or filter eases the heat in rather than snapping it (app.js adds .reheat) */
-.leaflet-heatmap-layer.reheat { animation: reheat .7s var(--ease); }
-@keyframes reheat { from { opacity: .1; filter: blur(8px); } }
+/* the bands cover a lot of land: let the map show through. New heat dissolves into the old (app.js showHeat) */
+.leaflet-heatmap-layer { opacity: .82; transition: opacity .25s var(--ease); }
+/* on a flight to a report: leaflet.heat does not scale its canvas mid-flight, so the heat steps out until the map lands */
+body.flying .leaflet-heatmap-layer { opacity: 0; }
 /* a report that just arrived ripples once on its place, in the notice magenta */
 .ripple { pointer-events: none; }
 .ripple::before, .ripple::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--fresh);
@@ -313,7 +335,10 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .lamp::before, .lamp::after { content: ""; position: absolute; left: 50%; top: 50%; border-radius: 50%; }
 .lamp::after { width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid var(--lamp); }
 .lamp::before { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--lamp); }
+/* the ring closes on the place, the way a navigator takes a fix */
+.lamp::after { animation: fix-on .35s var(--ease); }
 @keyframes lamp-in { from { opacity: 0; transform: scale(.85); } }
+@keyframes fix-on { from { opacity: 0; transform: scale(2.6); } }
 /* zoom: in glides and settles softly, out eases at both ends. ZOOM_MS in app.js must match these durations. */
 .leaflet-zoom-anim .leaflet-zoom-animated { transition: transform .45s cubic-bezier(.16, 1, .3, 1); }
 #map.zooming-out .leaflet-zoom-anim .leaflet-zoom-animated { transition: transform .38s cubic-bezier(.65, 0, .35, 1); }
@@ -327,19 +352,26 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .leaflet-control-attribution { background: rgba(6, 20, 25, .85) !important; color: var(--ink-3); font-size: 11px; border-radius: 4px 0 0 0; }
 .leaflet-control-attribution a { color: var(--ink-3); }
 .leaflet-popup-content-wrapper { background: var(--panel); color: var(--ink); border: 1px solid var(--rule-2); border-radius: var(--r-card); box-shadow: var(--lift);
-                                  animation: drop .22s var(--ease); transform-origin: 50% 100%; }
-@keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+                                  animation: raise .24s var(--ease); transform-origin: 50% 100%; }
+@keyframes raise { from { opacity: 0; transform: translateY(8px) scale(.96); } }  /* out of its pin */
 .leaflet-popup-tip { background: var(--panel); border: 1px solid var(--rule-2); }
 .leaflet-popup-content { margin: 16px; font-size: 13px; line-height: 1.5; }
 .leaflet-container a.leaflet-popup-close-button { color: var(--ink-3); font-size: 20px; top: 6px; right: 6px; }
 .leaflet-container a.leaflet-popup-close-button:hover { color: var(--ink); }
 
 /* count bubbles: soundings, deep-water discs ringed in chart ink; the one under the pointer takes the magenta */
-.bubble { display: grid; place-items: center; border-radius: 50%; background: rgba(7, 26, 33, .9); border: 1px solid var(--ink-2);
-          color: var(--ink); font: 600 12px var(--mono); cursor: pointer;
-          transition: background-color .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease); }
-.bubble.minor { background: rgba(7, 26, 33, .7); border-color: var(--ink-3); }
-.bubble:hover, .bubble:focus-visible { background: var(--lamp); border-color: var(--lamp); color: #fff; }
+/* the disc is a child: Leaflet places the marker by its own transform, so the marker itself cannot be scaled */
+.bubble { display: grid; place-items: center; border-radius: 50%; cursor: pointer; }
+.bubble i { display: grid; place-items: center; border-radius: 50%; background: rgba(7, 26, 33, .9); border: 1px solid var(--ink-2);
+            color: var(--ink); font: 600 12px var(--mono); animation: sound .3s var(--ease);
+            transition: background-color .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease), transform .2s var(--ease); }
+.bubble.minor i { background: rgba(7, 26, 33, .7); border-color: var(--ink-3); }
+.bubble:hover i, .bubble:focus-visible i { background: var(--lamp); border-color: var(--lamp); color: #fff; transform: scale(1.12); }
+/* a count that changed settles in as the old one lifts off; one that did not change is not redrawn (app.js drawBubbles) */
+@keyframes sound { from { opacity: 0; transform: scale(.5); } }
+.bubble.leave { pointer-events: none; }
+.bubble.leave i { animation: lift .16s var(--ease) forwards; }
+@keyframes lift { to { opacity: 0; transform: scale(.8); } }
 
 /* popups: the full report */
 .pop { max-width: 320px; }
@@ -364,7 +396,6 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .pop-panel { position: fixed; inset: 60px 16px auto auto; width: 400px; max-height: calc(100% - 84px); margin: 0; padding: 0 16px 8px;
              overflow: auto; color: var(--ink); background: var(--panel); border: 1px solid var(--rule-2); border-radius: var(--r-sheet); box-shadow: var(--lift); }
 .pop-panel::backdrop { background: rgba(0, 0, 0, .5); }
-.pop-panel:popover-open, #cats:not([hidden]) { animation: drop .24s var(--ease); }
 .pop-panel-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 16px 0 8px;
                   background: var(--panel); border-bottom: 1px solid var(--rule); }
 .pop-panel-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
@@ -449,8 +480,10 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .summary, .cond { display: none; }
   .scale-axis span:nth-child(2), #hint, .strength { display: none; }  /* the ramp alone on phones */
   #panel { position: absolute; top: auto; left: 0; right: 0; bottom: 0; height: 55%; border: 1px solid var(--rule); border-bottom: 0;
-           border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--lift); transition: height .3s var(--ease);
+           border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--lift);
            padding-bottom: env(safe-area-inset-bottom); }
+  /* the sheet slides by transform (app.js setSheet): this fills what it uncovers below itself on the way */
+  #panel::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 100vh; background: var(--panel); }
   .bar { position: relative; padding: 8px 8px 0; touch-action: none; }
   .bar::before { content: ""; position: absolute; top: 4px; left: 50%; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: var(--rule-2); }
   .tabs [role="tab"] { min-height: 44px; }
