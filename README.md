@@ -13,7 +13,7 @@ python server.py     # open http://localhost:8000
   no place named), the newest reports in a row, and a log of the day's placed reports numbered against a chart of the
   islands (pointing at one lights its place), with national news that names no place in its own column.
 - `/map.html` is the map, framed on the Philippines with its border outlined. The reports column opens with the
-  status of the country: today's report activity against the week's average, reports per day and per topic. Pointing
+  status of the country: the last 24 hours' report activity against the daily average of the six full days before today, reports per day and per topic. Pointing
   at a report lights its place on the map.
 
 The area kept is set in `region.py`: Philippine land, plus the sea inside PAGASA's Philippine Area of Responsibility
@@ -29,7 +29,7 @@ another web page open in the browser cannot read the API or queue history downlo
   hazards and 7 days of news), then pulls each feed on its own schedule: earthquakes every 2 minutes, most feeds every
   5, slow ones (FIRMS, GDACS, GVP, ACLED) less often. The map reloads its view every 60 seconds and pauses while a popup is open.
 - **History:** pick a range older than 30 days and the server fetches those months (USGS earthquakes, NASA EONET events,
-  Google News headlines), newest month first, once each.
+  Google News headlines), newest month first, once each. A month with a failed download keeps what arrived and is tried again.
 - **Sources** (the pill in the top bar; its dot turns red when a feed fails): every feed, how many events its last pull
   stored, its median delay from event to map, and its error if it failed, classified (`missing_config` when its
   credentials are not set, else `auth`, `rate_limit`, `not_found`, `server`, `network` or `parse` — what to fix next).
@@ -103,7 +103,8 @@ the text (approximate).
 
 Headlines and posts take the topic of the word that found them (`NEWS_WORDS` in `sources/keywords.py`), in English,
 Filipino and Cebuano (baha, lindol, linog, bagyo, sunog, trapik, pinatay, holdap, tigil-pasada...). Words match their
-longer forms ("flood" finds "flooding") except those in `WHOLE_WORDS` ("baha" must not find "bahay"). The **View**
+longer forms ("flood" finds "flooding") except those in `WHOLE_WORDS` ("baha" must not find "bahay") and the endings in
+`NOT_ENDING` ("protest" must not find "Protestant"). The **View**
 menu has four starting points; **Edit types** opens every type against the four evidence levels, with counts.
 
 ## Sources
@@ -111,7 +112,7 @@ menu has four starting points; **Edit types** opens every type against the four 
 | Source | Types | Notes |
 |---|---|---|
 | USGS | earthquake | M2.5+ (`--min-mag`), asked only for the Philippine area |
-| EMSC | earthquake | Quakes USGS does not list; its copies of USGS solutions are dropped |
+| EMSC | earthquake | Quakes USGS does not list; its copies of USGS solutions are dropped, also when USGS lists the quake later |
 | NASA EONET | wildfire, storm, flood, volcano | Events taken from GDACS merge with the GDACS rows |
 | GDACS | storm, flood, volcano, drought, wildfire | Static RSS feeds (ongoing and last 7 days) |
 | NASA FIRMS | fire hotspot | MODIS detections for Southeast Asia, confidence 80+; includes farm burns |
@@ -144,7 +145,7 @@ posts that only relay a magnitude are dropped.
 ingest.py          the job list, pull() with the region filter, history months; also a CLI
 region.py          the area kept: Philippine land plus the sea inside PAR
 sources/           one module per family of feeds; parse_* functions are pure and tested, fetch_* do the network
-  common.py        HTTP with retries, UTC time helpers, text helpers
+  common.py        HTTP with retries, pulls that survive a dead feed (each, Partial), UTC time helpers, text helpers
   hazards.py       USGS, EMSC, EONET, GDACS, FIRMS, GVP, IFRC Alert Hub
   conflict.py      ACLED (optional account)
   gdelt.py         GDELT 2.0 live and 1.0 history
