@@ -8,7 +8,7 @@ import time
 from datetime import datetime
 from urllib.parse import urlencode
 
-from .common import get, noon
+from .common import get, join, noon
 
 ACLED_TOKEN = "https://acleddata.com/oauth/token"
 ACLED_READ = "https://acleddata.com/api/acled/read"
@@ -44,7 +44,7 @@ def parse_acled(rows):
             "place": r.get("location"), "country": r.get("country"), "deaths": deaths,
             "severity": r.get("sub_event_type") or r["event_type"],
             "actors": " vs ".join(a for a in (r.get("actor1"), r.get("actor2")) if a) or None,
-            "detail": " · ".join(x for x in ((r.get("notes") or "")[:800], f"Sources: {r['source']}" if r.get("source") else "") if x) or None,
+            "detail": join((r.get("notes") or "")[:800], f"Sources: {r['source']}" if r.get("source") else None),
             "url": "https://acleddata.com/",
         }
 
