@@ -1329,7 +1329,9 @@ class Traffic(unittest.TestCase):
             traffic.tile(*self.MANILA)
             self.assertEqual(get.call_count, 1)
             self.assertEqual(traffic.tile(8, 211, 124)["heavy"], [])  # inland Sabah, 5.3 N 117.4 E
-            for bad in ((4, 1, 1), (16, 1, 1), (5, 32, 1)):
+            get.return_value = flow_tile([({"relative_speed": .1}, [(2092, 3022), (2100, 3030)])])
+            self.assertEqual(traffic.tile(8, 210, 123)["heavy"], [])  # Kota Kinabalu's shore, 5.98 N 116.03 E
+            for bad in ((4, 1, 1), (16, 1, 1), (6, 64, 1)):
                 with self.assertRaises(ValueError):
                     traffic.tile(*bad)
 

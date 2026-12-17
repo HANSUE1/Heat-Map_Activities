@@ -2,6 +2,7 @@
 // Live road traffic over the chart: how fast each road moves now, whatever dates are chosen. server.py asks TomTom for
 // the tiles (sources/traffic.py) and answers {level: [line, ...]}, each line [x0, y0, x1, y1, ...] in 0..4096.
 const TRAFFIC_MS = 120e3;   // repaint the roads in view this often
+const FIRST_ZOOM = 7;       // TomTom's tiles are empty for wider views, so those shrink this zoom's tiles
 const TRAFFIC_TILE = 512;   // half the requests of 256 px tiles on each axis, so a tile is one zoom level above the map's
 // drawn in this order, so the worst road lies on top. Width says it as well as colour; closed is the only dashed one.
 // shortcut: both directions of a two-way road share one line and the slower one shows; offset them if that misleads
@@ -13,9 +14,10 @@ let trafficAt = 0;  // when the newest tile arrived
 
 function drawRoads(canvas, roads) {
   const ctx = canvas.getContext('2d'), k = canvas.width / 4096, px = canvas.width / TRAFFIC_TILE;
-  const thin = map.getZoom() < 9 ? .6 : 1;  // the whole country's roads at full width would hide the heat
+  // the whole country's roads at full width would hide the heat; below FIRST_ZOOM tiles are shrunk, so draw wider to match
+  const thin = (map.getZoom() < 9 ? .6 : 1) * 2 ** Math.max(0, FIRST_ZOOM - map.getZoom());
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   for (const [name, width] of ROADS) {
     const path = new Path2D();
     for (const line of roads[name]) {
@@ -23,8 +25,9 @@ function drawRoads(canvas, roads) {
       for (let i = 2; i < line.length; i += 2) path.lineTo(line[i] * k, line[i + 1] * k);
     }
     ctx.setLineDash([]);
+    ctx.lineCap = map.getZoom() < 9 ? 'butt' : 'round';  // round ends on thousands of short pieces swell the heavy ones
     ctx.strokeStyle = token('--chart');  // a dark edge keeps each road readable over bright heat
-    ctx.lineWidth = (width * thin + 1.5) * px;
+    ctx.lineWidth = (width * thin + (map.getZoom() < 9 ? thin : 1.5)) * px;
     ctx.stroke(path);
     if (name === 'closed') { ctx.lineCap = 'butt'; ctx.setLineDash([5 * px, 4 * px]); }
     ctx.strokeStyle = token(`--road-${name}`);
@@ -55,7 +58,7 @@ const RoadLayer = L.GridLayer.extend({
   repaint() { for (const t of Object.values(this._tiles)) if (t.current) paintRoads(t.el, t.coords); },  // in place: no flicker
 });
 // the islands' own box, not the whole chart: open sea has no roads to ask for. No requests while a pan or zoom runs.
-const roadLayer = new RoadLayer({ pane: 'traffic', tileSize: TRAFFIC_TILE, minNativeZoom: 6, maxNativeZoom: 16, noWrap: true,
+const roadLayer = new RoadLayer({ pane: 'traffic', tileSize: TRAFFIC_TILE, minNativeZoom: FIRST_ZOOM, maxNativeZoom: 16, noWrap: true,
                                   bounds: [[4.4, 116.8], [21.3, 126.8]], updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1,
                                   attribution: 'Traffic &copy; <a href="https://www.tomtom.com/">TomTom</a>' });
 
@@ -65,7 +68,7 @@ function showTraffic(on) {
   if (on) roadLayer.addTo(map); else roadLayer.remove();
 }
 $('traffic-btn').addEventListener('click', () => showTraffic(!map.hasLayer(roadLayer)));
-const trafficTick = () => { if (!document.hidden && map.hasLayer(roadLayer) && Date.now() - trafficAt >= TRAFFIC_MS - 1e3) roadLayer.repaint(); };
-setInterval(trafficTick, TRAFFIC_MS);
-document.addEventListener('visibilitychange', trafficTick);
+const repaintRoads = () => { if (!document.hidden && map.hasLayer(roadLayer)) roadLayer.repaint(); };
+setInterval(repaintRoads, TRAFFIC_MS);
+document.addEventListener('visibilitychange', () => { if (Date.now() - trafficAt >= TRAFFIC_MS) repaintRoads(); });
 showTraffic(true);

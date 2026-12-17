@@ -16,7 +16,7 @@ from sources.common import get
 
 URL = ("https://api.tomtom.com/maps/orbis/traffic/tile/flow/{z}/{x}/{y}.pbf"
        "?apiVersion=1&tags=relative_speed,road_closure&key={key}")
-ZOOMS = range(5, 16)  # TomTom's tiles are empty below 5; the map stops at 16, which takes 512 px tiles of 15
+ZOOMS = range(6, 16)  # TomTom's tiles are empty below 6; the map stops at 16, which takes 512 px tiles of 15
 EXTENT = 4096         # a tile's own coordinates run 0 to EXTENT on both axes
 CACHE_S, CACHE_TILES = 60, 400
 NO_KEY = "set TOMTOM_API_KEY in .env (free key from developer.tomtom.com), then restart server.py"
@@ -114,10 +114,10 @@ def parse_flow(data):
 
 
 def _abroad(line, z, x, y):
-    """Does this line start on another country's land? (Sabah shares tiles with Tawi-Tawi and Palawan.)"""
+    """Does this line start in another country, its coast included? (Sabah shares tiles with Tawi-Tawi and Palawan.)"""
     lng = (x + line[0] / EXTENT) / 2 ** z * 360 - 180
     lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + line[1] / EXTENT) / 2 ** z))))
-    return region.country_at(lat, lng) not in (region.REGION, None)
+    return not region.keep(lat, lng)
 
 
 def tile(z, x, y):
