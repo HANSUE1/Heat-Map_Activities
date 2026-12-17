@@ -1,10 +1,13 @@
 """python -m unittest -v"""
+import http.client
+import io
 import json
 import math
 import sqlite3
 import threading
 import time
 import unittest
+import zipfile
 from unittest import mock
 from datetime import date, datetime, timedelta, timezone
 
@@ -30,6 +33,15 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(root="04")))
         self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(geo_type="1")))
         self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(lat="")))
+
+    def test_gdelt_file_with_a_stray_quote_keeps_its_other_rows(self):
+        a, b = gdelt_row(), gdelt_row()
+        a[6], b[0], b[60] = '"MAYOR', "124", "https://example.com/b"  # GDELT does not quote: this is a plain character
+        packed = io.BytesIO()
+        with zipfile.ZipFile(packed, "w") as z:
+            z.writestr("x.CSV", "\n".join("\t".join(r) for r in (a, b)))
+        with mock.patch.object(gdelt, "get", lambda url: packed.getvalue()):
+            self.assertEqual([r["source_id"] for r in gdelt._gdelt_file("x")], ["123", "124"])
 
     def test_gdelt_drops_villages_found_in_national_words_and_foreign_places(self):
         at = lambda place: gdelt.parse_gdelt_row([*gdelt_row()[:52], place, *gdelt_row()[53:]])
@@ -475,6 +487,8 @@ class Social(unittest.TestCase):
     def test_word_category_needs_word_start(self):
         self.assertIsNone(keywords.word_category("Patriots win in Manila"))  # "riot" inside "patriot"
         self.assertEqual(keywords.word_category("Floods hit Manila"), "disaster.flood")
+        self.assertIsNone(keywords.word_category("Debate over Protestant heritage"))
+        self.assertEqual(keywords.word_category("Protesters march"), "unrest.protest")
         self.assertIsNone(keywords.word_category("Gunman held"))  # news-only word
         self.assertEqual(keywords.word_category("Gunman held", keywords.NEWS_WORDS), "crime.violent")
         self.assertEqual(set(keywords.NEWS_WORDS.values()) - set(store.CATEGORIES), set())  # every word files to a real category
@@ -686,7 +700,69 @@ class Times(unittest.TestCase):
         self.assertEqual(len(calls), 3)
 
 
+    def test_get_retries_a_body_cut_short(self):
+        cut = mock.MagicMock()
+        cut.__enter__.return_value.read.side_effect = [http.client.IncompleteRead(b"x", 5), b"whole"]
+        with mock.patch.object(common.urllib.request, "urlopen", return_value=cut), mock.patch.object(common.time, "sleep"):
+            self.assertEqual(common.get("https://example.invalid"), b"whole")
+
+    def test_one_dead_channel_does_not_drop_the_others(self):
+        page = ('<div data-post="b/1"><div class="tgme_widget_message_text">Flood in Manila</div>'
+                '<time datetime="2026-11-27T10:00:00+00:00"></time></div>').encode()
+
+        def fake_get(url):
+            if url.endswith("/dead"):
+                raise common.urllib.error.URLError("gone")
+            return page
+        manila = (14.6, 121.0, "point", "Manila")
+        with mock.patch.object(social, "get", fake_get), mock.patch.object(social, "locate", lambda *a: manila), mock.patch("sys.stderr"):
+            self.assertEqual(len(social.fetch_telegram(["dead", " b ", ""])), 1)
+            with self.assertRaises(RuntimeError):
+                social.fetch_telegram(["dead"])  # nothing loaded: the Sources tab shows it
+
+
 class History(unittest.TestCase):
+    def fetch_month(self, name, module, get):
+        """(error, months marked covered) of one history month read through this get()."""
+        con = store.connect(":memory:")
+        with mock.patch.object(module, "get", get), mock.patch("sys.stderr"), mock.patch("sys.stdout"):
+            err = ingest.fetch_month(con, name, datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2026, 2, 1, tzinfo=timezone.utc), 2.5)
+        covered = store.covered(con)
+        con.close()
+        return err, covered
+
+    def test_a_history_month_with_failed_downloads_is_not_marked_done(self):
+        offline = mock.Mock(side_effect=common.urllib.error.URLError("offline"))
+        err, covered = self.fetch_month("gdelt", gdelt, offline)
+        self.assertIn("31 of 31 days failed", err)
+        self.assertEqual(covered, set())
+        missing = mock.Mock(side_effect=common.urllib.error.HTTPError("u", 404, "Not Found", {}, None))
+        self.assertEqual(self.fetch_month("gdelt", gdelt, missing), (None, {("gdelt", "2026-01")}))  # GDELT has no such files
+        rss = b"<rss><channel></channel></rss>"
+        throttled = mock.Mock(side_effect=[rss, common.urllib.error.URLError("429"), rss, rss])
+        err, covered = self.fetch_month("google-news", news, throttled)
+        self.assertIn("1 of 4 searches failed", err)
+        self.assertEqual(covered, set())
+
+    def test_a_partial_pull_stores_what_arrived_and_reports_the_error(self):
+        con, told = store.connect(":memory:"), []
+        row = {"source": "usgs", "source_id": "a", "category": "disaster.earthquake", "event_time": "2026-11-30 01:00:00",
+               "lat": 14.6, "lng": 121.0}
+        with mock.patch("sys.stdout"):
+            got = ingest.pull(con, "usgs", mock.Mock(side_effect=common.Partial([row], "1 of 2 failed")), lambda *a, **k: told.append(a[:4]))
+        self.assertEqual((got, told[-1]), ((1, "1 of 2 failed"), ("usgs", "failed", 1, "1 of 2 failed")))
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM events").fetchone()[0], 1)
+        con.close()
+
+    def test_an_emsc_quake_goes_once_usgs_lists_it(self):
+        con = store.connect(":memory:")
+        quake = {"category": "disaster.earthquake", "lat": 10.0, "lng": 125.0}
+        store.upsert(con, [quake | {"source": "emsc", "source_id": "a", "event_time": "2026-11-28 03:01:00"},
+                           quake | {"source": "emsc", "source_id": "b", "event_time": "2026-11-28 05:00:00"}])
+        store.upsert(con, [quake | {"source": "usgs", "source_id": "c", "event_time": "2026-11-28 03:00:10", "lat": 10.3}])
+        self.assertEqual({r[0] for r in con.execute("SELECT source_id FROM events")}, {"b", "c"})
+        con.close()
+
     def test_catch_up_covers_the_gap_since_newest_event(self):
         import collector
         con = store.connect(":memory:")
@@ -767,6 +843,7 @@ class History(unittest.TestCase):
             ("HTTPError: HTTP Error 503: Service Unavailable", "server"),
             ("URLError: <urlopen error timed out>", "network"),
             ("TimeoutError: timed out", "network"),
+            ("IncompleteRead: IncompleteRead(5 bytes read, 9 more expected)", "network"),
             ("ParseError: no element found: line 1, column 0", "parse"),
             ("JSONDecodeError: Expecting value: line 1 column 1 (char 0)", "parse"),
             ("RuntimeError: every Google News query failed", "other"),
@@ -873,9 +950,10 @@ class History(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, ".env")
             with open(path, "w", encoding="utf-8") as f:
-                f.write("# comment\nHM_TEST_A=one\nHM_TEST_B = 'two'\n\nHM_TEST_C=three\n")
+                f.write("\ufeffHM_TEST_BOM=yes\n# comment\nHM_TEST_A=one\nHM_TEST_B = 'two'\n\nHM_TEST_C=three\n")
             with mock.patch.dict(os.environ, {"HM_TEST_C": "set"}):
                 ingest.load_env(path)
+                self.assertEqual(os.environ["HM_TEST_BOM"], "yes")  # a BOM, as Notepad may save, does not hide the first key
                 self.assertEqual((os.environ["HM_TEST_A"], os.environ["HM_TEST_B"], os.environ["HM_TEST_C"]),
                                  ("one", "two", "set"))
             ingest.load_env(os.path.join(d, "missing"))  # no file: nothing happens
@@ -1010,7 +1088,7 @@ class Store(unittest.TestCase):
 
     def test_parse_filters_rejects_bad_input(self):
         for qs in ({"categories": "drop table"}, {"start": "2026-13-01"}, {"start": "2026-11-02", "end": "2026-11-01"},
-                   {"bbox": "1,2,3"}, {"zoom": "x"},
+                   {"bbox": "1,2,3"}, {"bbox": "nan,0,1,1"}, {"zoom": "x"}, {"start": "2026-11-01", "end": "9999-12-31"},
                    # a year typed digit by digit into a date input: 0002 would queue history back to year 2
                    {"start": "0002-12-01", "end": "2026-11-01"}, {"start": "0001-01-01", "end": "2026-11-01", "tz": "-480"}):
             with self.assertRaises(ValueError):
@@ -1138,10 +1216,8 @@ class Store(unittest.TestCase):
 
 class Server(unittest.TestCase):
     def test_requests_from_other_sites_and_hosts_are_refused(self):
-        import http.client
         import server
-        from http.server import ThreadingHTTPServer
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        httpd = server.Server(("127.0.0.1", 0), server.Handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         port = httpd.server_address[1]
 
@@ -1163,6 +1239,15 @@ class Server(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_a_second_server_cannot_take_the_same_port(self):
+        import server
+        first = server.Server(("127.0.0.1", 0), server.Handler)
+        try:
+            with self.assertRaises(OSError):
+                server.Server(("127.0.0.1", first.server_port), server.Handler)
+        finally:
+            first.server_close()
 
     def test_captures_start_only_when_configured_and_a_failure_does_not_end_the_loop(self):
         import server
