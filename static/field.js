@@ -1,7 +1,8 @@
 'use strict';
 // The landing's chart beside the log: the Philippines in dots from its real border, a 5-degree graticule, the last
 // 24 hours' heat in the six bands, and the log's numbered places. Pointing at a log entry puts the lamp on its number
-// and dims the rest. Nothing moves on its own. landing.js feeds it: Field.hot(cells), Field.marks(list), Field.lamp(n).
+// and dims the rest. Once the chart is in view the day is plotted on it, oldest report first; after that only a report
+// that just arrived is, and the lamp. landing.js feeds it: Field.hot(cells), Field.marks(list), Field.lamp(n).
 const Field = (() => {
   const canvas = $('chart'), ctx = canvas.getContext('2d');
   const STEP = 6;  // px between land dots: a data grid, finer than the 8 px layout cell so small islands survive
@@ -9,6 +10,12 @@ const Field = (() => {
   const INK = token('--ink'), INK2 = token('--ink-2'), INK3 = token('--ink-3'), LAMP = token('--lamp'), GROUND = token('--chart');
   const MONO = `600 11px ${token('--mono')}`;
   let W = 0, H = 0, s = 1, ox = 0, oy = 0, border = null, cells = [], marks = [], lit = null;
+  let seen = false, litAt = 0, frame = 0;
+  const PLOT = 420, APART = 35, LIGHT = 220;  // ms: one mark settling, the gap between two, the lamp coming up
+  const ease = t => calm.matches ? 1 : 1 - (1 - Math.max(0, Math.min(1, t))) ** 3;
+  // a mark's .at is when its ring starts to close on its place; Infinity until the chart is first in view
+  const plot = () => { const fresh = marks.filter(m => m.at === Infinity).sort((a, b) => b.n - a.n), t = performance.now();
+                       fresh.forEach((m, i) => { m.at = t + i * APART; }); };
   const base = document.createElement('canvas'), bx = base.getContext('2d');
   const project = (lng, lat) => [(lng - WEST) * s + ox, (NORTH - lat) * s + oy];  // equirectangular
 
@@ -82,48 +89,54 @@ const Field = (() => {
     for (const m of marks) {
       const [x, y] = project(m.lng, m.lat);
       const g = out.find(g => Math.hypot(g.x - x, g.y - y) < 10);
-      if (g) g.ns.push(m.n); else out.push({ x, y, ns: [m.n] });
+      if (g) { g.ns.push(m.n); g.at = Math.min(g.at, m.at); } else out.push({ x, y, ns: [m.n], at: m.at });
     }
     return out;
   }
   const label = ns => ns.length > 3 ? `${ns.slice(0, 3).join(',')}+${ns.length - 3}` : ns.join(',');
 
-  function draw() {
+  function draw(now = performance.now()) {
+    cancelAnimationFrame(frame); frame = 0;
     if (!W) return;
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.drawImage(base, 0, 0, W, H);
-    const gs = groups(), on = gs.find(g => g.ns.includes(lit));
+    const gs = groups(), on = gs.find(g => g.ns.includes(lit)), up = ease((now - litAt) / LIGHT), dim = 1 - .65 * up;
+    for (const g of gs) g.k = g === on || calm.matches ? 1 : ease((now - g.at) / PLOT);
     if (on) {  // the lamp: a magenta wash under the lit place, as on the map (app.css .lamp)
+      ctx.globalAlpha = up;
       const pool = ctx.createRadialGradient(on.x, on.y, 0, on.x, on.y, 90);
       pool.addColorStop(0, 'rgba(233,85,159,.32)'); pool.addColorStop(.4, 'rgba(233,85,159,.12)'); pool.addColorStop(1, 'rgba(233,85,159,0)');
       ctx.fillStyle = pool; ctx.fillRect(on.x - 90, on.y - 90, 180, 180);
     }
     ctx.font = MONO; ctx.textBaseline = 'middle';
     const taken = [], clear = (x, y, w) => !taken.some(r => x < r.x + r.w + 4 && r.x < x + w + 4 && Math.abs(r.y - y) < 16);
-    for (const g of [...gs.filter(g => g !== on), ...(on ? [on] : [])]) {  // the lit one last, on top
+    for (const g of [...gs.filter(g => g !== on && g.k > 0), ...(on ? [on] : [])]) {  // the lit one last, on top
       const hot = g === on, text = hot ? `${lit}${g.ns.length > 1 ? ` +${g.ns.length - 1}` : ''}` : label(g.ns);
-      ctx.globalAlpha = on && !hot ? .35 : 1;
+      const ink = g.k * (on && !hot ? dim : 1);
+      ctx.globalAlpha = ink;
       ctx.strokeStyle = hot ? LAMP : INK2; ctx.lineWidth = hot ? 2 : 1.5;
-      ctx.beginPath(); ctx.arc(g.x, g.y, hot ? 8 : 4, 0, 2 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(g.x, g.y, hot ? 20 - 12 * up : 18 - 14 * g.k, 0, 2 * Math.PI); ctx.stroke();  // the ring closes on its place
       // a label goes right of its ring, else left; an unlit one with no room on either side keeps only its ring
       const w = ctx.measureText(text).width;
       const sides = [g.x + 12, g.x - 12 - w].filter(x => x > 2 && x + w < W - 2);
       const tx = sides.find(x => clear(x, g.y, w)) ?? (hot ? sides[0] ?? g.x + 12 : null);
       if (tx === null) continue;
       taken.push({ x: tx, y: g.y, w });
-      ctx.fillStyle = GROUND; ctx.globalAlpha = on && !hot ? .35 : .85;
+      ctx.fillStyle = GROUND; ctx.globalAlpha = Math.min(.85, ink);
       ctx.fillRect(tx - 3, g.y - 8, w + 6, 16);
-      ctx.globalAlpha = on && !hot ? .35 : 1;
+      ctx.globalAlpha = ink;
       ctx.fillStyle = hot ? LAMP : INK2; ctx.fillText(text, tx, g.y + .5);
     }
     ctx.globalAlpha = 1;
+    if ((on && up < 1) || gs.some(g => g.k < 1 && g.at < Infinity)) frame = requestAnimationFrame(draw);
   }
 
+  new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); seen = true; plot(); draw(); } }, { threshold: .35 }).observe(canvas);
   new ResizeObserver(() => { clearTimeout(layout.t); layout.t = setTimeout(layout, 60); }).observe(canvas);
   Places.load().then(f => { border = f; paintBase(); });
   return {
     hot(c) { cells = c; paintBase(); },
-    marks(list) { marks = list; draw(); },
-    lamp(n) { lit = n; draw(); },
+    marks(list) { marks = list.map(m => ({ ...m, at: (m.fresh || !seen) && !calm.matches ? Infinity : 0 })); if (seen) plot(); draw(); },
+    lamp(n) { if (n !== lit) litAt = performance.now(); lit = n; draw(); },
   };
 })();
