@@ -69,8 +69,8 @@
 .hour-mark { position: sticky; top: 0; align-self: start; padding: 14px 0; border-right: 1px solid var(--rule); font-size: 14px; line-height: 1.4; color: var(--ink-3); }
 .hour.now .hour-mark { color: var(--lamp); }
 .entries { margin: 0; padding: 0; list-style: none; }
-.entry { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 8px; padding: 12px 16px; transition: opacity .15s var(--ease), background-color .15s var(--ease);
-         animation: unroll .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 28ms); }  /* the day's log unrolls in once it arrives */
+.entry { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 8px; padding: 12px 16px; transition: opacity .15s var(--ease), background-color .15s var(--ease); }
+.entry.fresh { animation: unroll .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 28ms); }  /* a report unrolls in once, when it arrives */
 @keyframes unroll { from { clip-path: inset(0 100% 0 0); } }
 .entry + .entry { border-top: 1px solid var(--rule); }
 .entry .n { font-size: 13px; line-height: 1.6; color: var(--ink-3); text-align: right; }
