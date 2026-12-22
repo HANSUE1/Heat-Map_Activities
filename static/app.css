@@ -70,7 +70,7 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .axis { display: grid; gap: 8px; }
 .axis-label { margin: 0; padding: 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 .gchips { display: grid; gap: 1px; }
-.gchip { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px;
+.gchip { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px;
          border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-3); font-size: 14px; text-align: left;
          transition: background-color .15s var(--ease), color .15s var(--ease), opacity .2s var(--ease); }
 .gchip:hover { color: var(--ink); background: var(--raised); }
@@ -81,7 +81,7 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .gchip .n { font: 13px var(--mono); color: var(--ink-3); }
 .gchip[aria-pressed="true"] .n { color: var(--ink-2); }
 .gchip .n:empty { display: none; }
-.gchip .dot { width: 10px; height: 10px; border-radius: 50%; justify-self: center; }
+.gchip .dot { width: 16px; height: 16px; justify-self: center; }  /* the topic's symbol, as on the map's points */
 .gchip .dot, .gchip .ev { transition: transform .2s var(--ease), opacity .2s var(--ease); }
 .gchip[aria-pressed="false"] .dot { opacity: .25; }
 .gchip[aria-pressed="false"] .dot, .gchip[aria-pressed="false"] .ev { transform: scale(.7); }
@@ -123,13 +123,13 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .group-head { padding: 8px 16px 8px 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2);
               cursor: pointer; list-style: none; border-top: 1px solid var(--rule); }
 .group-head::-webkit-details-marker { display: none; }
-.group-head svg { width: 12px; height: 12px; transform: rotate(90deg); transition: transform .2s var(--ease); }
-.group[open] > .group-head svg { transform: rotate(180deg); }
+.group-head > .layer-name > svg:first-child { width: 12px; height: 12px; transform: rotate(90deg); transition: transform .2s var(--ease); }
+.group[open] > .group-head > .layer-name > svg:first-child { transform: rotate(180deg); }
 /* a topic's types unfold (where the browser can animate to auto height; elsewhere they open at once) */
 #cats { interpolate-size: allow-keywords; }
 .group::details-content { height: 0; overflow: clip; transition: height .25s var(--ease), content-visibility .25s allow-discrete; }
 .group[open]::details-content { height: auto; }
-.group-head .dot { width: 10px; height: 10px; border-radius: 50%; }
+.group-head .dot { width: 14px; height: 14px; flex: none; }
 .layer-name { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .layer { padding: 4px 16px 4px 32px; cursor: pointer; }
@@ -336,7 +336,7 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .status-topics .track i { display: block; height: 100%; background: var(--c); transform-origin: 0 50%;
                           animation: grow-x .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
 
-/* ---- the basemap: Esri's dark grey canvas tinted to deep water; heat and dots add light over it (screen) ---- */
+/* ---- the basemap: Esri's dark grey canvas tinted to deep water; heat adds light over it (screen) ---- */
 .leaflet-container { background: var(--chart); font: inherit; }
 .leaflet-tile-pane { filter: sepia(1) hue-rotate(140deg) saturate(1.4) brightness(.82) contrast(1.45); }
 .leaflet-labels-pane { filter: sepia(.6) hue-rotate(120deg) saturate(.6) brightness(1.1); pointer-events: none; opacity: .6; }
@@ -354,15 +354,16 @@ body.flying .leaflet-heatmap-layer { opacity: 0; }
                                   animation: ripple 1.6s var(--ease) both; }
 .ripple::after { animation-delay: .35s; }
 @keyframes ripple { from { transform: scale(.1); opacity: 1; } to { transform: scale(1); opacity: 0; } }
-.leaflet-overlay-pane, .leaflet-marker-pane { transition: opacity .25s var(--ease); }
-body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity: .55; }
+.leaflet-overlay-pane, .leaflet-points-pane, .leaflet-marker-pane { transition: opacity .25s var(--ease); }
+body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-points-pane, body.lamp-on .leaflet-marker-pane { opacity: .55; }
 /* the lamp: a magenta fix on the place, ringed, with a faint wash around it */
 .lamp { pointer-events: none; }
 .lamp i { position: absolute; inset: 0; border-radius: 50%; animation: lamp-in .25s var(--ease);
           background: radial-gradient(circle, rgba(233, 85, 159, .32) 0, rgba(233, 85, 159, .12) 22%, transparent 60%); }
 .lamp::before, .lamp::after { content: ""; position: absolute; left: 50%; top: 50%; border-radius: 50%; }
-.lamp::after { width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid var(--lamp); }
+.lamp::after { width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--lamp); }
 .lamp::before { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--lamp); }
+.pointed .lamp::before { display: none; }  /* the report's own symbol is there */
 /* the ring closes on the place, the way a navigator takes a fix */
 .lamp::after { animation: fix-on .35s var(--ease); }
 @keyframes lamp-in { from { opacity: 0; transform: scale(.85); } }

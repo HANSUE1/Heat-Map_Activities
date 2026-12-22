@@ -106,7 +106,9 @@ the text (approximate).
   the stored reports at each start. To let a kind of story in, add its word to `SERIOUS` or `GOVERNMENT`; to keep one
   out, add it to `SOFT`.
 - **How we know:** Official & measured (agencies, sensors, ACLED), News headline (Google News and outlet feeds),
-  Machine-coded news (GDELT), Social post. On the map: solid dot official, ring headline, dashed ring coded, small ring post.
+  Machine-coded news (GDELT), Social post. On the map each report
+  is its topic's symbol (the rail shows the same ones) in a circle: filled official, ring headline, dashed ring coded,
+  small thin ring post.
 
 Headlines and posts take the topic of the word that found them (`NEWS_WORDS` in `sources/keywords.py`), in English,
 Filipino and Cebuano (baha, lindol, linog, bagyo, sunog, trapik, pinatay, holdap, tigil-pasada...). Words match their
@@ -208,7 +210,7 @@ static/            no build step, Leaflet + leaflet.heat from a CDN
   grouped. The heat, the bubbles and the type counts count stories; the reports list shows each story once, with how
   many sources carry it.
 - `/api/heatmap` groups events into grid cells about 16 px wide at the requested zoom; the page draws them in six
-  hard-edged density bands. Numbered bubbles give real counts for the 10 busiest areas; from zoom 6 events are dots.
+  hard-edged density bands. Numbered bubbles give real counts for the 10 busiest areas; from zoom 6 each event is a point with its topic's symbol.
 - `24h` is the last 24 hours, not the calendar day so far. Chip and grid counts follow the selected date range.
 - The design system is in `DESIGN.md`. After changing `store.py`, restart `server.py`.
 

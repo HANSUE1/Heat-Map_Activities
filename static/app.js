@@ -11,6 +11,25 @@ const LIVE_MS = 60e3;       // re-pull the view this often (server.py collects n
 const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', health: 'Health',
                      politics: 'Government', mobility: 'Traffic', news: 'Other' };
 
+// each topic's symbol, on the map's points and in the rail: one filled shape on a 16-unit square (holes by even-odd)
+const TOPIC_SHAPE = {
+  disaster: 'M8 1.5L15 14H1zM7.1 6v4h1.8V6zM7.1 11v1.7h1.8V11z',
+  conflict: 'M8 .8l1.6 3.9 3.5-2-1.2 3.9 3.5 1.4-3.5 1.6 1.4 3.6-3.6-1.4L8 15.2l-1.7-3.4-3.6 1.4 1.4-3.6L.6 8l3.5-1.4-1.2-3.9 3.5 2z',
+  unrest: 'M1.5 6H5l8-4v12l-8-4H1.5zM5 11l2.4 1.2.6 2.8H5.6z',
+  crime: 'M8 1l6 2.2v4.3c0 3.6-2.5 6.2-6 7.5-3.5-1.3-6-3.9-6-7.5V3.2z',
+  health: 'M5.8 1.8h4.4v4h4v4.4h-4v4H5.8v-4h-4V5.8h4z',
+  politics: 'M8 1l7 3.8v1.4H1V4.8zM2.5 7.2h2.2v4.6H2.5zM6.9 7.2h2.2v4.6H6.9zM11.3 7.2h2.2v4.6h-2.2zM1 12.8h14V15H1z',
+  mobility: 'M4 2.5h8L13.6 7l1.4 1.4V14h-2.6v-1.8H3.6V14H1V8.4L2.4 7zM5.1 4.2L4.2 7h7.6l-.9-2.8z',
+  news: 'M2 2h12v12H2zM4 4v3h8V4zM4 8.6V10h8V8.6zM4 11.2v1.3h5v-1.3z',
+};
+const topicMark = t => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('class', 'dot'); s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', TOPIC_SHAPE[t] || TOPIC_SHAPE.news); p.setAttribute('fill-rule', 'evenodd');
+  s.style.fill = token(`--t-${t}`); s.append(p);
+  return s;
+};
+
 const icon = (name, cls = '') => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls);
@@ -85,6 +104,22 @@ const simpleheatGPU = window.simpleheat;
 window.simpleheat = canvas => { canvas.getContext('2d', { willReadFrequently: true }); return simpleheatGPU(canvas); };
 const heat = L.heatLayer([], { radius: 16, blur: 12, maxZoom: 0, max: 1.2, minOpacity: 0.08, gradient: BAND_GRADIENT }).addTo(map);
 const points = L.layerGroup().addTo(map);
+map.createPane('points').style.zIndex = 455;  // over the live traffic (420) and the place names (450), under the lamp (460)
+// a report's point: the circle says how we know (dotStyle), the symbol in it the topic. On canvas, as hundreds can be in view
+const shapes = Object.fromEntries(Object.entries(TOPIC_SHAPE).map(([t, d]) => [t, new Path2D(d)]));
+const Point = L.CircleMarker.extend({
+  _updatePath() {
+    L.CircleMarker.prototype._updatePath.call(this);
+    const { _ctx: ctx, _drawing: drawing } = this._renderer, o = this.options;
+    if (!drawing || this._empty()) return;
+    const k = this._radius * 1.15 / 16;
+    ctx.save();
+    ctx.translate(this._point.x, this._point.y); ctx.scale(k, k); ctx.translate(-8, -8);
+    ctx.globalAlpha = o.opacity; ctx.fillStyle = o.ink;
+    ctx.fill(shapes[o.topic] || shapes.news, 'evenodd');
+    ctx.restore();
+  },
+});
 
 // ---- the graticule: a chart's 5-degree grid, under the heat, so a place keeps its bearings at any zoom
 map.createPane('graticule').style.zIndex = 250;  // over the tiles (200), under the heat (400)
@@ -150,7 +185,7 @@ map.on('mouseout', () => {
 });
 
 // ---- the lamp: the report under the eye lights its place on the chart, and everything else on the map dims a step
-map.createPane('lamp').style.zIndex = 430;  // over the heat, under the place names (450) and the dots and bubbles
+map.createPane('lamp').style.zIndex = 460;  // over the points (455), under the bubbles (600)
 const lamp = L.marker([0, 0], { pane: 'lamp', interactive: false, keyboard: false,
                                 icon: L.divIcon({ className: 'lamp', html: '<i></i>', iconSize: [280, 280] }) });
 let popupOpen = false;  // set by the popupopen/popupclose handlers below
@@ -614,9 +649,10 @@ async function load(live = false) {
     showHeat(cells);
     drawBubbles(showPoints ? [] : cells);  // close in, single-event dots take over
     points.clearLayers();
+    map.getContainer().classList.toggle('pointed', showPoints);
     const ringed = new Set();
     const dots = showPoints ? perStory(found) : [];
-    for (const e of dots) {  // canvas dots (preferCanvas): the evidence mark in the topic's colour
+    for (const e of dots) {
       // a report placed by a name sits on that town's or province's centre: from street level its dot read as the spot
       // itself (a stabbing in Intramuros on Manila's centre). A ring the size of the place says how far off it may be.
       if (APPROX_M[e.located] && !ringed.has(`${e.lat},${e.lng}`)) {
@@ -624,7 +660,7 @@ async function load(live = false) {
         L.circle([e.lat, e.lng], { radius: APPROX_M[e.located], interactive: false, color: token('--ink-3'), weight: 1,
                                    opacity: .35, fillOpacity: .03 }).addTo(points);  // faint and solid: dozens overlap in a city
       }
-      L.circleMarker([e.lat, e.lng], { ...dotStyle(e), topic: topicOf(e.category), base: dotStyle(e) })
+      new Point([e.lat, e.lng], { ...dotStyle(e), pane: 'points', topic: topicOf(e.category), base: dotStyle(e) })
         .bindPopup(() => popup(e), popupOpts())
         .on('mouseover', () => lampOn([e.lat, e.lng])).on('mouseout', lampOff).addTo(points);
     }
@@ -637,7 +673,7 @@ async function load(live = false) {
       wanted = null;
       if (e) openReport(e);
     }
-    $('hint').textContent = showPoints ? `${dots.length.toLocaleString()} newest drawn as dots, shaped by how we know. Select one for details.`
+    $('hint').textContent = showPoints ? `${dots.length.toLocaleString()} newest drawn: the symbol is the topic, the ring how we know. Select one for details.`
                                        : 'Numbers count reports in the busiest areas; hover a small mark for its count. Zoom in to see single reports.';
   } catch (err) {
     if (id === seq) setStatus(`Could not load data: ${err.message || err}. Is server.py running?`, true);
@@ -758,10 +794,11 @@ async function pollStatus() {
 // ---- layers: topic chips (what happened), evidence chips (how we know), and the full grid under "Edit"
 function dotStyle(e) {
   const c = color(e.category), ground = token('--ground');
-  const styles = { official: { radius: 5, weight: 1.5, color: ground, fillColor: c, fillOpacity: .95 },
-                   headline: { radius: 5, weight: 2, color: c, fillColor: ground, fillOpacity: .7 },
-                   coded: { radius: 5, weight: 2, color: c, dashArray: '3 2', fillColor: c, fillOpacity: .15 },
-                   social: { radius: 3.5, weight: 1.5, color: c, fillColor: ground, fillOpacity: .5 } };
+  const r = map.getZoom() < 9 ? 8 : map.getZoom() < 12 ? 10 : 12;  // small while the whole country's are in view
+  const styles = { official: { radius: r, weight: 1.5, color: ground, fillColor: c, fillOpacity: 1, ink: ground },
+                   headline: { radius: r, weight: 2, color: c, fillColor: ground, fillOpacity: .92, ink: c },
+                   coded: { radius: r, weight: 2, color: c, dashArray: '3 2', fillColor: ground, fillOpacity: .92, ink: c },
+                   social: { radius: r - 2, weight: 1, color: c, fillColor: ground, fillOpacity: .92, ink: c } };
   return styles[e.evidence] || styles.official;
 }
 const numCell = ev => { const n = el('span', { className: 'n num' }); n.dataset.ev = ev; return n; };  // dataset is read-only, so not via el()
@@ -799,17 +836,13 @@ function buildLayers(m) {
     // crime has the most types: start it folded
     const box = el('details', { className: 'group', open: t.id !== 'crime' });
     box.dataset.topic = t.id;
-    const dot = el('span', { className: 'dot' });
-    dot.style.background = token(`--t-${t.id}`);
     box.append(el('summary', { className: 'group-head grid-row' },
-                  el('span', { className: 'layer-name' }, icon('chevron'), dot, el('span', { className: 'group-title', textContent: t.label })),
+                  el('span', { className: 'layer-name' }, icon('chevron'), topicMark(t.id), el('span', { className: 'group-title', textContent: t.label })),
                   ...evidence.map(v => numCell(v.id))));
     for (const c of m.categories) if (c.topic === t.id) box.append(layerRow(c));
     $('cats').append(box);
 
-    const chipDot = el('span', { className: 'dot' });
-    chipDot.style.background = token(`--t-${t.id}`);
-    const chip = el('button', { type: 'button', className: 'gchip', title: t.label }, chipDot,
+    const chip = el('button', { type: 'button', className: 'gchip', title: t.label }, topicMark(t.id),
                     el('span', { className: 'label', textContent: t.label }), el('span', { className: 'n num' }));
     chip.dataset.topic = t.id;
     for (const [ev, on] of [['pointerenter', 1], ['focus', 1], ['pointerleave', 0], ['blur', 0]])

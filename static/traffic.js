@@ -8,7 +8,7 @@ const TRAFFIC_TILE = 512;   // half the requests of 256 px tiles on each axis, s
 // shortcut: both directions of a two-way road share one line and the slower one shows; offset them if that misleads
 const ROADS = [['light', 1.5], ['moderate', 3], ['heavy', 5], ['closed', 3]];
 
-map.createPane('traffic').style.zIndex = 420;  // over the heat (400), under the lamp (430) and the place names (450)
+map.createPane('traffic').style.zIndex = 420;  // over the heat (400), under the place names (450) and the reports' points (455)
 const trafficNote = (text, error = false) => { $('traffic-note').textContent = text; $('traffic-note').classList.toggle('error', error); };
 let trafficAt = 0;  // when the newest tile arrived
 
