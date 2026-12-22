@@ -222,6 +222,8 @@ def replace_all(con):
     with con:
         con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
         con.executemany("UPDATE events SET category = ? WHERE rowid = ?", refiled)
+        # filed as exact points until 23 Dec 2026, but GDELT gives a town's centre
+        con.execute("UPDATE events SET located = 'name' WHERE source = 'gdelt' AND located = 'point'")
         twins = _drop_twins(con)
         con.executemany("UPDATE events SET lat = ?, lng = ?, located = ?, place = ?, story = NULL WHERE rowid = ?", moved)
         # a dropped report may have been the first of its story: the rest are grouped again, else a new row that reuses
@@ -412,8 +414,11 @@ def parse_filters(qs):
     scope = one("scope", "map")  # map: placed reports in bbox; nationwide: the reports that name no place, anywhere
     if scope not in ("map", "nationwide"):
         raise ValueError("scope must be map or nationwide")
+    words = one("q", "").split()
+    if len(words) > 10:
+        raise ValueError("q: at most 10 words")
     return {"start": start, "end": end, "tz": tz, "cats": cats, "evidence": evidence, "bbox": bbox, "zoom": zoom, "hours": hours,
-            "scope": scope}
+            "scope": scope, "words": words}
 
 
 def utc_bounds(f):
@@ -426,10 +431,18 @@ def utc_bounds(f):
     return lo, at(f["end"] + timedelta(days=1))
 
 
+def _matching(f):
+    """("AND ...", args) for the reports whose title, text or place holds every search word, in any order."""
+    # shortcut: LIKE reads every row in the date range and folds only A-Z; use FTS5 if searches get slow
+    likes = ["%" + re.sub(r"([\\%_])", r"\\\1", w) + "%" for w in f["words"]]
+    return "AND COALESCE(title, '') || ' ' || COALESCE(detail, '') || ' ' || COALESCE(place, '') LIKE ? ESCAPE '\\' " * len(likes), likes
+
+
 def _where(f):
+    match, words = _matching(f)
     sql = (f"category IN ({','.join('?' * len(f['cats']))}) AND evidence IN ({','.join('?' * len(f['evidence']))}) "
-           "AND event_time >= ? AND event_time < ? ")
-    args = [*f["cats"], *f["evidence"], *utc_bounds(f)]
+           f"AND event_time >= ? AND event_time < ? {match}")
+    args = [*f["cats"], *f["evidence"], *utc_bounds(f), *words]
     if f.get("scope") == "nationwide":
         return sql + "AND located = 'country'", args
     w, s, e, n = f["bbox"]  # nationwide rows sit on one stand-in point: they would pile into a false hotspot
@@ -466,7 +479,8 @@ def meta(con, f=None):
     (within f's date range when given, else all stored), plus first/last event time."""
     where, args = "", []
     if f:
-        where, args = "WHERE event_time >= ? AND event_time < ?", list(utc_bounds(f))
+        match, words = _matching(f)
+        where, args = f"WHERE event_time >= ? AND event_time < ? {match}", [*utc_bounds(f), *words]
     by = {}
     for cat, ev, n in con.execute(f"SELECT category, evidence, COUNT(DISTINCT story) FROM events {where} GROUP BY 1, 2", args):
         by.setdefault(cat, {})[ev] = n

@@ -90,6 +90,10 @@ function setRows(list, rows) {
 const getJSON = url => fetch(url).then(r => r.ok ? r.json()
   : r.json().then(b => b.error || r.statusText, () => r.statusText).then(msg => Promise.reject(new Error(msg))));
 
+// a job the page cannot do without (its categories, the border): tried again until the server answers
+const untilDone = (job, failed = () => {}) => job().catch(err => { failed(err);
+  return new Promise(r => setTimeout(r, 5000)).then(() => untilDone(job, failed)); });
+
 // The evidence mark: solid official, ring headline, dashed ring coded news, small ring social post (base.css .ev).
 function evMark(ev, c) {
   const m = el('span', { className: 'ev' });

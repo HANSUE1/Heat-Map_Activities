@@ -91,7 +91,7 @@ INSTITUTIONS = re.compile(r"\b(Senate|Senators?|Sen\.|House|Congress|Speaker|Omb
 # shortcut: the countries, capitals and people world news names most in Philippine feeds; extend when world news
 # lands on the Nationwide shelf. Not "Hindi": it is also Tagalog for "not", and dropped Tagalog news
 FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden|Canada|Mexico|Brazil|Chile|Argentina|"
-                     r"Peru|Colombia|Venezuela|ICE|TX|Texas|California|Florida|New York|Chicago|Hawaii|Hondura[ns]|UK|U\.K\.|Britain|British|"
+                     r"Peru|Colombia|Venezuela|ICE|TX|Texas|Ohio|California|Florida|New York|Chicago|Hawaii|Hondura[ns]|UK|U\.K\.|Britain|British|"
                      r"England|London|France|French|Paris|Germany|"
                      r"German|Italy|Italian|Spain|Spanish|Netherlands|Dutch|Europe|European|EU|NATO|Vatican|Pope|"
                      r"Ukraine|Russia|Russian|Putin|Zelensky|Israel|Israeli|Gaza|Hamas|Palestin\w*|Iran|Iraq|Syria|"
@@ -232,6 +232,7 @@ def fetch_news_feeds():
     # a changing query string skips a CDN's stale copy: Bombo Radyo's served a feed frozen for a week, and ignores
     # Cache-Control: no-cache. Every feed here accepts the extra parameter.
     bust = f"nocache={int(time.time())}"
+    failed = []
 
     def feed(item):
         name, (outlet, url) = item
@@ -241,7 +242,11 @@ def fetch_news_feeds():
                 print(f"news-feeds: {name} placed no items", file=sys.stderr)
             return rows
         except Exception as e:
-            print(f"news-feeds: {name} failed, {type(e).__name__}: {e}", file=sys.stderr)
+            failed.append(f"{type(e).__name__}: {e}")
+            print(f"news-feeds: {name} failed, {failed[-1]}", file=sys.stderr)
             return []
     with ThreadPoolExecutor(8) as pool:  # in parallel: one stalled feed must not hold the others
-        return dedup(r for rows in pool.map(feed, NEWS_FEEDS.items()) for r in rows)
+        rows = dedup(r for rows in pool.map(feed, NEWS_FEEDS.items()) for r in rows)
+    if len(failed) == len(NEWS_FEEDS):  # offline: not "ok, 0 events"
+        raise RuntimeError(f"every outlet feed failed, {failed[0]}")
+    return rows

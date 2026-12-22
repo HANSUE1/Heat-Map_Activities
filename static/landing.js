@@ -31,6 +31,9 @@ const headline = (e, label) => safeUrl(e.url)
   ? el('a', { className: 'hl', href: e.url, target: '_blank', rel: 'noopener noreferrer', textContent: words(e.title) || label })
   : el('span', { className: 'hl', textContent: words(e.title) || label });
 
+// the live map, opened on this report's place with the report itself open
+const mapLink = e => `/map.html#${new URLSearchParams({ days: '1', at: `${e.lat},${e.lng},10`, open: keyOf(e) })}`;
+
 // ---- the wire: the newest reports, set as wire items
 function renderWire(events, labels, colors) {
   const items = newest(events, 10);
@@ -38,7 +41,7 @@ function renderWire(events, labels, colors) {
     const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
     kind.style.color = colors[e.category.split('.')[0]];
     const mark = evMark(e.evidence, colors[e.category.split('.')[0]]);
-    const li = el('li', {}, el('a', { href: '/map.html', className: 'wire-item' },
+    const li = el('li', {}, el('a', { href: mapLink(e), className: 'wire-item' },
       el('span', { className: 'slug' }, `${dateline(e)} · `, kind),
       el('span', { className: 'headline', textContent: words(e.title) || labels[e.category] }),
       el('span', { className: 'line' }, el('span', { className: 'num', textContent: `${stamp(e)} · ${ago(e)}` }),
@@ -75,7 +78,7 @@ function renderLog(items, labels, colors) {
             headline(e, labels[e.category]),
             el('p', { className: 'tag' }, el('span', { className: 'num', textContent: stamp(e) }),
               el('span', { className: 'sourcing' }, evMark(e.evidence, c), EV[e.evidence] || e.evidence),
-              el('span', { className: `placed${e.located === 'point' ? '' : ' approx'}`, textContent: PLACED[e.located] || e.located }),
+              el('a', { className: `placed${e.located === 'point' ? '' : ' approx'}`, href: mapLink(e), title: 'Show on the live map', textContent: PLACED[e.located] || e.located }),
               el('span', { textContent: sourceName(e) }))));
         row.dataset.key = keyOf(e); row.dataset.n = e.n; row.dataset.located = e.located; row.style.setProperty('--i', e.n);
         return row;

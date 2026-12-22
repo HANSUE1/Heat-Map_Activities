@@ -216,7 +216,8 @@ def parse_emsc(fc, usgs_rows=()):
         p = f["properties"]
         if p.get("auth") == "NEIC":
             continue
-        t = datetime.fromisoformat(p["time"].replace("Z", "+00:00"))
+        # to the second: Python 3.10 cannot read EMSC's one-digit fraction ("...:43.0Z")
+        t = datetime.fromisoformat(p["time"][:19]).replace(tzinfo=timezone.utc)
         if any(abs((t - ut).total_seconds()) < 120 and abs(p["lat"] - la) < 1 and abs(p["lon"] - lo) < 1 for ut, la, lo in usgs):
             continue
         region = (p.get("flynn_region") or "Earthquake").title()
@@ -231,8 +232,10 @@ def parse_emsc(fc, usgs_rows=()):
 
 
 def fetch_emsc(start, end, min_mag):
-    fc = json.loads(get(EMSC_URL.format(f"{start:%Y-%m-%dT%H:%M:%S}", f"{end:%Y-%m-%dT%H:%M:%S}", min_mag, urlencode(BOX))))
-    return list(parse_emsc(fc, fetch_usgs(start, end, min_mag)))
+    reply = get(EMSC_URL.format(f"{start:%Y-%m-%dT%H:%M:%S}", f"{end:%Y-%m-%dT%H:%M:%S}", min_mag, urlencode(BOX)))
+    if not reply:  # no quakes in the window: EMSC answers 204 with an empty body, not an empty list
+        return []
+    return list(parse_emsc(json.loads(reply), fetch_usgs(start, end, min_mag)))
 
 
 # ---- IFRC Alert Hub (official CAP warnings from national agencies, PAGASA's among them) -------

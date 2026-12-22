@@ -4,8 +4,15 @@
    place. base.css loads first. */
 html, body.desk { height: 100%; }
 body.desk { display: flex; flex-direction: column; overflow: hidden; }
+body.desk .masthead { flex: none; }  /* its min-height would let it shrink under a wrapped second row */
 
-/* ---- top bar extras: time range, live, sources ---- */
+/* ---- top bar extras: search, time range, live, sources ---- */
+.search { position: relative; flex: 0 1 320px; min-width: 140px; }
+.search svg { position: absolute; left: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; color: var(--ink-3); pointer-events: none; }
+.search input { width: 100%; height: 34px; padding: 0 8px 0 32px; border: 1px solid var(--rule-2); border-radius: var(--r-ctl);
+                background: var(--ground); color: var(--ink); font-size: 14px; text-overflow: ellipsis; }
+.search input:hover { border-color: var(--ink-3); }
+.search input::-webkit-search-cancel-button { cursor: pointer; }
 .when { position: relative; margin-left: auto; }
 .seg { display: flex; border: 1px solid var(--rule-2); border-radius: var(--r-ctl); overflow: hidden; }
 .seg button { position: relative; z-index: 1; min-height: 32px; padding: 0 14px; border: 0; border-right: 1px solid var(--rule-2); background: none; color: var(--ink-2);
@@ -25,8 +32,10 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
 .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .live.arrived::before { background: var(--fresh); animation: arrived 1.4s var(--ease) forwards; }  /* once, only when a refresh brought new reports */
-.live[data-state="paused"] { color: var(--ink-3); }
-.live[data-state="paused"]::before { background: var(--rule-2); animation: none; }
+.live:is([data-state="paused"], [data-state="idle"]) { color: var(--ink-3); }
+.live:is([data-state="paused"], [data-state="idle"])::before { background: var(--rule-2); animation: none; }
+.live[data-state="down"] { color: var(--danger); }
+.live[data-state="down"]::before { background: var(--danger); animation: none; }
 @keyframes arrived { from { box-shadow: 0 0 0 0 rgba(233, 85, 159, .8); } to { box-shadow: 0 0 0 12px rgba(233, 85, 159, 0); background: var(--ok); } }
 .health { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--rule-2);
           border-radius: var(--r-ctl); background: none; color: var(--ink); font-size: 13px; }
@@ -66,7 +75,8 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
          transition: background-color .15s var(--ease), color .15s var(--ease), opacity .2s var(--ease); }
 .gchip:hover { color: var(--ink); background: var(--raised); }
 .gchip[aria-pressed="true"] { color: var(--ink); }
-.gchip[aria-pressed="mixed"] { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-2); }   /* some types of it are on */
+.gchip[aria-pressed="mixed"] { color: var(--ink); }
+.gchip[aria-pressed="mixed"] .dot { mask: linear-gradient(90deg, #000 50%, rgba(0, 0, 0, .3) 50%); }   /* half lit: some types of it are on */
 .gchip .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gchip .n { font: 13px var(--mono); color: var(--ink-3); }
 .gchip[aria-pressed="true"] .n { color: var(--ink-2); }
@@ -174,7 +184,9 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 /* the name on its own line; count, status and summary share the line under it */
 /* a grid, not a wrapping flex row: a third line would resize the chart under the pointer as reports are hovered */
 .tb-head { flex: 1 1 auto; min-width: 0; display: grid; align-items: baseline; column-gap: 12px;
-           grid-template-columns: minmax(0, max-content) minmax(0, max-content) minmax(0, 1fr); }
+           grid-template-columns: max-content minmax(0, max-content) minmax(0, 1fr); }
+/* the total first: it holds still while the count beside it comes and goes with the pointer */
+#status { grid-area: 2 / 1; }  #place-count { grid-area: 2 / 2; }  .summary { grid-area: 2 / 3; }
 .tb-head .place-bar { grid-column: 1 / -1; }
 .tb-head > :not(.place-bar) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-block[data-level="surging"] { --lvl: var(--danger); }
@@ -216,9 +228,9 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .scale-bands { display: grid; grid-template-columns: repeat(6, 1fr); height: 8px; border-radius: 2px; overflow: hidden; }
 .scale-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 11px; color: var(--ink-3); }
 .scale-axis span:nth-child(2) { color: var(--ink-2); }
-.strength { flex: none; display: grid; grid-template-columns: auto 160px; align-items: center; gap: 12px; font-size: 12px; color: var(--ink-2); }
+.strength { flex: 0 1 auto; min-width: 0; display: grid; grid-template-columns: auto minmax(60px, 160px); align-items: center; gap: 12px; font-size: 12px; color: var(--ink-2); }
 .strength input { width: 100%; margin: 0; accent-color: var(--ink); }
-#hint { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); text-align: right;
+#hint { flex: 1 1 0; min-width: 0; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); text-align: right;
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #hint:empty { display: none; }
 
@@ -253,7 +265,10 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .note:empty { display: none; }
 .note code { font: 12px var(--mono); color: var(--ink); background: var(--chart); border: 1px solid var(--rule); border-radius: 4px;
              padding: 0 4px; user-select: all; word-break: break-all; }
-.feed > .note { padding: 8px 20px 0; margin: 0; }
+.list-end { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px 20px; }
+.list-end[hidden] { display: none; }
+.list-end .note { margin: 0; }
+.list-end .tool { flex: none; }
 
 /* ---- a report: dateline and type, the headline, then time, sourcing and tags. Focus dims the rest. ---- */
 .report-list { list-style: none; margin: 0; padding: 0; }
@@ -325,6 +340,8 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 .leaflet-container { background: var(--chart); font: inherit; }
 .leaflet-tile-pane { filter: sepia(1) hue-rotate(140deg) saturate(1.4) brightness(.82) contrast(1.45); }
 .leaflet-labels-pane { filter: sepia(.6) hue-rotate(120deg) saturate(.6) brightness(1.1); pointer-events: none; opacity: .6; }
+/* the filter's contrast takes Esri's grey sea to black: lift it to the chart's own deep water, as outside the neatline */
+#map::before { content: ""; position: absolute; inset: 0; z-index: 401; pointer-events: none; background: var(--chart); mix-blend-mode: lighten; }
 .leaflet-overlay-pane, .leaflet-lamp-pane { mix-blend-mode: screen; }
 .leaflet-lamp-pane, .leaflet-traffic-pane { pointer-events: none; }
 /* the bands cover a lot of land: let the map show through. New heat dissolves into the old (app.js showHeat) */
@@ -356,10 +373,12 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 .leaflet-top .leaflet-control { margin-top: var(--gap); }
 .leaflet-right .leaflet-control { margin-right: var(--gap); }
 .leaflet-bar { border: 1px solid var(--rule-2) !important; border-radius: var(--r-ctl); overflow: hidden; box-shadow: var(--lift); }
-.leaflet-bar a, .leaflet-bar a:hover { width: 36px; height: 36px; line-height: 36px; background: var(--panel); color: var(--ink);
+#map .leaflet-bar a { width: 36px; height: 36px; line-height: 36px; background: var(--panel); color: var(--ink);
                                        border-color: var(--rule) !important; font-weight: 400; }
-.leaflet-bar a:hover { background: var(--raised); }
-.leaflet-bar a.leaflet-disabled { background: var(--panel); color: var(--rule-2); }
+#map .leaflet-bar a:hover { background: var(--raised); }
+#map .leaflet-bar a:has(svg) { display: grid; place-items: center; }
+.leaflet-bar svg { width: 16px; height: 16px; }
+#map .leaflet-bar a.leaflet-disabled { background: var(--panel); color: var(--rule-2); }
 .leaflet-control-attribution { background: rgba(6, 20, 25, .85) !important; color: var(--ink-3); font-size: 11px; border-radius: 4px 0 0 0; }
 .leaflet-control-attribution a { color: var(--ink-3); }
 .leaflet-popup-content-wrapper { background: var(--panel); color: var(--ink); border: 1px solid var(--rule-2); border-radius: var(--r-card); box-shadow: var(--lift);
@@ -427,14 +446,15 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
 @keyframes breathe { 50% { opacity: .4; } }
 
 /* ---- narrower desktops: panels give way by priority, the rail first (to its marks and counts), then the panel ---- */
+@media (max-width: 1599px) { #hint { display: none; } }  /* no room for the sentence; bubbles and dots carry their own titles */
 @media (max-width: 1280px) {
   .desk-body { grid-template-columns: 208px minmax(0, 1fr) 360px; }
   #cats { left: calc(208px + var(--gap)); }
-  #hint { display: none; }  /* bubbles and dots carry their own titles */
 }
 @media (max-width: 1080px) {
   .masthead { flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px; }
-  .nav { display: none; }
+  .search { flex: 1 1 0; max-width: 320px; }
+  .spark { display: none; }  /* the Status tab has the week */
   /* the rail gives way to its marks and counts (names stay as tooltips and for screen readers); the neatline to bars and ticks */
   .desk-body { grid-template-columns: 72px minmax(0, 1fr) 320px; --edge: 10px; }
   .filterbar { padding: 16px 8px; gap: 16px; }
@@ -446,6 +466,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .roads .note { padding: 0; font-size: 11px; }
   .filter-tools { padding: 0; }
   .view { display: none; }
+  .views { order: 1; }  /* two buttons without the menu: under the marks */
   .tool { width: 100%; padding: 4px; font-size: 12px; line-height: 1.2; white-space: normal; }
   #cats { left: calc(72px + var(--gap)); }
   .edge span { display: none; }
@@ -458,11 +479,22 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .pop-panel { top: 104px; }
 }
 
+/* small tablets: the bar stays one row, the legend's slider takes what is left */
+@media (max-width: 880px) {
+  /* the mark alone: the search takes the name's room */
+  .wordmark-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .health-label { display: none; }
+  .cond { display: none; }  /* no room beside the place: the Status tab has it */
+  .scale { gap: 12px; }
+  .scale-key { width: 100px; }
+  .strength { flex: 1 1 0; min-width: 0; grid-template-columns: auto minmax(0, 1fr); }
+}
+
 /* ---- phones: bar, then the filter strip and the title line docked above the chart; the panel a bottom sheet ---- */
 @media (max-width: 640px) {
   .masthead { gap: 8px; padding: 8px 12px; }
-  .wordmark { font-size: 15px; }
-  .health-label { display: none; }  /* the wordmark links to the landing */
+  .search { max-width: none; }
+  .search input, input[type=date] { height: 40px; font-size: 16px; }  /* iOS zooms the page into a smaller field */
   .when { order: 10; flex: 1 1 100%; margin: 0; }
   .seg button { flex: 1; }
   .dates { left: 0; right: 0; width: auto; }
@@ -471,6 +503,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .filterbar { flex: none; flex-direction: row; gap: 12px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none;
                border-right: 0; border-bottom: 1px solid var(--rule); }
   .axis { display: flex; align-items: center; flex: none; }
+  .views { order: 0; }
   .gchips { display: flex; flex-wrap: nowrap; gap: 4px; }
   .gchip { flex: none; display: inline-flex; grid-template-columns: none; gap: 6px; padding: 0 10px; min-height: 36px; }
   .gchip .label { position: static; width: auto; height: auto; clip-path: none; }
@@ -496,7 +529,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   #place-count { margin: 0; }
   #status { flex-basis: 100%; margin: 0; }
   #status:empty { display: none; }
-  .summary, .cond { display: none; }
+  .summary { display: none; }
   .scale-axis span:nth-child(2), #hint, .strength { display: none; }  /* the ramp alone on phones */
   #panel { position: absolute; top: auto; left: 0; right: 0; bottom: 0; height: 55%; border: 1px solid var(--rule); border-bottom: 0;
            border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--lift);
@@ -508,7 +541,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .tabs [role="tab"] { min-height: 44px; }
   .icon-btn { display: grid; }
   #panel[data-sheet="peek"] { height: auto; }
-  #panel[data-sheet="peek"] .foot, #panel[data-sheet="peek"] .guide, #panel[data-sheet="peek"] #reports-count,
+  #panel[data-sheet="peek"] .foot, #panel[data-sheet="peek"] .guide, #panel[data-sheet="peek"] .list-end,
   #panel[data-sheet="peek"] .history { display: none; }
   #panel[data-sheet="peek"] #body { flex: none; max-height: 112px; overflow: hidden; }
   #panel[data-sheet="full"] { height: 100%; }
@@ -517,9 +550,11 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-marker-pane { opacity:
   .leaflet-bottom { bottom: var(--sheet, 72px); }
   body[data-sheet="full"] .leaflet-bottom { display: none; }
   body.popup-open .leaflet-control-zoom { display: none; }
-  .layer { padding: 8px 16px 8px 32px; }
+  .grid-row { grid-template-columns: minmax(0, 1fr) repeat(4, 36px); }
+  .layer { padding: 8px 16px; }
+  .layer .ellipsis { white-space: normal; line-height: 1.25; }
   .pop-panel { inset: auto 0 0 0; width: auto; max-height: 75vh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
 }
-@media (hover: none) { .layer .only { opacity: 1; } }
+@media (hover: none) { .layer .only { position: static; flex: none; margin-left: auto; min-height: 28px; opacity: 1; } }  /* beside the name, not over it */
 /* base.css stops all motion when asked; the ripple's rings would then sit still on the map, so drop them */
 @media (prefers-reduced-motion: reduce) { .ripple { display: none; } }

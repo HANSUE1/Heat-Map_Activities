@@ -133,7 +133,7 @@ const Field = (() => {
 
   new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); seen = true; plot(); draw(); } }, { threshold: .35 }).observe(canvas);
   new ResizeObserver(() => { clearTimeout(layout.t); layout.t = setTimeout(layout, 60); }).observe(canvas);
-  Places.load().then(f => { border = f; paintBase(); });
+  untilDone(Places.load).then(f => { border = f; paintBase(); });
   return {
     hot(c) { cells = c; paintBase(); },
     marks(list) { marks = list.map(m => ({ ...m, at: (m.fresh || !seen) && !calm.matches ? Infinity : 0 })); if (seen) plot(); draw(); },

@@ -5,7 +5,7 @@ if (!window.L || !L.heatLayer) {  // the page has no other use for the CDN, so s
   throw new Error('Leaflet or leaflet.heat did not load');
 }
 const POINTS_ZOOM = 6;      // at or above this zoom, also draw individual events
-const REPORTS_SHOWN = 100;  // /api/events returns up to 1000, newest first
+const REPORTS_SHOWN = 100;  // rows listed at first, and added by each "Show more"; /api/events returns up to 1000, newest first
 const LIVE_MS = 60e3;       // re-pull the view this often (server.py collects new data every 5 minutes)
 // Every report has a topic (what happened) and an evidence level (how we know); both lists come from /api/meta.
 const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', health: 'Health',
@@ -59,7 +59,15 @@ const fitArea = () => map.setMinZoom(map.getBoundsZoom(AREA));
 fitArea();
 map.on('resize', fitArea);
 new ResizeObserver(() => map.invalidateSize()).observe($('map'));  // the docked strips change height as fonts load
-L.control.zoom({ position: 'topright' }).addTo(map);
+const zoomBar = L.control.zoom({ position: 'topright' }).addTo(map).getContainer();
+// back to the whole country in one step, after a flight to a report. In the zoom bar, so it is built as Leaflet builds those
+const whole = zoomBar.appendChild(el('a', { href: '#', role: 'button', title: 'Show the whole country', ariaLabel: 'Show the whole country' }, icon('frame')));
+L.DomEvent.disableClickPropagation(whole);
+whole.addEventListener('click', e => { e.preventDefault(); untilDone(Places.load).then(frameCountry); });
+function frameCountry(f) {
+  map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, $('panel').offsetHeight + 16] }
+                                                 : { padding: [32, 32] });
+}
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/{style}/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community';
 const tiles = { maxZoom: 16, noWrap: true, bounds: AREA };
@@ -183,7 +191,7 @@ function drawBubbles(cells) {
     if (top) labelled++;
     const size = top ? Math.round(22 + 5 * Math.log10(b.n)) : 12;
     const id = `${z} ${at} ${b.n} ${top}`, hit = Math.max(24, size);  // the small marks keep a 24 px target
-    sounded.set(id, before.get(id) || L.marker(at, { title: `${b.n.toLocaleString()} events. Select to zoom in.`, alt: `${b.n} events`, zIndexOffset: top ? 1000 : 0,
+    sounded.set(id, before.get(id) || L.marker(at, { title: `${b.n.toLocaleString()} reports. Select to zoom in.`, alt: `${b.n} reports`, zIndexOffset: top ? 1000 : 0,
                    icon: L.divIcon({ className: top ? 'bubble num' : 'bubble minor', iconSize: [hit, hit],
                                      html: `<i style="width:${size}px;height:${size}px">${top ? compact.format(b.n) : ''}</i>` }) })
       .on('click', () => map.setView(at, Math.min(z + 2, POINTS_ZOOM)))
@@ -293,10 +301,12 @@ $('heat-strength').addEventListener('input', e => heat.setOptions({ max: 1.2 * 2
 // ---- time range. The date inputs are days in this browser's time zone; the server is told the offset.
 // days: 1, 7, 30, 'all', or 'custom' (the date inputs show only for custom).
 // 1 is the last 24 hours: yesterday and today, cut to 24 h by the server (hours=24), so it is never "since midnight".
+const searched = () => $('search').value.trim();
 const startFor = (days, end) => daysAgo(Math.max(1, days - 1), end);
 const rangeParams = () => {
   const q = { start: $('start').value, end: $('end').value, tz: tzParam() };
   const quick = document.querySelector('[data-days][aria-pressed="true"]');
+  if (searched()) q.q = searched();
   return quick && quick.dataset.days === '1' ? { ...q, hours: '24' } : q;
 };
 function syncDates(days) {
@@ -418,25 +428,36 @@ const point = e => { lit = e && keyOf(e); cancelAnimationFrame(litFrame);
                      litFrame = requestAnimationFrame(() => { if (e) lampOn([e.lat, e.lng]); else lampOff(); announce(e); }); };
 const light = e => point(e);
 const unlight = () => point(null);
+// the foot of a list that holds more than it shows
+function listEnd(id, shown, total, more) {
+  const box = $(id);
+  box.hidden = shown >= total;
+  box.querySelector('p').textContent = `The newest ${shown.toLocaleString()} of ${total.toLocaleString()}${more ? ' loaded. Narrow the dates or the view to reach older ones' : ''}.`;
+}
+let listed = [], shown = REPORTS_SHOWN;
+$('reports-end').querySelector('button').addEventListener('click', () => { shown += REPORTS_SHOWN; renderReports(listed, true); });
 function renderReports(all, live) {
+  listed = all;
   const evs = perStory(all);
   // NEW = arrived since the previous live refresh; a filter or map change starts a fresh baseline
   const isNew = e => live && !shownKeys.has(keyOf(e)) && e.event_time > shownNewest;
   // a small pan or zoom often brings back the same reports: keep the rows (a rebuild is a full relayout). A live tick
   // always rebuilds, so the rows' times stay current.
-  const sig = `${all.length >= 1000}\n${evs.map(keyOf).join('\n')}`;
+  const sig = `${all.length >= 1000} ${shown} ${searched()}\n${evs.map(keyOf).join('\n')}`;
   if (!live && sig === shownSig) return;
   shownSig = sig;
   const rows = [];
   let arrived = false;
-  const n = Math.min(evs.length, REPORTS_SHOWN);
+  const n = Math.min(evs.length, shown);
   // the server sends at most 1000 (before the article dedup above): a full answer means there are more
   reportsTotal = evs.length ? (all.length >= 1000 ? '1k+' : evs.length.toLocaleString()) : '';
   roll($('reports-badge'), reportsTotal);
   placeCounts = new Map();
   for (const e of evs) if (e.located !== 'country') placeCounts.set(dateline(e), (placeCounts.get(dateline(e)) || 0) + 1);
-  $('reports-count').textContent = evs.length > n ? `Showing the newest ${n}.` : '';
-  if (!evs.length) rows.push(el('li', { className: 'empty-note', textContent: 'No reports in this view. Zoom out, widen the time range or turn on more layers.' }));
+  listEnd('reports-end', n, evs.length, all.length >= 1000);
+  if (!evs.length) rows.push(el('li', { className: 'empty-note', textContent: searched()
+    ? `No reports in this view hold “${searched()}”. Check the spelling, zoom out or widen the time range.`
+    : 'No reports in this view. Zoom out, widen the time range or turn on more types.' }));
   for (const e of evs.slice(0, n)) {
     const fresh = isNew(e);
     arrived ||= fresh;
@@ -459,6 +480,7 @@ function renderReports(all, live) {
 // and flies there; a nationwide one has no place to show, so it opens in the list itself, never on the map.
 const APPROX = { name: 'Approx. place' };
 const APPROX_M = { name: 2000, area: 25000 };  // ring radius, metres: about a town's or district's reach, a province's
+const openReport = e => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map);
 function reportRow(e, fresh = false, open = false) {
   const kind = el('span', { className: 'kind', textContent: labels[e.category] });
   kind.style.setProperty('--c', color(e.category));
@@ -492,7 +514,7 @@ function reportRow(e, fresh = false, open = false) {
     // open once the flight lands: auto-pan is skipped mid-flight, which left popups under the filter sheet
     document.body.classList.add('flying');
     map.once('moveend', () => document.body.classList.remove('flying'));
-    map.once('moveend', () => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map));
+    map.once('moveend', () => openReport(e));
     map.flyTo([e.lat, e.lng], Math.max(map.getZoom(), 10), { animate: !calm.matches });
   });
   return li;
@@ -500,19 +522,27 @@ function reportRow(e, fresh = false, open = false) {
 
 // The Nationwide shelf: the same filters and dates, no map view. Fetched again only when those change or on a live tick.
 const NATIONWIDE_SHOWN = 30;
-let nationwideFor = '';
+let nationwideFor = '', national = [], nationalMore = false, nationalShown = NATIONWIDE_SHOWN;
+$('nat-end').querySelector('button').addEventListener('click', () => { nationalShown += NATIONWIDE_SHOWN; renderNationwide(); });
+function renderNationwide() {
+  // a live tick must not fold the report being read
+  const open = new Set([...$('nat-reports').querySelectorAll('[aria-expanded="true"]')].map(b => b.closest('li').dataset.key));
+  setRows($('nat-reports'), national.slice(0, nationalShown).map(e => reportRow(e, false, open.has(keyOf(e)))));
+  listEnd('nat-end', Math.min(national.length, nationalShown), national.length, nationalMore);
+}
 function loadNationwide(q, force) {
   const key = String(q);
   if (!force && key === nationwideFor) return;
+  if (key !== nationwideFor) nationalShown = NATIONWIDE_SHOWN;
   nationwideFor = key;
   getJSON('/api/events?' + q).then(rows => {
     if (key !== nationwideFor) return;
-    const seen = new Set(), evs = rows.filter(e => !seen.has(e.story) && seen.add(e.story));
-    showNatTab(evs.length > 0);
-    roll($('nat-badge'), rows.length >= 1000 ? '1k+' : evs.length.toLocaleString());
-    // a live tick must not fold the report being read
-    const open = new Set([...$('nat-reports').querySelectorAll('[aria-expanded="true"]')].map(b => b.closest('li').dataset.key));
-    setRows($('nat-reports'), evs.slice(0, NATIONWIDE_SHOWN).map(e => reportRow(e, false, open.has(keyOf(e)))));
+    const seen = new Set();
+    national = rows.filter(e => !seen.has(e.story) && seen.add(e.story));
+    nationalMore = rows.length >= 1000;
+    showNatTab(national.length > 0);
+    roll($('nat-badge'), nationalMore ? '1k+' : national.length.toLocaleString());
+    renderNationwide();
   }).catch(() => showNatTab(false));
 }
 
@@ -560,6 +590,8 @@ async function load(live = false) {
   if (!document.querySelector('#cats input')) return;
   const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value), evs = evidenceOn();
   updateSummary();
+  saveState();
+  if (!live) shown = REPORTS_SHOWN;
   const id = ++seq;
   showHistory();
   updateCounts(live);
@@ -597,10 +629,16 @@ async function load(live = false) {
         .on('mouseover', () => lampOn([e.lat, e.lng])).on('mouseout', lampOff).addTo(points);
     }
     focusTopic(focused);
-    const total = cells.reduce((s, c) => s + c[2], 0);
-    setStatus(`${total.toLocaleString()} events in view`);
+    // the same number as the Reports badge, while the answer holds every report in view; past that, the map's own count
+    const total = found.length < 1000 ? perStory(found).length : cells.reduce((s, c) => s + c[2], 0);
+    setStatus(`${total.toLocaleString()} ${total === 1 ? 'report' : 'reports'} in view`);
+    if (wanted) {  // a link from the landing page names a report: open it, once
+      const e = found.find(x => `${x.source} ${x.source_id}` === wanted);
+      wanted = null;
+      if (e) openReport(e);
+    }
     $('hint').textContent = showPoints ? `${dots.length.toLocaleString()} newest drawn as dots, shaped by how we know. Select one for details.`
-                                       : 'Numbers count events in the busiest areas; hover a small mark for its count. Zoom in to see single events.';
+                                       : 'Numbers count reports in the busiest areas; hover a small mark for its count. Zoom in to see single reports.';
   } catch (err) {
     if (id === seq) setStatus(`Could not load data: ${err.message || err}. Is server.py running?`, true);
   } finally {
@@ -614,6 +652,7 @@ const SOCIAL_JOBS = ['mastodon', 'bluesky', 'reddit', 'telegram', 'facebook', 'i
 const jobEvidence = n => n === 'gdelt' ? 'coded' : ['google-news', 'news-feeds', 'search'].includes(n) ? 'headline'
   : SOCIAL_JOBS.includes(n) ? 'social' : 'official';
 const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines', acled: 'ACLED conflict events' };
+let down = false;  // the server did not answer the last status poll
 let acledCredited = false;  // ACLED's terms ask for a credit on the map itself
 let status = null, historyDone = -1, lastHistoryRefresh = 0, wasPulling = false;
 
@@ -696,6 +735,8 @@ function showHistory() {
 async function pollStatus() {
   try {
     status = await getJSON('/api/status');
+    if (down) { down = false; clearTimeout(timer); load(true); }  // the server is back: show what came in meanwhile
+    setLive();
     renderSources(status);
     showHistory();
     const h = status.history || {};
@@ -709,7 +750,7 @@ async function pollStatus() {
     const pulling = Boolean(status.live && status.live.running);
     if (wasPulling && !pulling && !popupOpen && !document.hidden) { clearTimeout(timer); load(true); }
     wasPulling = pulling;
-  } catch { /* keep the last status on screen */ }
+  } catch { down = true; setLive(); }  // the last reports stay on screen, but nothing new comes in: say so
   const busy = status && status.collecting && (status.live.running || (status.history.total && status.history.done < status.history.total));
   setTimeout(pollStatus, busy ? 3000 : 15000);
 }
@@ -806,9 +847,39 @@ function applyView(name) {
   const v = VIEWS[name], on = new Set(viewCats(v));
   document.querySelectorAll('#cats input').forEach(i => { i.checked = on.has(i.value); });
   for (const b of $('echips').children) b.setAttribute('aria-pressed', String(!v.evidence || v.evidence.includes(b.dataset.ev)));
+  $('search').value = '';
   setRange(v.days);
 }
+
+// ---- the address holds what the map shows, so a reload keeps it and a copied link opens it: #days (or start and end),
+// types, ev, q and at=lat,lng,zoom; open names one report (the landing page's links)
+const linked = new URLSearchParams(location.hash.slice(1));
+let wanted = linked.get('open');
+const linkedAt = (linked.get('at') || '').split(',').map(Number);
+const framed = linkedAt.length === 3 && linkedAt.every(Number.isFinite);  // the link says where to look: do not frame the country
+if (framed) map.setView(linkedAt.slice(0, 2), linkedAt[2], { animate: false });
+addEventListener('hashchange', () => location.reload());  // a link pasted over this one; saveState does not fire it
+function saveState() {
+  const s = new URLSearchParams(), days = document.querySelector('[data-days][aria-pressed="true"]')?.dataset.days;
+  const inputs = [...document.querySelectorAll('#cats input')], evs = evidenceOn(), c = map.getCenter();
+  if (days === 'custom') { s.set('start', $('start').value); s.set('end', $('end').value); } else if (days && days !== '7') s.set('days', days);
+  if (inputs.some(i => String(i.checked) !== i.dataset.default)) s.set('types', inputs.filter(i => i.checked).map(i => i.value).join());
+  if (evs.length !== evidence.length) s.set('ev', evs.join());
+  if (searched()) s.set('q', searched());
+  s.set('at', [c.lat.toFixed(4), c.lng.toFixed(4), +map.getZoom().toFixed(1)].join());
+  history.replaceState(null, '', `#${String(s).replaceAll('%2C', ',')}`);
+}
+function openState() {
+  applyView('all');
+  if (linked.has('types')) { const on = linked.get('types').split(','); document.querySelectorAll('#cats input').forEach(i => { i.checked = on.includes(i.value); }); }
+  if (linked.has('ev')) { const on = linked.get('ev').split(','); for (const b of $('echips').children) b.setAttribute('aria-pressed', String(on.includes(b.dataset.ev))); }
+  $('search').value = linked.get('q') || '';
+  const days = linked.get('days'), [start, end] = ['start', 'end'].map(k => linked.get(k));
+  if (['1', '30', 'all'].includes(days)) setRange(days === 'all' ? days : +days);
+  else if ([start, end].every(d => /^\d{4}-\d\d-\d\d$/.test(d || '')) && start <= end) { $('start').value = start; $('end').value = end; syncDates('custom'); }
+}
 function currentView() {
+  if (searched()) return '';
   const pressed = document.querySelector('[data-days][aria-pressed="true"]');
   const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value).sort().join();
   const evs = evidenceOn().join();
@@ -876,7 +947,7 @@ function updateSummary() {
   const evOff = all.filter(v => !evs.includes(v));
   const how = evOff.length === 0 ? '' : evs.length === 0 ? 'no evidence' : evs.length === 1 ? `${EV_SHORT[evs[0]]} only`
     : `${evOff.map(v => EV_SHORT[v]).join(', ')} off`;
-  $('summary').textContent = [rangeText(), what, how].filter(Boolean).join(' · ');
+  $('summary').textContent = [searched() && `“${searched()}”`, rangeText(), what, how].filter(Boolean).join(' · ');
   const view = currentView();
   $('view').value = view;
   $('reset').hidden = view === 'all';
@@ -888,19 +959,20 @@ function showUpdated(m) {
                               ` · times in your time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone})`);
 }
 
-getJSON('/api/meta').then(m => {
+untilDone(() => getJSON('/api/meta'), err => setStatus(`Could not load data: ${err.message || err}. Is server.py running? Trying again.`, true)).then(m => {
   for (const c of m.categories) labels[c.id] = c.label;
   buildLayers(m);
-  if (!m.last) { setStatus('No data yet: the server is collecting it now (see Sources).'); applyView('all'); return; }
-  showUpdated(m);
-  applyView('all');
-}).catch(err => setStatus(`Could not load data: ${err.message || err}. Is server.py running?`, true))
-  .finally(pollStatus);
+  if (m.last) showUpdated(m); else setStatus('No data yet: the server is collecting it now (see Sources).');
+  openState();
+  pollStatus();
+});
 
 $('cats').addEventListener('change', refresh);
 // a typed date past the other one moves that one too: the server refuses start after end
-$('start').addEventListener('change', () => { if ($('start').value > $('end').value) $('end').value = $('start').value; syncDates('custom'); });
-$('end').addEventListener('change', () => { if ($('end').value && $('end').value < $('start').value) $('start').value = $('end').value; syncDates('custom'); });
+$('start').addEventListener('change', () => { if (!$('start').value) return;  // cleared: wait for a whole date
+                                            if ($('start').value > $('end').value) $('end').value = $('start').value; syncDates('custom'); });
+$('end').addEventListener('change', () => { if (!$('end').value) return;
+                                          if ($('end').value < $('start').value) $('start').value = $('end').value; syncDates('custom'); });
 document.querySelectorAll('[data-days]').forEach(b => b.addEventListener('click', () => {
   const d = b.dataset.days;
   if (d === 'custom') { syncDates('custom'); $('start').focus(); }  // keeps the current dates, shows the inputs
@@ -914,20 +986,25 @@ $('edit-layers').addEventListener('click', () => {
   $('edit-layers').textContent = open ? 'Done' : 'Edit types';
 });
 $('reset').addEventListener('click', () => applyView('all'));
+$('search').addEventListener('input', refresh);
 $('view').addEventListener('change', () => { if ($('view').value) applyView($('view').value); });
 // Escape closes the Edit grid, as Done does
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cats').hidden) { $('edit-layers').click(); $('edit-layers').focus(); } });
+// and an open report: Leaflet hears it only while the map itself has the focus. "/" goes to the search
+addEventListener('keydown', e => {
+  const typing = e.target.closest?.('input, select, textarea');
+  if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); $('search').focus(); $('search').select(); }
+  if (e.key !== 'Escape' || e.target === $('search')) return;  // there it clears the search, as in any search box
+  if (!$('cats').hidden) { $('edit-layers').click(); $('edit-layers').focus(); } else map.closePopup();
+});
 // A dot's popup pans the map clear of the panels; reloading then would redraw the dots and close that popup.
 // So a move with a popup open reloads once the popup closes.
 let movedUnderPopup = false;
 map.on('moveend', () => { if (popupOpen) movedUnderPopup = true; else refresh(); });
 
 // ---- the Philippines: its border outlined and framed clear of the panel, and its status counted
-Places.load().then(f => {
+untilDone(Places.load).then(f => {
   L.geoJSON(f, { interactive: false, style: { color: token('--ink-2'), weight: 1.5, dashArray: '5 4', fill: false } }).addTo(map);
-  const panel = $('panel').getBoundingClientRect();
-  map.fitBounds(Places.bounds(f), phone.matches ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, panel.height + 16] }
-                                                 : { padding: [32, 32] });
+  if (!framed) frameCountry(f);
   neatline();
   countryStatus(f);
   // counted once, "Today" went stale on a page left open (and wrong after midnight): recount every 5 minutes
@@ -935,16 +1012,25 @@ Places.load().then(f => {
 });
 
 // ---- live: re-pull the view and the layer counts on a timer
-const setLive = () => { $('live').dataset.state = popupOpen || document.hidden ? 'paused' : 'live';
-                        $('live').textContent = popupOpen ? 'Paused' : 'Live'; };
+function setLive() {
+  const [state, text, why] = down ? ['down', 'Offline', 'The server is not answering. The reports shown are the last ones received.']
+    : popupOpen || document.hidden ? ['paused', 'Paused', 'Updates wait until the open report is closed.']
+    : status && !status.collecting ? ['idle', 'Not live', 'The server is not collecting: the map shows stored reports only.']
+    : ['live', 'Live', 'New reports show within a minute.'];
+  const chip = $('live');
+  chip.dataset.state = state; chip.title = why;
+  if (chip.textContent !== text) chip.textContent = text;
+}
 // body.popup-open: on phones the scale strip steps aside so it can't cover the popup
 map.on('popupopen', ev => { popupOpen = true; setLive(); document.body.classList.add('popup-open'); lamp.home = ev.popup.getLatLng(); lampOn(lamp.home); })
    .on('popupclose', () => {
      popupOpen = false; setLive(); document.body.classList.remove('popup-open'); lampOff();
      if (movedUnderPopup) { movedUnderPopup = false; refresh(); }
    });
-document.addEventListener('visibilitychange', setLive);
-setInterval(() => {
+// back in a tab left for a while: catch up now, not at the next tick
+document.addEventListener('visibilitychange', () => { setLive(); if (Date.now() - tickedAt >= LIVE_MS) tick(); });
+let tickedAt = Date.now();
+function tick() {
   if (document.hidden || popupOpen || !$('start').value) return;  // redrawing dots would close the popup being read
   const quick = document.querySelector('[data-days][aria-pressed="true"]');
   if (quick && quick.dataset.days !== 'custom') {  // a quick range keeps following the clock past midnight
@@ -953,8 +1039,10 @@ setInterval(() => {
     if (quick.dataset.days !== 'all') $('start').value = startFor(+quick.dataset.days, end);  // "All" keeps its first day
   }
   clearTimeout(timer);
+  tickedAt = Date.now();
   load(true);
-}, LIVE_MS);
+}
+setInterval(tick, LIVE_MS);
 
 
 // ---- the Philippines' status: how much is being reported inside its border, the last 7 days, day by day and by topic.

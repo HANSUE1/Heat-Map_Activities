@@ -19,15 +19,18 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-road" viewBox="0 0 16 16"><path d="M5.5 2L2.5 14M10.5 2l3 12M8 3v2M8 7.2v2M8 11.4v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.4 10.4L14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-external" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
 <header class="masthead">
-  <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Event Heat Map</a>
-  <nav class="nav" aria-label="Pages">
-    <a href="/map.html" aria-current="page">Philippines · live map</a>
-  </nav>
+  <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span><span class="wordmark-name">Event Heat Map</span></a>
+  <div class="search" role="search">
+    <svg aria-hidden="true"><use href="#i-search"/></svg>
+    <input type="search" id="search" aria-label="Search the reports by word or place" placeholder="Search reports or places" maxlength="100" autocomplete="off" spellcheck="false" aria-keyshortcuts="/">
+  </div>
   <div class="when">
     <div class="seg" role="group" aria-label="Time range">
       <button type="button" data-days="1" aria-pressed="false">24h</button>
@@ -43,13 +46,29 @@
   </div>
   <span id="live" class="live" data-state="live">Live</span>
   <button type="button" id="sources-btn" class="health" popovertarget="sources-pop" aria-label="Sources">
-    <span class="dot" aria-hidden="true"></span><span id="sources-badge" class="num">…</span><span class="health-label">sources</span>
+    <span class="dot" aria-hidden="true"></span><span class="health-label">Sources</span><span id="sources-badge" class="num">…</span>
   </button>
 </header>
 <div id="progress" aria-hidden="true"></div>
 
 <main class="desk-body">
   <aside class="filterbar" aria-label="Filters">
+    <section class="axis views">
+      <h2 class="axis-label" id="view-label">View</h2>
+      <div class="filter-tools">
+        <label class="view"><span class="sr">View</span>
+          <select id="view" aria-labelledby="view-label">
+            <option value="all">All reports</option>
+            <option value="disasters">Disasters, last 24 h</option>
+            <option value="verified">Official sources only</option>
+            <option value="security">Conflict and unrest</option>
+            <option value="" hidden>Custom</option>
+          </select>
+        </label>
+        <button type="button" id="edit-layers" class="tool" aria-controls="cats" aria-expanded="false">Edit types</button>
+        <button type="button" id="reset" class="tool" hidden>Reset</button>
+      </div>
+    </section>
     <section class="axis">
       <h2 class="axis-label" id="what-label">What happened</h2>
       <div class="gchips" id="tchips" role="group" aria-labelledby="what-label"></div>
@@ -69,22 +88,6 @@
         <li data-road="closed" title="Closed to traffic"><i></i>Closed</li>
       </ul>
       <p class="note" id="traffic-note"></p>
-    </section>
-    <section class="axis views">
-      <h2 class="axis-label" id="view-label">View</h2>
-      <div class="filter-tools">
-        <label class="view"><span class="sr">View</span>
-          <select id="view" aria-labelledby="view-label">
-            <option value="all">All reports</option>
-            <option value="disasters">Disasters, last 24 h</option>
-            <option value="verified">Official sources only</option>
-            <option value="security">Conflict and unrest</option>
-            <option value="" hidden>Custom</option>
-          </select>
-        </label>
-        <button type="button" id="edit-layers" class="tool" aria-controls="cats" aria-expanded="false">Edit types</button>
-        <button type="button" id="reset" class="tool" hidden>Reset</button>
-      </div>
     </section>
   </aside>
   <div id="cats" hidden></div>
@@ -145,8 +148,8 @@
         </div>
         <!-- guide words, as at the head of a lexicon page: the span of reports in view, recomputed as the list scrolls -->
         <p class="guide num" id="guide" aria-hidden="true"><span id="guide-span"></span><span id="guide-count"></span></p>
-        <p class="note" id="reports-count"></p>
         <ul class="report-list" id="reports"></ul>
+        <div class="list-end" id="reports-end" hidden><p class="note"></p><button type="button" class="tool">Show more</button></div>
       </section>
       <!-- the Philippines' status: report activity inside its border, last 7 days (app.js countryStatus) -->
       <section class="status" id="country-status" role="tabpanel" aria-labelledby="tab-status" hidden>
@@ -161,6 +164,7 @@
       <section class="nationwide" id="nationwide" role="tabpanel" aria-labelledby="tab-nat" hidden>
         <p class="nat-why">National news that names no place. It is listed here and never drawn on the map.</p>
         <ul class="report-list" id="nat-reports"></ul>
+        <div class="list-end" id="nat-end" hidden><p class="note"></p><button type="button" class="tool">Show more</button></div>
       </section>
     </div>
     <footer class="foot" id="updated"></footer>

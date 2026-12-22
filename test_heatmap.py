@@ -3,6 +3,7 @@ import http.client
 import io
 import json
 import math
+import socket
 import sqlite3
 import threading
 import time
@@ -603,6 +604,15 @@ class Social(unittest.TestCase):
                          {"home": "politics.government", "same": "disaster.flood", "tondo": "disaster.other"})  # filed again too
         self.assertEqual(store.replace_all(con), (0, 0))  # a second start finds nothing to change
 
+    def test_gdelt_town_centres_are_never_called_exact(self):
+        row = gdelt.parse_gdelt_row(gdelt_row())
+        self.assertEqual(row["located"], "name")
+        con = store.connect(":memory:")
+        store.upsert(con, [{**row, "located": "point"}])  # as stored before
+        store.replace_all(con)
+        self.assertEqual(con.execute("SELECT located FROM events").fetchall(), [("name",)])
+        con.close()
+
     def test_a_restart_drops_what_a_pull_would_and_regroups_orphaned_stories(self):
         con = store.connect(":memory:")
         post = lambda sid, text, t="2026-12-10 10:00:00": {
@@ -711,6 +721,21 @@ class NewSources(unittest.TestCase):
         usgs = [{"event_time": "2026-11-28 03:00:10", "lat": 38.1, "lng": 20.1}]
         (e,) = hazards.parse_emsc(fc, usgs)
         self.assertEqual((e["source_id"], e["title"], e["event_time"]), ("c", "Greece", "2026-11-28 05:00:00"))
+
+    def test_emsc_with_no_quakes_answers_an_empty_body(self):
+        now = datetime(2026, 12, 22, tzinfo=timezone.utc)
+        with mock.patch.object(hazards, "get", return_value=b""):  # HTTP 204
+            self.assertEqual(hazards.fetch_emsc(now - timedelta(days=1), now, 2.5), [])
+
+    def test_a_live_pull_whose_downloads_all_fail_is_not_healthy(self):
+        def offline(url, **k):
+            if "lastupdate" in url:
+                return b"1 a http://x/20261222000000.export.CSV.zip"
+            raise TimeoutError("timed out")
+        with mock.patch.object(gdelt, "get", offline), self.assertRaisesRegex(common.Partial, "8 of 8 files failed"):
+            gdelt.fetch_gdelt(1)
+        with mock.patch.object(news, "get", offline), mock.patch("sys.stderr"), self.assertRaisesRegex(RuntimeError, "every outlet"):
+            news.fetch_news_feeds()
 
     def test_alerthub_places_by_polygon_or_circle(self):
         info = {"event": "Flood Warning", "category": "MET", "severityDisplay": "Severe", "headline": "River flood", "senderName": "PAGASA"}
@@ -1150,9 +1175,29 @@ class Store(unittest.TestCase):
         self.assertEqual([c[2] for c in cells], [1])
         self.assertEqual(store.heatmap(self.con, self.f(start="2026-11-20", end="2026-11-21", bbox="0,0,5,5")), [])
 
+    def test_search_needs_every_word_and_reads_wildcards_as_text(self):
+        base = {"source": "rss-x", "category": "disaster.flood", "event_time": "2026-11-23 10:00:00", "lat": 10, "lng": 20}
+        store.upsert(self.con, [{**base, "source_id": "a", "title": "Flood shuts market", "place": "Cebu City"},
+                                {**base, "source_id": "b", "title": "Prices up 50% after storm", "detail": "Rice in Davao"}])
+        day = {"start": "2026-11-20", "end": "2026-11-23"}
+
+        def found(q):
+            f = self.f(**day, q=q)
+            ids = sorted(e["source_id"] for e in store.events(self.con, f))
+            self.assertEqual(sum(c[2] for c in store.heatmap(self.con, f)), len(ids))  # map, list and counts agree
+            self.assertEqual(sum(c["count"] for c in store.meta(self.con, f)["categories"]), len(ids))
+            return ids
+        self.assertEqual(found("cebu FLOOD"), ["a"])
+        self.assertEqual(found("davao"), ["b"])
+        self.assertEqual(found("flood davao"), [])
+        self.assertEqual(found("50%"), ["b"])
+        self.assertEqual(found("_"), [])
+        self.assertEqual(found("\\"), [])
+        self.assertEqual(found("' OR 1=1 --"), [])
+
     def test_parse_filters_rejects_bad_input(self):
         for qs in ({"categories": "drop table"}, {"start": "2026-13-01"}, {"start": "2026-11-02", "end": "2026-11-01"},
-                   {"bbox": "1,2,3"}, {"bbox": "nan,0,1,1"}, {"zoom": "x"}, {"start": "2026-11-01", "end": "9999-12-31"},
+                   {"bbox": "1,2,3"}, {"bbox": "nan,0,1,1"}, {"zoom": "x"}, {"q": "a " * 11}, {"start": "2026-11-01", "end": "9999-12-31"},
                    # a year typed digit by digit into a date input: 0002 would queue history back to year 2
                    {"start": "0002-12-01", "end": "2026-11-01"}, {"start": "0001-01-01", "end": "2026-11-01", "tz": "-480"}):
             with self.assertRaises(ValueError):
@@ -1373,6 +1418,18 @@ class Server(unittest.TestCase):
             self.assertEqual(status({"Host": f"evil.example:{port}"}, "HEAD", "/map.html"), 403)
         finally:
             httpd.shutdown()
+            httpd.server_close()
+
+    def test_connections_that_arrive_together_are_not_refused(self):
+        import server
+        httpd = server.Server(("127.0.0.1", 0), server.Handler)  # not accepting yet: every connection waits in the queue
+        waiting = []
+        try:
+            for _ in range(40):
+                waiting.append(socket.create_connection(httpd.server_address, timeout=5))
+        finally:
+            for s in waiting:
+                s.close()
             httpd.server_close()
 
     def test_a_second_server_cannot_take_the_same_port(self):

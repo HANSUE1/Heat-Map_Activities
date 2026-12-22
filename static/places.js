@@ -13,7 +13,7 @@ const Places = (() => {
     const f = fc.features.find(c => c.properties.iso === 'PH');
     f.box = box(polys(f).flatMap(p => p[0]));
     return f;
-  }));
+  }).catch(err => { ph = null; throw err; }));  // a failed load is not kept: the next call asks again
   const bounds = f => [[f.box.s, f.box.w], [f.box.n, f.box.e]];
 
   function inRing(x, y, ring) {

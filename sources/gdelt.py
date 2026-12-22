@@ -96,7 +96,8 @@ def parse_gdelt_row(r, c=GDELT2):
         "source": "gdelt", "source_id": r[0], "category": cat,
         "event_time": ts(added) if exact else noon(added), "time_precision": "exact" if exact else "day",
         "time_kind": "reported", "lat": float(r[c["lat"]]), "lng": float(r[c["lng"]]),
-        "located": "point" if r[c["geo"]] in ("3", "4") else "area",  # 3/4 = city, 2/5 = state or province
+        # 3/4 = city, 2/5 = state or province: GDELT gives the centre of the place an article names, never the spot itself
+        "located": "name" if r[c["geo"]] in ("3", "4") else "area",
         "title": headline(r[c["url"]]) or what or place, "place": place,
         "country": place.rsplit(", ", 1)[-1] if place else None,
         "severity": f"{r[33]} articles, {r[32]} sources", "actors": actors or None,
@@ -153,8 +154,12 @@ def fetch_gdelt(hours):
         latest = get(GDELT + feed).split()[2].decode()
         t = datetime.strptime(latest.rsplit("/", 1)[1][:14], "%Y%m%d%H%M%S")
         names += [f"{t - timedelta(minutes=15 * i):%Y%m%d%H%M%S}{suffix}" for i in range(hours * 4)]
+    failed = []
     with ThreadPoolExecutor(8) as pool:
-        return one_per_article([row for rows in pool.map(_gdelt_file, names) for row in rows])
+        rows = one_per_article([row for rows in pool.map(lambda n: _gdelt_file(n, failed=failed), names) for row in rows])
+    if failed:  # else a pull that got nothing looks healthy in the Sources tab
+        raise Partial(rows, f"{len(failed)} of {len(names)} files failed, {failed[0]}")
+    return rows
 
 
 def one_per_article(rows):

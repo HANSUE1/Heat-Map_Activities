@@ -19,6 +19,7 @@ URL = ("https://api.tomtom.com/maps/orbis/traffic/tile/flow/{z}/{x}/{y}.pbf"
 ZOOMS = range(6, 16)  # TomTom's tiles are empty below 6; the map stops at 16, which takes 512 px tiles of 15
 EXTENT = 4096         # a tile's own coordinates run 0 to EXTENT on both axes
 CACHE_S, CACHE_TILES = 60, 400
+TIMEOUT_S = 10        # a browser keeps 6 connections to a server: tiles that hang would hold up the map's own data
 NO_KEY = "set TOMTOM_API_KEY in .env (free key from developer.tomtom.com), then restart server.py"
 
 _cache = {}  # (z, x, y) -> (monotonic time it expires, roads)
@@ -133,7 +134,7 @@ def tile(z, x, y):
     if hit and hit[0] > now:
         return hit[1]
     try:
-        data = get(URL.format(z=z, x=x, y=y, key=key), tries=1)
+        data = get(URL.format(z=z, x=x, y=y, key=key), tries=1, timeout=TIMEOUT_S)
     except urllib.error.HTTPError as e:
         why = {401: "TomTom refused the key: check TOMTOM_API_KEY in .env",
                403: "TomTom refused the key: check TOMTOM_API_KEY in .env, and that Traffic is on for it",

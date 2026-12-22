@@ -4,6 +4,7 @@ python server.py [port] [--no-collect]  ->  http://localhost:8000
 GET /api/meta[?start=&end=]                    categories with counts (in the range, if given), first/last event time
 GET /api/heatmap?start=&end=&categories=&evidence=&bbox=w,s,e,n&zoom=[&hours=]   [[lat, lng, count], ...]
 GET /api/events  (same params)                 raw points, newest first, max 1000
+    all three take q=words: only reports whose title, text or place holds every word
 GET /api/status                                every feed's last pull, and history progress
 GET /api/traffic/z/x/y                         road traffic now, one map tile: {level: [line, ...]} (sources/traffic.py)
 
@@ -160,6 +161,13 @@ class Server(ThreadingHTTPServer):
     # http.server turns address reuse on, and on Windows that lets a second server take the same port without an error:
     # both then collect, and the browser may be answered by the old one. Elsewhere it only skips the wait after a restart.
     allow_reuse_address = os.name != "nt"
+    # connections waiting to be accepted. The default 5 is less than two open tabs ask for at once (6 each): Windows
+    # refused the rest, and a page lost its border, its status or a list
+    request_queue_size = 128
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], ConnectionError):  # a page closed mid-answer is no error to print
+            super().handle_error(request, client_address)
 
 
 class V6Server(Server):

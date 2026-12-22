@@ -19,11 +19,11 @@ except ImportError:
     TLS = None
 
 
-def get(url, tries=3, headers=None, data=None):
+def get(url, tries=3, headers=None, data=None, timeout=90):
     for i in range(tries):
         try:  # GDACS is slow and sometimes stalls; a retry usually goes through
             req = urllib.request.Request(url, data=data, headers={**UA, **(headers or {})})
-            with urllib.request.urlopen(req, timeout=90, context=TLS) as r:
+            with urllib.request.urlopen(req, timeout=timeout, context=TLS) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or i == tries - 1:  # 404 (missing GDELT slot) is final

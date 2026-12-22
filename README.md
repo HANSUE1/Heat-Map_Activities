@@ -12,7 +12,9 @@ python server.py     # open http://localhost:8000
 - `/` is the landing page: how the last 24 hours' reports were placed (exact point, town, province,
   no place named), the newest reports in a row, and a log of the day's placed reports numbered against a chart of the
   islands (pointing at one lights its place), with national news that names no place in its own column.
-- `/map.html` is the map, framed on the Philippines with its border outlined. The reports column opens with the
+- `/map.html` is the map, framed on the Philippines with its border outlined. The search box (`/`) keeps only the reports
+  whose title, text or place holds every word, on the map, in the lists and in the counts. The address holds the filters
+  and the view, so a reload or a copied link opens the same map. The Status tab has the
   status of the country: the last 24 hours' report activity against the daily average of the six full days before today, reports per day and per topic. Pointing
   at a report lights its place on the map.
 
@@ -28,6 +30,7 @@ another web page open in the browser cannot read the API or queue history downlo
 - **Live:** on start the server catches up from the newest stored event (an empty database gets the last 30 days of
   hazards and 7 days of news), then pulls each feed on its own schedule: earthquakes every 2 minutes, most feeds every
   5, slow ones (FIRMS, GDACS, GVP, ACLED) less often. The map reloads its view every 60 seconds and pauses while a popup is open.
+  The chip in the top bar says so: Live, Paused, Not live (`--no-collect`) or Offline (the server does not answer).
 - **History:** pick a range older than 30 days and the server fetches those months (USGS earthquakes, NASA EONET events,
   Google News headlines), newest month first, once each. A month with a failed download keeps what arrived and is tried again.
 - **Sources** (the pill in the top bar; its dot turns red when a feed fails): every feed, how many events its last pull
