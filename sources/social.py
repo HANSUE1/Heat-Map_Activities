@@ -66,8 +66,11 @@ FACEBOOK_LINK = re.compile(r"facebook\.com/(\d+)/?$"
                            r"|(?:/posts/|/videos/|/reel/|/permalink/|story_fbid=|[?&]fbid=|[?&]v=)(?:[^/?&#]+/)?(\d+)(?![^/?&#])")
 
 
+FACEBOOK_PAGE_POST = re.compile(r"facebook\.com/[\w.-]+/posts/pfbid\w+")
+
+
 def without_handle(source, sid, url):
-    """(source_id, url) with no author handle in either; url is None when the post has no such link. Safe to run twice."""
+    """(source_id, url) with no person's handle in either; url is None when the post has no such link. Safe to run twice."""
     m = source == "mastodon" and (MASTODON_LINK.match(sid) or MASTODON_LINK.match(url or ""))
     if m:  # every form of a post's address gives one key; before the check below, so rows keyed by v11 are keyed again
         link = f"{m[1]}/statuses/{m[2]}"
@@ -80,12 +83,17 @@ def without_handle(source, sid, url):
     if source == "bluesky":  # the DID is the account's permanent id, not its handle; no post link works without one
         m = BLUESKY_URI.match(sid)
         return (sid, f"https://bsky.app/profile/{m[1]}/post/{m[2]}") if m else (digest, None)
-    if source == "telegram":  # a public post's only link is t.me/<channel>/<number>
-        return digest, None
+    # Telegram, and Facebook's newer posts, have no link without the page's name. Only listed pages, which are outlets and
+    # offices, not people, are read there, so theirs are kept: a report nobody can check is worth nothing
+    if source == "telegram":
+        return digest, f"https://t.me/{sid}" if re.fullmatch(r"\w+/\d+", sid) else None
     if source == "facebook":
         m = FACEBOOK_LINK.search(url or "")
         post = m and (m[1] or m[2])
-        return (post, f"https://www.facebook.com/{post}") if post else (digest, None)
+        if post:
+            return post, f"https://www.facebook.com/{post}"
+        page = FACEBOOK_PAGE_POST.search(url or "")
+        return digest, page and f"https://www.{page[0]}"
     return sid, url
 
 
@@ -100,7 +108,7 @@ def not_news(cat, when, text):
 def social_row(source, sid, cat, when, text, url, raw=""):
     """One post as an event row, or None. The author is never stored, and only the first 200 characters are (the title)."""
     text = text and text[:1000]  # judged on more than is stored: a place may be named past the cut
-    if text and not_news(cat, when, text):
+    if text and (text.startswith("@") or not_news(cat, when, text)):  # "@someone ...": a reply, talk about news
         return None
     loc = text and locate(text, raw)
     # Aurora is also in Illinois and Colorado: the one province name that placed foreign posts (Dec 2026)
@@ -131,6 +139,8 @@ def page_row(source, sid, when, text, url):
 
 def _row(source, sid, cat, when, text, url, loc):
     sid, url = without_handle(source, sid, url)
+    if not url:  # nothing to check it by
+        return None
     return {"source": source, "source_id": sid, "category": cat, "event_time": when, "time_kind": "posted",
             "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3],
             "title": text[:200], "url": url}
