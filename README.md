@@ -29,7 +29,7 @@ another web page open in the browser cannot read the API or queue history downlo
 
 - **Live:** on start the server catches up from the newest stored event (an empty database gets the last 30 days of
   hazards and 7 days of news), then pulls each feed on its own schedule: earthquakes every 2 minutes, most feeds every
-  5, slow ones (FIRMS, GDACS, GVP, ACLED) less often. The map reloads its view every 60 seconds and pauses while a popup is open.
+  5, slow ones (FIRMS, GDACS, GVP, UCDP, ACLED) less often. The map reloads its view every 60 seconds and pauses while a popup is open.
   The chip in the top bar says so: Live, Paused, Not live (`--no-collect`) or Offline (the server does not answer).
 - **History:** pick a range older than 30 days and the server fetches those months (USGS earthquakes, NASA EONET events,
   Google News headlines), newest month first, once each. A month with a failed download keeps what arrived and is tried again.
@@ -84,12 +84,12 @@ Each report says what its time is:
 
 | Shown as | Meaning | Sources |
 |---|---|---|
-| Happened | when the event took place | USGS, EMSC, GDACS, ACLED |
+| Happened | when the event took place | USGS, EMSC, GDACS, UCDP, ACLED |
 | Last observed / Detected | when a satellite or agency last saw it | EONET, FIRMS |
 | Issued | when a warning was published | IFRC Alert Hub |
 | Reported / Published / Posted | when an article or post appeared | GDELT, Google News, outlet feeds, social posts |
 
-Sources that only know the day (ACLED, GDELT history, EONET and GDACS wildfires) or the week (GVP) show the date with
+Sources that only know the day (UCDP, ACLED, GDELT history, EONET and GDACS wildfires) or the week (GVP) show the date with
 "time not given". Each report also carries, when the source has it: place, severity, deaths, who was involved, the
 source's own description, and how it was placed: the source's exact point, the centre of an area, or a town named in
 the text (approximate).
@@ -107,7 +107,7 @@ the text (approximate).
   the outlet files under such a section (`file_headline` in `sources/news.py`). The same rules clean the stored reports at
   each start, which deletes what they no longer let in. To let a kind of story in, add its word to `SERIOUS`; to keep one
   out, add it to `SOFT` (sport, showbiz), `GOOD` (good news) or `NOT_AN_EVENT` (a figure of speech, "fire drill").
-- **How we know:** Official & measured (agencies, sensors, ACLED), News headline (Google News and outlet feeds),
+- **How we know:** Official & measured (agencies, sensors, UCDP, ACLED), News headline (Google News and outlet feeds),
   Machine-coded news (GDELT), Social post. On the map each report
   is its topic's symbol (the rail shows the same ones) in a circle: filled official, ring headline, dashed ring coded,
   small thin ring post.
@@ -143,6 +143,7 @@ city streets appear as you zoom in. Where the two directions of a road differ, t
 | NASA FIRMS | fire hotspot | MODIS detections for Southeast Asia, confidence 80+; includes farm burns |
 | Smithsonian GVP | volcano | Weekly reports: Taal, Mayon, Kanlaon and others |
 | IFRC Alert Hub | storm, flood, wildfire, other | Severe and Extreme CAP warnings from national agencies, PAGASA's among them |
+| UCDP | armed clashes, mass violence | No account. Uppsala University's open files of deadly events, this year's, about a month late; checked for new ones once a day. CC BY 4.0: the map credits it. Kept when the town and the day are known |
 | ACLED | armed clashes, mass violence, protest, riot | Optional free account (`ACLED_EMAIL`, `ACLED_PASSWORD`), Philippines only. Non-commercial use; the map credits ACLED as its terms ask |
 | GDELT 2.0 | protest, riot, arrest, assault types, armed clashes, mass violence | Machine-coded from the news, English and translingual streams. Kept only when the headline in the article's link reports bad news and names a Philippine place, which also files and places it |
 | Google News | any, by the word in the headline | Philippines edition: crisis searches limited to stories that mention the Philippines, plus top stories and national news. An outlet abroad must name the Philippines or a place in it. Google's redirect links are kept as they are: its robots.txt does not allow following them by program |
@@ -189,7 +190,7 @@ region.py          the area kept: Philippine land plus the sea inside PAR
 sources/           one module per family of feeds; parse_* functions are pure and tested, fetch_* do the network
   common.py        HTTP with retries, pulls that survive a dead feed (each, Partial), UTC time helpers, text helpers
   hazards.py       USGS, EMSC, EONET, GDACS, FIRMS, GVP, IFRC Alert Hub
-  conflict.py      ACLED (optional account)
+  conflict.py      UCDP, ACLED (optional account)
   gdelt.py         GDELT 2.0 live and 1.0 history
   news.py          Google News Philippines and Philippine outlet feeds
   social.py        Mastodon, Bluesky, Reddit, Telegram, Facebook and Instagram; parse_capture for captured X, Instagram

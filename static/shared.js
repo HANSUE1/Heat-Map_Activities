@@ -116,6 +116,7 @@ const SOURCES = {
   usgs: ['USGS earthquakes', 'Earthquakes M2.5+ in and around the Philippines'],
   emsc: ['EMSC earthquakes', 'Quakes USGS does not list'],
   alerthub: ['IFRC Alert Hub', 'Severe and extreme official warnings, PAGASA among them'],
+  ucdp: ['UCDP', 'Deadly clashes and attacks on civilians, about a month late (Uppsala University)'],
   acled: ['ACLED', 'Battles, explosions, violence against civilians, protests, riots (free account)'],
   eonet: ['NASA EONET', 'Wildfires, storms, floods, volcanoes'],
   firms: ['NASA FIRMS', 'Satellite fire hotspots (MODIS), high confidence only'],

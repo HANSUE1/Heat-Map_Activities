@@ -1,8 +1,8 @@
 """Pull Philippine events from every source into the local store (events.db). The sources live in sources/;
 region.py decides what counts as the Philippines.
 
-Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub. Conflict: ACLED (with a free
-account). News: GDELT events, Google News (Philippines edition) and Philippine outlet feeds. Social: Mastodon,
+Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub. Conflict: UCDP, and ACLED (with a
+free account). News: GDELT events, Google News (Philippines edition) and Philippine outlet feeds. Social: Mastodon,
 Bluesky, Telegram channels, Facebook pages, Instagram accounts and subreddits (through Google News). --captures stores the X, Instagram
 and Facebook posts in feeds you scrolled with examples/capture_json.py; run_social_captures does the scrolling itself
 (server.py runs it every CAPTURE_INTERVAL_MINUTES when CAPTURE_URLS is set).
@@ -23,7 +23,7 @@ from pathlib import Path
 import region
 import store
 from sources.common import Partial, dedup, get
-from sources.conflict import fetch_acled
+from sources.conflict import fetch_acled, fetch_ucdp
 from sources.gdelt import fetch_gdelt, fetch_gdelt_days
 from sources.hazards import GVP_FEED, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs, parse_gvp_rss
 from sources.news import (ARTICLES_PER_PULL, fetch_google_news, fetch_news_feeds, placed_by_article, read_leads,
@@ -58,8 +58,8 @@ def load_env(path):
 load_env(os.path.join(ROOT, ".env"))
 
 
-# Other ways to a site already read without keys: used when set, not listed as off when not
-SPARE = {"facebook-feeds", "instagram-feeds", "instagram-api", "reddit"}
+# Other ways to what is already read without keys: used when set, not listed as off when not
+SPARE = {"acled", "facebook-feeds", "instagram-feeds", "instagram-api", "reddit"}
 
 
 def live_jobs(days, gdelt_hours, min_mag):
@@ -79,6 +79,7 @@ def live_jobs(days, gdelt_hours, min_mag):
         "gvp": lambda: list(parse_gvp_rss(get(GVP_FEED))),
         "firms": lambda: fetch_firms(days),
         "gdacs": fetch_gdacs,
+        "ucdp": fetch_ucdp,
         "news-feeds": fetch_news_feeds,
         "google-news": lambda: fetch_google_news(f"when:{min(days, 7)}d", top=True),
         "mastodon": fetch_mastodon,

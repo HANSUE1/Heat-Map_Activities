@@ -23,6 +23,7 @@ AUTO_HISTORY = ("usgs", "eonet", "google-news")  # light enough to fetch on dema
 LIVE_WINDOW_DAYS = 30
 # name prefix -> seconds between pulls; others every `every_min`. USGS and EMSC update within minutes of a quake.
 EVERY_S = {"usgs": 120, "emsc": 120, "gvp": 6 * 3600, "firms": 1800, "gdacs": 900, "alerthub": 900, "acled": 6 * 3600,
+           "ucdp": 24 * 3600,  # 17 MB, new once a month
            # one page at a time, some 50 pages: gentle on sites that ask for no robots at all
            "telegram": 600, "facebook": 1200, "instagram": 1800, "reddit": 1800}
 TICK_S = 30  # how often the live thread starts the pulls that are due

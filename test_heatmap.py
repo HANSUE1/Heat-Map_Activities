@@ -1,4 +1,5 @@
 """python -m unittest -v"""
+import csv
 import http.client
 import io
 import json
@@ -874,6 +875,21 @@ class NewSources(unittest.TestCase):
         self.assertEqual((a["category"], a["lat"], a["lng"]), ("disaster.flood", 14.5, 121.5))
         self.assertEqual((b["category"], b["lat"], b["lng"]), ("disaster.wildfire", 10.5, 123.2))
 
+    def test_ucdp_keeps_dated_and_placed_philippine_events(self):
+        base = {"id": "1", "type_of_violence": "1", "side_a": "Government of Philippines", "side_b": "XXX840", "where_prec": "2",
+                "date_prec": "1", "where_coordinates": "Kuloy village", "adm_2": "Shariff Aguak municipality", "latitude": "6.9",
+                "longitude": "124.5", "country": "Philippines", "date_start": "2026-11-13 00:00:00.000", "best": "2",
+                "source_headline": "Clash, 2 dead", "source_office": "PNA"}
+        out = io.StringIO()
+        w = csv.DictWriter(out, base)
+        w.writeheader()
+        w.writerows([base, base | {"id": "2", "country": "Sudan"}, base | {"id": "3", "where_prec": "4"}, base | {"id": "4", "date_prec": "5"},
+                     base | {"id": "5", "type_of_violence": "3", "where_coordinates": "Quezon City town", "adm_2": "Quezon City"}])
+        a, b = conflict.parse_ucdp(out.getvalue())
+        self.assertEqual((a["title"], a["category"], a["event_time"], a["deaths"], a["located"], a["actors"]),
+                         ("Armed clash in Kuloy, Shariff Aguak", "conflict.armed", "2026-11-13 12:00:00", 2, "area", "Government of Philippines"))
+        self.assertEqual((b["title"], b["category"]), ("Attack on civilians in Quezon City", "conflict.mass_violence"))
+
     def test_acled_maps_types_and_skips_vague_places(self):
         rows = [{"event_id_cnty": "SDN1", "event_date": "2026-11-20", "event_type": "Battles", "sub_event_type": "Armed clash",
                  "latitude": "13.6", "longitude": "25.3", "geo_precision": "1", "location": "El Fasher", "country": "Sudan",
@@ -1093,7 +1109,7 @@ class History(unittest.TestCase):
         self.assertEqual((n, err, con.execute("SELECT source_id FROM events").fetchall()), (1, None, [("ph",)]))
         jobs, skipped = ingest.live_jobs(1, 1, 2.5)
         self.assertFalse(any(n == "nws" or n.startswith("police") for n in [*jobs, *skipped]))
-        self.assertLessEqual({"telegram", "facebook", "instagram", "reddit"}, set(jobs))  # no keys needed
+        self.assertLessEqual({"telegram", "facebook", "instagram", "reddit", "ucdp"}, set(jobs))  # no keys needed
         con.close()
 
     def test_upsert_keeps_first_seen_and_clamps_future_times(self):

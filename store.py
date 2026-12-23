@@ -58,7 +58,7 @@ CATEGORIES = {
 
 # Evidence, most to least reliable -> label. Set from the source on every upsert (evidence_of), never by the source module.
 EVIDENCE = {
-    "official": "Official & measured",  # agencies, sensors, ACLED's curated events
+    "official": "Official & measured",  # agencies, sensors, UCDP's and ACLED's curated events
     "headline": "News headline",        # Google News and outlet feeds, filed by a word in the headline
     "coded": "Machine-coded news",      # GDELT: events a program read out of news articles
     "social": "Social post",            # public posts, filed by a word in the post

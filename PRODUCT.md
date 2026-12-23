@@ -15,7 +15,7 @@ Event Heat Map puts natural hazards, crime, conflict, protest, news headlines an
 Success: a user spots a cluster, narrows it by category and time, and reaches the original source report in a few clicks.
 
 ## Positioning
-- Every source in one place: official hazard feeds (USGS, EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub with PAGASA's warnings), GDELT news events, Philippine news headlines and social posts, each report linked to where it came from.
+- Every source in one place: official hazard feeds (USGS, EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub with PAGASA's warnings), UCDP's conflict events, GDELT news events, Philippine news headlines and social posts, each report linked to where it came from.
 - Live: the ingester keeps pulling, and the open map refreshes itself.
 - Deep history: backfill to 2000 and browse any date range.
 - Free and keyless: Python standard library only, no paid APIs.

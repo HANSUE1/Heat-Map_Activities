@@ -689,13 +689,18 @@ const jobEvidence = n => n === 'gdelt' ? 'coded' : ['google-news', 'news-feeds',
   : SOCIAL_JOBS.includes(n) ? 'social' : 'official';
 const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines', acled: 'ACLED conflict events' };
 let down = false;  // the server did not answer the last status poll
-let acledCredited = false;  // ACLED's terms ask for a credit on the map itself
+// the licences of these two ask for a credit on the map itself; each is added once and taken off the list
+const CREDITS = {
+  ucdp: 'Conflict data: <a href="https://ucdp.uu.se/">UCDP</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)',
+  acled: 'Conflict data: <a href="https://acleddata.com/">ACLED</a> (Armed Conflict Location &amp; Event Data)',
+};
 let status = null, historyDone = -1, lastHistoryRefresh = 0, wasPulling = false;
 
 function renderSources(st) {
-  if (!acledCredited && ((st.sources || {}).acled || {}).state === 'ok') {  // no sources when not collecting
-    acledCredited = true;
-    map.attributionControl.addAttribution('Conflict data: <a href="https://acleddata.com/">ACLED</a> (Armed Conflict Location &amp; Event Data)');
+  for (const n of Object.keys(CREDITS)) {
+    if (((st.sources || {})[n] || {}).state !== 'ok') continue;  // no sources when not collecting
+    map.attributionControl.addAttribution(CREDITS[n]);
+    delete CREDITS[n];
   }
   const list = $('sources');
   list.replaceChildren();
@@ -709,9 +714,9 @@ function renderSources(st) {
   }
   const live = st.live.running ? 'Pulling now.' : st.live.next_at ? `Next pull at ${hhmm(st.live.next_at)}.` : '';
   $('sources-note').textContent = `Sources are pulled every ${st.every_min} min while the server runs: earthquakes every 2 min, fire hotspots and volcano reports less often. Delay is the median time from event to map, for each source's newest pull. ${live}`;
-  // 'x' only labels stored posts: the captures feed pulls them, so it would wait here forever. The Graph API is a second
-  // way to Instagram: the server names it only when its keys are set
-  const names = [...new Set([...Object.keys(SOURCES).filter(n => !['collector', 'x', 'instagram-api'].includes(n)), ...Object.keys(st.sources)])]
+  // 'x' only labels stored posts: the captures feed pulls them, so it would wait here forever. The Graph API and ACLED
+  // are second ways to what is read without keys: the server names them only when theirs are set
+  const names = [...new Set([...Object.keys(SOURCES).filter(n => !['collector', 'x', 'instagram-api', 'acled'].includes(n)), ...Object.keys(st.sources)])]
     .filter(n => n !== 'collector' || st.sources.collector.state === 'failed');
   const on = names.filter(n => (st.sources[n] || {}).state !== 'off');
   const ok = on.filter(n => (st.sources[n] || {}).state === 'ok').length;

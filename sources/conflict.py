@@ -1,21 +1,58 @@
-"""Conflict and protest events from ACLED (Armed Conflict Location & Event Data), acleddata.com.
+"""Conflict events from UCDP (Uppsala Conflict Data Program), ucdp.uu.se, and ACLED (Armed Conflict Location & Event
+Data), acleddata.com, which adds protests and riots.
 
-Optional: needs a free myACLED account with API access (env ACLED_EMAIL, ACLED_PASSWORD). ACLED's terms allow
+UCDP: open files, no account, CC BY 4.0 (credited on the map). Only events with deaths, a month or so late.
+ACLED is optional: needs a free myACLED account with API access (env ACLED_EMAIL, ACLED_PASSWORD). ACLED's terms allow
 non-commercial use only, ask that ACLED be credited on the map itself, and limit publishing raw events.
 """
+import csv
+import io
 import json
+import re
 import time
 from datetime import datetime
 from urllib.parse import urlencode
 
-from .common import get, join, noon
+from .common import dedup, get, join, noon
 
+UCDP_FILES = "https://ucdp.uu.se/downloads/"
+UCDP_CSV = re.compile(r'href="(https://ucdp\.uu\.se/downloads/candidateged/GEDEvent_[\w.]+\.csv)"', re.I)
+UCDP_KIND = re.compile(r" (?:town|city|munici?pality|village|barangay|province)$")
 ACLED_TOKEN = "https://acleddata.com/oauth/token"
 ACLED_READ = "https://acleddata.com/api/acled/read"
 # Strategic developments (agreements, arrests, looting, troop movements) are not violence on the ground: skipped
 ACLED_CATS = {"Battles": "conflict.armed", "Explosions/Remote violence": "conflict.armed",
               "Violence against civilians": "conflict.mass_violence", "Protests": "unrest.protest", "Riots": "unrest.riot"}
 _tokens = {}  # email -> (access token, monotonic expiry); a token lasts 24 h
+
+
+def parse_ucdp(text):
+    for r in csv.DictReader(io.StringIO(text)):
+        # where_prec over 3: only the province or the country is known; date_prec over 2: only the month or the year
+        if r["country"] != "Philippines" or int(r["where_prec"]) > 3 or int(r["date_prec"]) > 2:
+            continue
+        spot, town = (UCDP_KIND.sub("", r[k]) for k in ("where_coordinates", "adm_2"))
+        place = spot if not town or town in spot or spot in town else f"{spot}, {town}"
+        civilians = r["type_of_violence"] == "3"
+        kind = "Attack on civilians" if civilians else "Armed clash"
+        yield {
+            "source": "ucdp", "source_id": r["id"], "category": "conflict.mass_violence" if civilians else "conflict.armed",
+            "event_time": noon(datetime.fromisoformat(r["date_start"])), "time_precision": "day", "time_kind": "occurred",
+            "lat": float(r["latitude"]), "lng": float(r["longitude"]), "located": "point" if r["where_prec"] == "1" else "area",
+            "title": f"{kind} in {place}", "place": place, "country": r["country"], "deaths": int(r["best"] or 0), "severity": kind,
+            # XXX840: a side not identified yet
+            "actors": " vs ".join(s for s in (r["side_a"], r["side_b"]) if s and not s.startswith("XXX")) or None,
+            "detail": join(r["source_headline"][:800], f"Sources: {r['source_office']}" if r["source_office"] else None),
+            "url": "https://ucdp.uu.se/",
+        }
+
+
+def fetch_ucdp():
+    """This year's events: one file for the finished quarters and one for each month since. An event keeps its id in both."""
+    files = sorted(set(UCDP_CSV.findall(get(UCDP_FILES).decode())))
+    if not files:
+        raise ValueError("no candidate event files on UCDP's download page: the format changed")
+    return dedup(r for f in files for r in parse_ucdp(get(f).decode("utf-8-sig")))
 
 
 def acled_token(email, password):
