@@ -366,7 +366,7 @@ const fmtDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const KIND = { occurred: 'Happened', observed: 'Last observed', detected: 'Detected', issued: 'Issued',
                reported: 'Reported', published: 'Published', posted: 'Posted' };
 const LOCATED = { point: 'Exact location from the source', area: 'Centre of the area or province the report names',
-                  name: 'Approximate: the centre of the town or district the text names',
+                  name: 'Approximate: the centre of the town, district or barangay the text names',
                   country: 'Not on the map: the report names no place' };
 function when(e) {
   const d = utc(e.event_time);
@@ -388,7 +388,7 @@ function since(e) {
 function sourceLink(e) {
   if (!safeUrl(e.url)) return null;
   const label = { reported: 'Open the article', published: 'Open the article', posted: 'Open the post' }[e.time_kind]
-                || `Open on ${sourceInfo(e.source)[0]}`;
+                || (e.source === 'ucdp' ? 'Search for the article' : `Open on ${sourceInfo(e.source)[0]}`);
   return el('a', { className: 'pop-link', href: e.url, target: '_blank', rel: 'noopener noreferrer' }, label, icon('external'));
 }
 function row(label, value, cls = '') {
@@ -513,7 +513,7 @@ function renderReports(all, live) {
 
 // One report in a list: dateline and type, the headline, then time, sourcing and tags. A placed report lights its place
 // and flies there; a nationwide one has no place to show, so it opens in the list itself, never on the map.
-const APPROX = { name: 'Approx. place' };
+const APPROX = { name: 'Approx. place', area: 'Approx. area' };
 const APPROX_M = { name: 2000, area: 25000 };  // ring radius, metres: about a town's or district's reach, a province's
 const openReport = e => L.popup(popupOpts()).setLatLng([e.lat, e.lng]).setContent(popup(e)).openOn(map);
 function reportRow(e, fresh = false, open = false) {
