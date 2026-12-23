@@ -412,7 +412,7 @@ class Social(unittest.TestCase):
                 ' <b>Manila</b></div><time datetime="2026-11-27T10:00:00+00:00"></time></div>'
                 '<div data-post="chan/2"><div class="tgme_widget_message_text">Hello Manila</div>'
                 '<time datetime="2026-11-27T10:00:00+00:00"></time></div>')
-        (e,) = social.parse_telegram(page)
+        (e,) = filter(None, social.parse_telegram(page))
         self.assertEqual((e["source_id"], e["category"], e["url"], e["title"]),
                          (social.without_handle("telegram", "chan/1", None)[0], "disaster.earthquake", None, "Earthquake felt in Manila"))
 
@@ -434,6 +434,55 @@ class Social(unittest.TestCase):
         self.assertEqual((i["source"], i["source_id"], i["category"], i["event_time"], i["title"]),
                          ("instagram", "https://www.instagram.com/p/a/", "unrest.protest", "2026-11-27 10:00:00",
                           "Protest in Manila today"))
+
+    def test_page_posts_must_be_bad_news_in_a_named_place(self):
+        gaz = {"antipolo": (900_000, 14.6, 121.2, "Antipolo"), "butuan": (370_000, 8.9, 125.5, "Butuan"),
+               "manila": (1_600_000, 14.6, 121.0, "Manila")}
+
+        def filed(text):
+            r = social.page_row("facebook", "https://www.facebook.com/p/posts/1", "2026-12-23 00:00:00", text, None)
+            return r and (r["category"], r["place"])
+        with mock.patch.object(places, "_gazetteer", gaz):
+            self.assertEqual(filed("Babae, patay nang masagasaan sa Antipolo City")[1], "Antipolo")
+            self.assertEqual(filed("\U0001d5e7\U0001d604\U0001d5fc shot dead in Manila"), ("crime.homicide", "Manila"))  # "bold" letters
+            for text in ("Merry Christmas, Manila!", "Two shot dead by police",  # good news; no place
+                         "10 KA TAO, PATAY SA UKRAINE - BOMBO RADYO BUTUAN",  # the station's city
+                         "Manila weather outlook: chance of flood", "PBA star in Manila eyes championship",
+                         "EARTHQUAKE in Manila. Magnitude = 3.8", None):
+                self.assertIsNone(filed(text), text)
+
+    def test_facebook_widget_and_instagram_embed(self):
+        box = ('<div class="userContentWrapper"><a href="/gmanews/posts/12?ref=embed_page"><abbr data-utime="1798000000">x</abbr></a>'
+               '<div data-testid="post_message"><p>Two shot<br>dead</p><span class="text_exposed_hide">... See more</span>'
+               '<div class="text_exposed_show"><p>in Manila</p></div></div></div>')
+        reply = "for (;;);" + json.dumps({"payload": {"content": {"markup": {"__html": box + box.replace("Two shot", "Hello").replace("dead", "")}}}})
+        media = [{"shortcode_media": {"shortcode": "AB", "taken_at_timestamp": 1798000000,
+                                      "edge_media_to_caption": {"edges": [{"node": {"text": 'Two "robbers"\nshot dead in Manila'}}]}}},
+                 {"shortcode_media": {"shortcode": "CD", "taken_at_timestamp": 1798000000, "edge_media_to_caption": {"edges": []}}}]
+        page = '<script>{"contextJSON":' + json.dumps(json.dumps({"context": {"graphql_media": media}})) + "}</script>"
+        with mock.patch.object(places, "_gazetteer", {"manila": (1_600_000, 14.6, 121.0, "Manila")}):
+            (f,) = filter(None, social.parse_facebook(reply))
+            (i,) = filter(None, social.parse_instagram_embed(page))
+        self.assertEqual((f["source_id"], f["title"], f["event_time"], f["url"]),
+                         ("12", "Two shot dead in Manila", "2026-12-23 04:26:40", "https://www.facebook.com/12"))
+        self.assertEqual((i["title"], i["event_time"], i["url"]),
+                         ('Two "robbers" shot dead in Manila', "2026-12-23 04:26:40", "https://www.instagram.com/p/AB/"))
+        for parse, dead in ((social.parse_facebook, ""), (social.parse_facebook, reply.replace("userContentWrapper", "x")),
+                            (social.parse_instagram_embed, '"contextJSON":null')):
+            with self.assertRaises(ValueError):  # a page that is gone says so in the log
+                list(parse(dead))
+
+    def test_a_site_that_refuses_is_not_asked_again_this_pull(self):
+        asked = []
+
+        def fetch(name):
+            asked.append(name)
+            if name == "b":
+                raise social.urllib.error.HTTPError("u", 429, "Too Many Requests", None, None)
+            return [{"source": "facebook", "source_id": name}]
+        with mock.patch.object(social.time, "sleep"), mock.patch("sys.stderr"):
+            rows = social.each_page("facebook", ["a", "b", "c"], fetch)
+        self.assertEqual((asked, [r["source_id"] for r in rows]), (["a", "b"], ["a"]))
 
     def test_x_capture_reads_timeline_tweets_reposts_and_long_posts(self):
         def tweet(rid, text, user="pagasa", ms=1796731200000, **extra):  # 2026-12-08 12:00:00 UTC
@@ -868,7 +917,8 @@ class Times(unittest.TestCase):
                 raise common.urllib.error.URLError("gone")
             return page
         manila = (14.6, 121.0, "point", "Manila")
-        with mock.patch.object(social, "get", fake_get), mock.patch.object(social, "locate", lambda *a: manila), mock.patch("sys.stderr"):
+        with mock.patch.object(social, "get", fake_get), mock.patch.object(news, "locate", lambda *a, **k: manila), mock.patch.object(
+                social.time, "sleep"), mock.patch("sys.stderr"):
             self.assertEqual(len(social.fetch_telegram(["dead", " b ", ""])), 1)
             with self.assertRaises(RuntimeError):
                 social.fetch_telegram(["dead"])  # nothing loaded: the Sources tab shows it
@@ -1032,6 +1082,7 @@ class History(unittest.TestCase):
         self.assertEqual((n, err, con.execute("SELECT source_id FROM events").fetchall()), (1, None, [("ph",)]))
         jobs, skipped = ingest.live_jobs(1, 1, 2.5)
         self.assertFalse(any(n == "nws" or n.startswith("police") for n in [*jobs, *skipped]))
+        self.assertLessEqual({"telegram", "facebook", "instagram"}, set(jobs))  # no keys needed
         con.close()
 
     def test_upsert_keeps_first_seen_and_clamps_future_times(self):

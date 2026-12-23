@@ -1,7 +1,8 @@
-"""Public social media posts: Mastodon and Bluesky (keyless), Reddit, Telegram, Facebook and Instagram (when configured).
+"""Public social media posts: Mastodon, Bluesky, Telegram, Facebook and Instagram (keyless), Reddit (with an app's keys).
 
-Facebook and Instagram have no public post search: they are read from pages and accounts you list, as RSS feeds made
-by a bridge, or for Instagram business and creator accounts through the Graph API. X needs a paid API plan, so it is not pulled.
+Facebook and Instagram have no public post search: the newest posts of the news and agency pages listed below are read,
+logged out, from what Facebook's page widget and Instagram's profile embed show anyone. Both are undocumented and may stop
+or change. X needs a paid API plan, so it is not pulled.
 X, Instagram and Facebook posts can also come from feeds you scrolled yourself: examples/capture_json.py saves the JSON
 the sites' own pages load, and parse_capture reads it (ingest.py --captures).
 """
@@ -9,14 +10,17 @@ import base64
 import hashlib
 import json
 import re
+import time
+import unicodedata
 import urllib.error
 from collections import deque
 from datetime import datetime, timezone
-from urllib.parse import urlencode, urlparse
+from html.parser import HTMLParser
+from urllib.parse import urlencode, urljoin, urlparse
 
 from .common import dedup, each, get, iso, strip_html, ts
 from .keywords import GRAVE, SOCIAL_WORDS, SOFT, word_category
-from .news import FOREIGN, NATIONAL, parse_feed
+from .news import FOREIGN, NATIONAL, file_headline, parse_feed
 from .places import BIG_CITY, gazetteer, locate
 
 # Several instances: one may be down or blocked (mastodon.social resets connections from some networks).
@@ -32,7 +36,7 @@ YEAR = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
 # An earthquake post that states a magnitude ("M 4.9", "Mww 5.00", "Mag: 4.3", "5.0 magnitude") relays a seismic network
 # the map reads first-hand, with exact coordinates. Measured on 112 stored quake posts: 96 dropped; the 16 kept are
 # felt reports, questions and tsunami bulletins, which is what social posts add.
-MAGNITUDE = re.compile(r"\bM[a-z]{0,2}\s?\d\.\d|\b\d\.\d\s?(?:M\b|magnitude)|\bmag(?:nitude)?\s*:?\s*\d", re.I)
+MAGNITUDE = re.compile(r"\bM[a-z]{0,2}\s?\d\.\d|\b\d\.\d\s?(?:M\b|magnitude)|\bmag(?:nitude)?\s*[:=]?\s*\d", re.I)
 
 # A storm word without a storm: a weather bulletin that says none is being watched, and a radio song chart ("Ako Ang
 # Bagyo"). Measured on 90 stored posts (16 Dec 2026): 2 and 4 dropped, no real report among them. "Walang pasok dahil sa
@@ -85,18 +89,47 @@ def without_handle(source, sid, url):
     return sid, url
 
 
+def not_news(cat, when, text):
+    """A post about the past, a relayed magnitude, a bulletin that says there is no storm, sport or showbiz."""
+    return (RETROSPECTIVE.search(text) or any(int(y) < int(when[:4]) for y in YEAR.findall(text))
+            or (cat == "disaster.earthquake" and MAGNITUDE.search(text))
+            or (cat == "disaster.storm" and NO_STORM.search(text))
+            or (SOFT.search(text) and not GRAVE.search(text)))
+
+
 def social_row(source, sid, cat, when, text, url, raw=""):
     """One post as an event row, or None. The author is never stored, and only the first 200 characters are (the title)."""
     text = text and text[:1000]  # judged on more than is stored: a place may be named past the cut
-    if text and (RETROSPECTIVE.search(text) or any(int(y) < int(when[:4]) for y in YEAR.findall(text))
-                 or (cat == "disaster.earthquake" and MAGNITUDE.search(text))
-                 or (cat == "disaster.storm" and NO_STORM.search(text))
-                 or (SOFT.search(text) and not GRAVE.search(text))):  # sport and showbiz
+    if text and not_news(cat, when, text):
         return None
     loc = text and locate(text, raw)
     # Aurora is also in Illinois and Colorado: the one province name that placed foreign posts (Dec 2026)
     if not loc or ((loc[2] == "name" or loc[3] == "Aurora") and not philippine(text, loc[3])):
         return None
+    return _row(source, sid, cat, when, text, url, loc)
+
+
+# A station signs its posts with its city ("... SA UKRAINE - BOMBO RADYO BUTUAN"): not where anything happened
+SIGNATURE = re.compile(r"\b(?:Bombo|Brigada|Radyo)[ -]?(?:Radyo|News|Pilipinas)(?:[ -]?FM)?(?-i: (?:Cagayan de Oro|General Santos|[A-Z]\w+))?"
+                       r"|#\w*(?:bombo|brigada|radyo)\w*", re.I)
+# What disaster offices post on a quiet day
+ROUTINE = re.compile(r"\b(weather (?:outlook|forecast)|heat index|second counts|convenes?|inter-agency meeting)\b", re.I)
+
+
+def page_row(source, sid, when, text, url):
+    """One post of a listed Philippine page, channel or account as an event row, or None. Held to the headlines' rule
+    (news.file_headline: bad news only), as these pages also post greetings, sport and showbiz all day. A post that
+    names no place is dropped, like every social post. Safe to run again on a stored title of under 200 characters."""
+    # NFKC: pages write headlines in "bold" mathematical letters, which no word or place name matches
+    text = " ".join(unicodedata.normalize("NFKC", text or "").split())[:1000]
+    said = SIGNATURE.sub(" ", text)
+    cat, loc = file_headline(source, None, None, said[:200], said[200:]) or (None, None)
+    if not cat or loc[2] == "country" or ROUTINE.search(text) or not_news(cat, when, text):
+        return None
+    return _row(source, sid, cat, when, text, url, loc)
+
+
+def _row(source, sid, cat, when, text, url, loc):
     sid, url = without_handle(source, sid, url)
     return {"source": source, "source_id": sid, "category": cat, "event_time": when, "time_kind": "posted",
             "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3],
@@ -179,20 +212,138 @@ def _names(listed):
     return [n.strip() for n in listed if n.strip()]
 
 
+# The pages, channels and accounts read when .env lists none: outlets, police, disaster offices and agencies. Each one was
+# read on 24 Dec 2026 and had posts of that week. A name alone proves nothing: Telegram's "phivolcs" is someone else's.
+FACEBOOK_PAGES = """gmanews abscbnNEWS inquirerdotnet philstarnews TV5NewsPH rapplerdotcom manilabulletin themanilatimes PTVph
+    pnagovph Interaksyon OneNewsPH abantenews tempophl journalnewscomph dzrhnews dzbb594 bomboradyophilippines
+    brigadanewsfmmanila RadyoPilipinas GMARegionalTV bomboradyo.bacolod bomboradyocauayan bombodagupan bombolaoag
+    bomboradyovigan bomboradyolegazpi bomboradyoroxas DYINBomboRadyoKalibo bomboradyokoronadal bomboradyogensan
+    BomboRadyoButuan sunstardavaonews sspampanga thefreemannews PanayNews DailyGuardianPH mindanews PalawanNewsPage
+    palawandaily mindanaogoldstar lsdenewstacloban EdgeDavao davaotoday puntocenluzon negrosdailybulletin NDRRMC
+    civildefensePH MMDAPH DILGBFP PoliceRegionalOffice3 coastguardph phredcross
+    NationalBureauofInvestigationOfficial MnlCDRRMD CebuCityDRRMO MarikinaRescue161 IloiloCityDRRMO""".split()
+INSTAGRAM_ACCOUNTS = """gmanews abscbnnews inquirerdotnet philstarnews rappler manilabulletin tv5newsph themanilatimes ptvph interaksyon
+    1newsph net25tv journaltonight dzrhdigital gmaregionaltv sunstarcebu cdndigital dailyguardianph mindanewsdotcom
+    palawannewsofficial mindanaogoldstar davaotoday puntocenluzon philredcross""".split()
+TELEGRAM_CHANNELS = """themanilatimes breakingnewsph""".split()
+PAGE_PAUSE_S = 2  # between two pages of one site
+
+
+def each_page(source, names, fetch):
+    """each() for the pages of one site, slowly. Once the site refuses one, the rest are not asked until the next pull."""
+    refused = []
+
+    def one(name):
+        if refused:
+            raise RuntimeError("not asked: the site refused an earlier page")
+        time.sleep(PAGE_PAUSE_S)
+        try:
+            return list(fetch(name))
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 429):
+                refused.append(name)
+            raise
+    return each(source, _names(names), one)
+
+
+class _FacebookPosts(HTMLParser):
+    """The posts in the page widget's markup: self.posts, each [text, unix time, link]."""
+    VOID = {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+
+    def __init__(self):
+        super().__init__()
+        self.posts, self.open, self.href = [], [], None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        classes = (a.get("class") or "").split()
+        if "userContentWrapper" in classes:
+            self.posts.append(["", None, None])
+        if tag == "a":
+            self.href = a.get("href")
+        if a.get("data-utime") and self.posts and not self.posts[-1][1]:  # the first time is the post's own
+            self.posts[-1][1:] = int(a["data-utime"]), self.href
+        if tag not in self.VOID:
+            # text_exposed_hide: the "..." and "See more" of a long post, whose whole text follows
+            self.open.append("text" if a.get("data-testid") == "post_message" and self.posts
+                             else "skip" if "text_exposed_hide" in classes else tag)
+        self.gap(tag)
+
+    def handle_endtag(self, tag):
+        if tag not in self.VOID and self.open:
+            self.open.pop()
+        self.gap(tag)
+
+    def gap(self, tag):
+        if tag in ("br", "p", "div"):  # not span: a hashtag is two of them
+            self.handle_data(" ")
+
+    def handle_data(self, data):
+        if "text" in self.open and "skip" not in self.open:
+            self.posts[-1][0] += data
+
+
+def parse_facebook(reply):
+    """The page widget's timeline reply: a page's ~5 newest posts."""
+    widget = _FacebookPosts()
+    if reply:
+        widget.feed(json.loads(reply.removeprefix("for (;;);"))["payload"]["content"]["markup"]["__html"])
+    if not any(when for _, when, _ in widget.posts):
+        raise ValueError("no posts: no such page, it does not allow the widget, or the format changed")
+    for text, when, link in widget.posts:
+        if when and link:
+            link = urljoin("https://www.facebook.com", link)
+            yield page_row("facebook", link, ts(datetime.fromtimestamp(when, timezone.utc)), text, link)
+
+
+def fetch_facebook(pages):
+    """The timeline part of Facebook's Page Plugin, the box other websites show a page in. No login."""
+    def page(name):
+        config = {"app_id": "776730922422337",  # the plugin's own default, for a site without a Facebook app
+                  "href": f"https://www.facebook.com/{name}", "tabs": "timeline", "width": 500, "height": 1500,
+                  "has_cta": False, "has_small_header": False, "has_adapt_container_width": True, "has_cover": True,
+                  "has_posts": False, "can_personalize": False, "is_xfbml": False, "referer_uri": ""}
+        return parse_facebook(get("https://www.facebook.com/platform/plugin/tab/renderer/?" + urlencode(
+            {"key": "timeline", "config_json": json.dumps(config), "__a": 1}), tries=1, timeout=30).decode())
+    return each_page("facebook", pages, page)
+
+
+def parse_instagram_embed(page):
+    """The embed view of a profile: its 6 newest posts, as a JSON string inside a script's JSON."""
+    _, key, rest = page.partition('"contextJSON":')
+    context = json.JSONDecoder().raw_decode(rest)[0] if key else None
+    if not context:
+        raise ValueError("no posts: no such account, its embed is off, or the format changed")
+    for item in (json.loads(context).get("context") or {}).get("graphql_media") or []:
+        m = item.get("shortcode_media") or {}
+        if not (m.get("shortcode") and m.get("taken_at_timestamp")):
+            continue
+        caption = (m.get("edge_media_to_caption") or {}).get("edges") or [{"node": {}}]
+        url = f"https://www.instagram.com/p/{m['shortcode']}/"
+        yield page_row("instagram", url, ts(datetime.fromtimestamp(m["taken_at_timestamp"], timezone.utc)),
+                       caption[0]["node"].get("text"), url)
+
+
+def fetch_instagram_embeds(accounts):
+    """The embed view other websites show a public profile in. No login."""
+    return each_page("instagram", accounts, lambda name: parse_instagram_embed(
+        get(f"https://www.instagram.com/{name.lstrip('@')}/embed/", tries=1, timeout=30).decode()))
+
+
 def parse_telegram(page):
-    """Public channel web preview (t.me/s/<channel>): ~20 newest posts, kept only if they use a search word."""
+    """Public channel web preview (t.me/s/<channel>): ~20 newest posts."""
+    if 'data-post="' not in page:
+        raise ValueError("no posts: no such channel, or its preview is off")
     for chunk in page.split('data-post="')[1:]:
         post = chunk.split('"', 1)[0]
         m = re.search(r'class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', chunk, re.S)
         when = re.search(r'<time datetime="([^"]+)"', chunk)
-        text = strip_html(m.group(1)) if m else ""
-        cat = word_category(text)
-        if cat and when:
-            yield social_row("telegram", post, cat, ts(datetime.fromisoformat(when.group(1))), text, None, chunk)
+        if m and when:
+            yield page_row("telegram", post, ts(datetime.fromisoformat(when.group(1))), strip_html(m.group(1)), None)
 
 
 def fetch_telegram(channels):
-    return each("telegram", _names(channels), lambda ch: parse_telegram(get(f"https://t.me/s/{ch}").decode()))
+    return each_page("telegram", channels, lambda ch: parse_telegram(get(f"https://t.me/s/{ch}").decode()))
 
 
 def parse_page_feed(xml, source):

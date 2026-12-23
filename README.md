@@ -150,9 +150,17 @@ city streets appear as you zoom in. Where the two directions of a road differ, t
 | TomTom Traffic | live road speeds | Optional free key (`TOMTOM_API_KEY`). A map layer, not reports: nothing is stored or counted |
 | Mastodon | any, by the word in the post | Public hashtag timelines; bot accounts skipped |
 | Bluesky | same | Public post search, last hour; bot-labelled accounts and logged-out-hidden posts skipped |
-| Reddit, Telegram, Facebook pages, Instagram | same | Optional; see `.env.example` |
+| Telegram | bad news only, as headlines | Public channels' web previews (`t.me/s/...`), every 10 min |
+| Facebook | same | The ~5 newest posts of some 50 news, police and disaster office pages, from Facebook's page widget, every 20 min |
+| Instagram | same | The 6 newest posts of some 25 news outlets, from Instagram's profile embed, every 30 min |
+| Reddit | any, by the word in the post | Only with an existing app's keys: Reddit ended RSS and new API keys in late 2026 and closes its public API in March 2027 |
 | Captured feeds: X, Instagram, Facebook | same | Optional pages a browser scrolls (`CAPTURE_URLS`, see [Captured feeds](#captured-feeds-x-instagram-facebook)) |
 | Your searches | same | Optional Google News Philippines searches of your own, last day (`SEARCH_QUERIES`); stored as Google News headlines |
+
+Telegram, Facebook and Instagram are read logged out and need no setup; `.env.example` shows how to list your own pages.
+Both Meta routes are undocumented and can stop at any time, and **Meta's terms do not allow automated collection without
+its permission** (Instagram's robots.txt says so too). To turn one off, delete its line in `live_jobs` (`ingest.py`).
+A page's posts must pass the same bad-news rule as headlines and name a place (`page_row` in `sources/social.py`).
 
 Headlines and posts are placed by coordinates in the post, else by the biggest Philippine place named in the text, from
 the GeoNames list of populated places of 1,000 or more people (`places-ph.txt`, built once from GeoNames' `PH.zip`,

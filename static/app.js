@@ -684,7 +684,7 @@ async function load(live = false) {
 
 
 // ---- sources and history: what the server is collecting, from /api/status
-const SOCIAL_JOBS = ['mastodon', 'bluesky', 'reddit', 'telegram', 'facebook', 'instagram', 'instagram-api', 'captures'];
+const SOCIAL_JOBS = ['mastodon', 'bluesky', 'reddit', 'telegram', 'facebook', 'instagram', 'facebook-feeds', 'instagram-feeds', 'instagram-api', 'captures'];
 const jobEvidence = n => n === 'gdelt' ? 'coded' : ['google-news', 'news-feeds', 'search'].includes(n) ? 'headline'
   : SOCIAL_JOBS.includes(n) ? 'social' : 'official';
 const HISTORY_LABELS = { usgs: 'earthquakes', eonet: 'NASA events', 'google-news': 'headlines', acled: 'ACLED conflict events' };
@@ -709,8 +709,9 @@ function renderSources(st) {
   }
   const live = st.live.running ? 'Pulling now.' : st.live.next_at ? `Next pull at ${hhmm(st.live.next_at)}.` : '';
   $('sources-note').textContent = `Sources are pulled every ${st.every_min} min while the server runs: earthquakes every 2 min, fire hotspots and volcano reports less often. Delay is the median time from event to map, for each source's newest pull. ${live}`;
-  // 'x' only labels stored posts: the captures feed pulls them, so it would wait here forever
-  const names = [...new Set([...Object.keys(SOURCES).filter(n => n !== 'collector' && n !== 'x'), ...Object.keys(st.sources)])]
+  // 'x' only labels stored posts: the captures feed pulls them, so it would wait here forever. The Graph API is a second
+  // way to Instagram: the server names it only when its keys are set
+  const names = [...new Set([...Object.keys(SOURCES).filter(n => !['collector', 'x', 'instagram-api'].includes(n)), ...Object.keys(st.sources)])]
     .filter(n => n !== 'collector' || st.sources.collector.state === 'failed');
   const on = names.filter(n => (st.sources[n] || {}).state !== 'off');
   const ok = on.filter(n => (st.sources[n] || {}).state === 'ok').length;

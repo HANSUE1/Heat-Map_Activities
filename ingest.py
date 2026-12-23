@@ -2,8 +2,8 @@
 region.py decides what counts as the Philippines.
 
 Hazards: USGS and EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub. Conflict: ACLED (with a free
-account). News: GDELT events, Google News (Philippines edition) and Philippine outlet feeds. Social: Mastodon and
-Bluesky, plus Reddit, Telegram, Facebook and Instagram when their env vars are set. --captures stores the X, Instagram
+account). News: GDELT events, Google News (Philippines edition) and Philippine outlet feeds. Social: Mastodon,
+Bluesky, Telegram channels, Facebook pages and Instagram accounts, plus Reddit when its keys are set. --captures stores the X, Instagram
 and Facebook posts in feeds you scrolled with examples/capture_json.py; run_social_captures does the scrolling itself
 (server.py runs it every CAPTURE_INTERVAL_MINUTES when CAPTURE_URLS is set).
 
@@ -28,8 +28,9 @@ from sources.gdelt import fetch_gdelt, fetch_gdelt_days
 from sources.hazards import GVP_FEED, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs, parse_gvp_rss
 from sources.news import (ARTICLES_PER_PULL, fetch_google_news, fetch_news_feeds, placed_by_article, read_leads,
                           wants_article)
-from sources.social import (fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram,
-                            parse_capture, x_page_replies)
+from sources.social import (FACEBOOK_PAGES, INSTAGRAM_ACCOUNTS, TELEGRAM_CHANNELS, fetch_bluesky, fetch_facebook, fetch_instagram,
+                            fetch_instagram_embeds, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram, parse_capture,
+                            x_page_replies)
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -57,9 +58,17 @@ def load_env(path):
 load_env(os.path.join(ROOT, ".env"))
 
 
+# Other ways to a site already read without keys: used when set, not listed as off when not
+SPARE = {"facebook-feeds", "instagram-feeds", "instagram-api"}
+
+
 def live_jobs(days, gdelt_hours, min_mag):
     """(jobs, skipped): name -> fetch for every live source, and name -> why it is off. Slowest last."""
     env = os.environ.get
+
+    def listed(var, default):
+        """The names in a comma-separated setting, else the built-in list."""
+        return env(var).split(",") if env(var) else default
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=days)
     jobs = {
@@ -75,13 +84,15 @@ def live_jobs(days, gdelt_hours, min_mag):
         "mastodon": fetch_mastodon,
         # an hour back: each 5-minute pull overlaps the last (the upsert merges repeats); up to 100 posts per word
         "bluesky": lambda: fetch_bluesky(end - timedelta(hours=1), env("BSKY_HANDLE"), env("BSKY_APP_PASSWORD")),
+        "telegram": lambda: fetch_telegram(listed("TELEGRAM_CHANNELS", TELEGRAM_CHANNELS)),
+        "facebook": lambda: fetch_facebook(listed("FACEBOOK_PAGES", FACEBOOK_PAGES)),
+        "instagram": lambda: fetch_instagram_embeds(listed("INSTAGRAM_PAGES", INSTAGRAM_ACCOUNTS)),
         "gdelt": lambda: fetch_gdelt(gdelt_hours),
     }
     optional = {  # job -> (env vars it needs, job)
         "reddit": (("REDDIT_CLIENT_ID", "REDDIT_SECRET"), lambda: fetch_reddit(env("REDDIT_CLIENT_ID"), env("REDDIT_SECRET"))),
-        "telegram": (("TELEGRAM_CHANNELS",), lambda: fetch_telegram(env("TELEGRAM_CHANNELS").split(","))),
-        "facebook": (("FACEBOOK_FEEDS",), lambda: fetch_page_feeds("facebook", env("FACEBOOK_FEEDS").split(","))),
-        "instagram": (("INSTAGRAM_FEEDS",), lambda: fetch_page_feeds("instagram", env("INSTAGRAM_FEEDS").split(","))),
+        "facebook-feeds": (("FACEBOOK_FEEDS",), lambda: fetch_page_feeds("facebook", env("FACEBOOK_FEEDS").split(","))),
+        "instagram-feeds": (("INSTAGRAM_FEEDS",), lambda: fetch_page_feeds("instagram", env("INSTAGRAM_FEEDS").split(","))),
         "instagram-api": (("IG_USER_ID", "IG_TOKEN", "INSTAGRAM_ACCOUNTS"),
                           lambda: fetch_instagram(env("IG_USER_ID"), env("IG_TOKEN"), env("INSTAGRAM_ACCOUNTS").split(","))),
         # ACLED publishes weekly: always ask for the last 30 days
@@ -94,8 +105,10 @@ def live_jobs(days, gdelt_hours, min_mag):
     for name, (needs, job) in optional.items():
         if all(env(v) for v in needs):
             jobs[name] = job
-        else:
+        elif name not in SPARE:
             skipped[name] = f"off: set {' and '.join(needs)}"
+    if "reddit" in skipped:
+        skipped["reddit"] += " (Reddit ended its feeds and gives no new keys since Nov 2026)"
     return jobs, skipped
 
 

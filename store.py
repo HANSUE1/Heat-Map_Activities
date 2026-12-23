@@ -10,7 +10,7 @@ import region
 from sources.gdelt import confirmed
 from sources.keywords import NEWS_WORDS, word_category
 from sources.news import SOCIAL_OUTLETS, file_headline
-from sources.social import social_row, without_handle
+from sources.social import page_row, social_row, without_handle
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
 
@@ -63,7 +63,8 @@ EVIDENCE = {
     "coded": "Machine-coded news",      # GDELT: events a program read out of news articles
     "social": "Social post",            # public posts, filed by a word in the post
 }
-SOCIAL_SOURCES = ("mastodon", "bluesky", "reddit", "telegram", "facebook", "instagram", "x")
+PAGE_SOURCES = ("telegram", "facebook", "instagram")  # read from listed pages: social.page_row
+SOCIAL_SOURCES = ("mastodon", "bluesky", "reddit", *PAGE_SOURCES, "x")
 
 
 def evidence_of(source):
@@ -206,7 +207,8 @@ def replace_all(con):
     for rowid, source, sid, cat, evidence, when, url, title, detail, *was, actors in rows:
         title, detail = title or "", detail or ""
         if evidence == "social":
-            row = social_row(source, sid, cat, when, title, url)
+            # a page's post by the pages' rule; one a browser captured or a bridge relayed may only pass the other
+            row = (source in PAGE_SOURCES and page_row(source, sid, when, title, url)) or social_row(source, sid, cat, when, title, url)
             loc = row and (row["lat"], row["lng"], row["located"], row["place"])
         else:
             now, loc = file_headline(source, actors, url, title, detail) or (None, None)
