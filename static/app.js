@@ -715,8 +715,9 @@ function renderSources(st) {
   const live = st.live.running ? 'Pulling now.' : st.live.next_at ? `Next pull at ${hhmm(st.live.next_at)}.` : '';
   $('sources-note').textContent = `Sources are pulled every ${st.every_min} min while the server runs: earthquakes every 2 min, fire hotspots and volcano reports less often. Delay is the median time from event to map, for each source's newest pull. ${live}`;
   // 'x' only labels stored posts: the captures feed pulls them, so it would wait here forever. The Graph API and ACLED
-  // are second ways to what is read without keys: the server names them only when theirs are set
-  const names = [...new Set([...Object.keys(SOURCES).filter(n => !['collector', 'x', 'instagram-api', 'acled'].includes(n)), ...Object.keys(st.sources)])]
+  // are second ways to what is read without keys: the server names them only when theirs are set, and captures only
+  // when it has a browser for them
+  const names = [...new Set([...Object.keys(SOURCES).filter(n => !['collector', 'x', 'instagram-api', 'acled', 'captures'].includes(n)), ...Object.keys(st.sources)])]
     .filter(n => n !== 'collector' || st.sources.collector.state === 'failed');
   const on = names.filter(n => (st.sources[n] || {}).state !== 'off');
   const ok = on.filter(n => (st.sources[n] || {}).state === 'ok').length;

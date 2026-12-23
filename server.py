@@ -124,9 +124,25 @@ def check_traffic():
         print(f"traffic: off, {e}", file=sys.stderr, flush=True)
 
 
+def chrome_open(cdp_url):
+    """Whether a browser listens at CAPTURE_CDP_URL."""
+    at = urlparse(cdp_url)
+    try:
+        socket.create_connection((at.hostname, at.port or 80), timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+
 def capture_loop(urls, cdp_url, every_min):
     """Scroll the CAPTURE_URLS pages and store their posts, every every_min minutes, forever (a daemon thread)."""
     while True:
+        if cdp_url and not chrome_open(cdp_url):  # the user closed that Chrome: nothing failed, so nothing is listed
+            print(f"captures: skipped, no Chrome is open at {cdp_url}", flush=True)
+            with COLLECTOR.lock:
+                COLLECTOR.sources.pop("captures", None)
+            time.sleep(every_min * 60)
+            continue
         try:
             ingest.run_social_captures(urls, cdp_url=cdp_url, report=COLLECTOR.report)
         except Exception as e:  # no Playwright, profile in use, browser gone: log it, show it, try again next time

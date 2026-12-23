@@ -1611,6 +1611,24 @@ class Server(unittest.TestCase):
         self.assertEqual(reports, [("captures", "failed")])
         sleep.assert_called_once_with(900)
 
+        # the user's Chrome is closed: no run, no failure, and an older result is no longer listed
+        collector = mock.Mock(lock=threading.Lock(), sources={"captures": {"state": "ok"}, "usgs": {"state": "ok"}})
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            url = f"http://127.0.0.1:{s.getsockname()[1]}"
+            with mock.patch.object(server, "COLLECTOR", collector), mock.patch("sys.stdout"), \
+                    mock.patch.object(server.ingest, "run_social_captures") as run, \
+                    mock.patch.object(server.time, "sleep", side_effect=Stop):
+                with self.assertRaises(Stop):
+                    server.capture_loop(["https://x.com/a"], url, 15)
+                run.assert_not_called()
+                self.assertEqual(list(collector.sources), ["usgs"])
+                collector.report.assert_not_called()
+                s.listen()  # now it is open
+                with self.assertRaises(Stop):
+                    server.capture_loop(["https://x.com/a"], url, 15)
+                run.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
