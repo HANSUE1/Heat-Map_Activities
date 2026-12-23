@@ -93,13 +93,16 @@ def parse_eonet(data):
         t = datetime.fromisoformat(g["date"].replace("Z", "+00:00"))
         when, precision = timed(t, date_only(t, cat))
         mag = g.get("magnitudeValue")
+        url = (ev.get("sources") or [{}])[0].get("url") or ev.get("link")
+        if "navy.mil" in (url or ""):  # the storm warning centre takes its files down: NASA's own record stays
+            url = ev.get("link")
         yield {
             "source": source, "source_id": sid, "category": cat, "event_time": when, "time_precision": precision,
             "time_kind": "observed", "lat": lat, "lng": lng, "located": located, "title": ev["title"],
             "severity": f"{mag:g} {g.get('magnitudeUnit') or ''}".strip() if mag is not None else None,
             "detail": join(ev.get("description"), f"{len(ev['geometry'])} observations" if len(ev["geometry"]) > 1 else None,
                            "Ongoing" if not ev.get("closed") else f"Closed {ev['closed'][:10]}"),
-            "url": (ev.get("sources") or [{}])[0].get("url") or ev.get("link"),
+            "url": url,
         }
 
 
@@ -155,7 +158,8 @@ def parse_firms(text, min_conf=80):
             "source": "firms", "source_id": f"{r['satellite']}{r['acq_date']}{r['acq_time']}:{r['latitude']},{r['longitude']}",
             "category": "disaster.fire_hotspot", "event_time": ts(t), "time_kind": "detected",
             "lat": float(r["latitude"]), "lng": float(r["longitude"]), "title": "Satellite fire detection (MODIS)",
-            "severity": f"{r['frp']} MW", "url": "https://firms.modaps.eosdis.nasa.gov/map/",
+            "severity": f"{r['frp']} MW",
+            "url": f"https://firms.modaps.eosdis.nasa.gov/map/#d:{r['acq_date']};@{r['longitude']},{r['latitude']},12.0z",
             "detail": join(f"{r['confidence']}% confidence", {"T": "Terra", "A": "Aqua"}.get(r["satellite"], r["satellite"]),
                            {"D": "daytime pass", "N": "night pass"}.get(r.get("daynight"))),
         }
