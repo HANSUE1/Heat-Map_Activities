@@ -111,6 +111,7 @@ class Parsers(unittest.TestCase):
                 "8.78987,-66.97878,313.49,1.19,1.08,2026-11-26,0045,T,85,6.1NRT,296.98,10.58,N\n"
                 "9.22694,-64.05855,304.64,1.01,1,2026-11-26,0045,T,61,6.1NRT,292.3,4.22,N\n")
         (e,) = hazards.parse_firms(text)
+        self.assertEqual(e["url"], "https://firms.modaps.eosdis.nasa.gov/map/#d:2026-11-26;@-66.97878,8.78987,12.0z")  # that day and spot
         self.assertEqual((e["category"], e["lat"], e["lng"], e["event_time"]),
                          ("disaster.fire_hotspot", 8.78987, -66.97878, "2026-11-26 00:45:00"))
 
@@ -163,6 +164,27 @@ class Social(unittest.TestCase):
         self.assertEqual(where("Fire hits QC building"), ("name", "Quezon City"))
         self.assertEqual(where("Weak mag. 2.5 earthquake - 36 km E of Mati (Davao Oriental), 10:30 pm (Manila time)"),
                          ("name", "Mati"))  # a clock is not a place
+
+    def test_a_report_sits_in_the_barangay_it_names(self):
+        places._gazetteer |= {"bacolod": (600_000, 10.676, 122.951, "Bacolod City"), "cebu": (965_332, 10.3167, 123.8907, "Cebu City"),
+                              "kipit": (2_000, 1.0, 1.0, "Kipit"), "banilad": (3_000, 13.97, 120.71, "Banilad"),
+                              "dasmariñas": (700_000, 14.3294, 120.9367, "Dasmariñas"), "baguio": (366_358, 16.4164, 120.5931, "Baguio")}
+        places._areas = {"laguna": (3_000_000, 14.2, 121.4, "Laguna", "40.33"), "nueva ecija": (2_300_000, 15.6, 121.0, "Nueva Ecija", "03.47")}
+        place = lambda title, text="": (news.place_of(title, text) or (None,) * 4)[3]
+        # the town after the barangay beats the dateline
+        self.assertEqual(place("Truck hits bus in Negros", "BACOLOD CITY, Philippines — A truck slammed into a bus in Barangay Bulwang, Mabinay, "
+                               "Negros Oriental, on Saturday"), "Bulwang, Mabinay")
+        lat, lng, located, _ = news.place_of("Sunog sa Brgy. Paliparan 1, Dasmariñas City", "")  # "1" is "I" in the list
+        self.assertEqual((lat, lng, located), (14.2894, 120.9888, "name"))
+        self.assertEqual(place("Fire in Cebu City", "A fire hit Barangay Pasil on Monday"), "Pasil, Cebu City")
+        self.assertEqual(place("Banilad house fire", "CEBU CITY, Philippines — A fire in Barangay Banilad, Cebu City"), "Banilad, Cebu City")
+        self.assertEqual(place("Cop killed", "Nabaril sa Brgy. Kipit, Labason, Zamboanga del Norte"), "Kipit, Labason")  # not the Kipit elsewhere
+        # whose barangay it is; a town elsewhere of the same name; a barangay the list does not have
+        self.assertEqual(place("Man shot in Manila", "The victim, a resident of Purok 2, Barangay Tondo, died"), "Manila")
+        self.assertIsNone(places.in_barangay("shot in Barangay San Vicente, Santa Cruz, Laguna", None, None))
+        self.assertEqual(place("Fire in Cebu City", "A fire hit Barangay Nowhere on Monday"), "Cebu City")
+        self.assertEqual(place("7 die in Baguio, Nueva Ecija fires"), "Baguio")  # two places, not one in the other
+        self.assertIsNone(news.file_headline("rss-bombo-iloilo", "Bombo", None, "34 patay sa landslide sa Peru", "Barangay Pasil, Cebu City"))
 
     def test_locate_falls_back_to_a_named_province(self):
         places._areas = {"pampanga": (2_586_446, 15.07, 120.66, "Pampanga"), "leyte": (2_626_970, 10.86, 124.88, "Leyte"),
@@ -250,6 +272,10 @@ class Social(unittest.TestCase):
                "actors": "ABS-CBN", "url": "https://x.ph/a", "detail": None}
         self.assertTrue(news.wants_article(row))
         self.assertFalse(news.wants_article(row | {"title": "Senate probes killing of man"}))  # told in the capital
+        town = row | {"located": "name", "place": "Manila", "title": "Man shot dead by gunman in Manila"}
+        self.assertTrue(news.wants_article(town))  # the article may name the barangay
+        self.assertFalse(news.wants_article(town | {"detail": "x" * 400}) or news.wants_article(town | {"place": "Pasil, Cebu City"}))
+        self.assertEqual(news.placed_by_article(town, body), town)  # it does not
         self.assertEqual(news.placed_by_article(row, body)["place"], "Manila")
         self.assertEqual(news.placed_by_article(row, "Fire razes homes in Manila while residents slept, officials say."), row)  # another story
         con = store.connect(":memory:")
@@ -328,17 +354,23 @@ class Social(unittest.TestCase):
                 ("mastodon", "https://m.s/users/ana/statuses/12", "https://m.s/@ana/12", "https://m.s/statuses/12"),
                 ("mastodon", "https://m.s/users/ana/statuses/12", "https://m.s/users/ana/statuses/12", "https://m.s/statuses/12"),
                 ("mastodon", "https://p.x/p/ana/12", "https://p.x/p/ana/12", None),
-                ("telegram", "ana/12", "https://t.me/ana/12", None),
+                ("telegram", "12", None, None),
                 ("bluesky", "at://did:plc:x/app.bsky.feed.post/3k", "https://bsky.app/profile/ana.b/post/3k", "https://bsky.app/profile/did:plc:x/post/3k"),
                 ("bluesky", "at://ana.b/app.bsky.feed.post/3k", None, None),
                 ("facebook", fb + "ana/posts/12", fb + "ana/posts/12", fb + "12"),
                 ("facebook", fb + "ana/videos/a-title/12/", fb + "ana/videos/a-title/12/", fb + "12"),
                 ("facebook", fb + "permalink.php?story_fbid=12&id=99", fb + "permalink.php?story_fbid=12&id=99", fb + "12"),
-                ("facebook", fb + "99/posts/pfbid0ana", fb + "99/posts/pfbid0ana", None)):  # 99 is the page, not the post
+                ("facebook", fb + "99/about", fb + "99/about", None)):  # 99 is the page, not the post
             row = social.without_handle(source, sid, url)
             self.assertEqual(row[1], want)
             self.assertNotIn("ana", " ".join(filter(None, row)))
             self.assertEqual(social.without_handle(source, *row), row)  # a later upgrade runs it again
+        # a listed page's post has no other link than one with the page's name
+        for source, sid, url, want in (("telegram", "chan/12", None, "https://t.me/chan/12"),
+                                       ("facebook", fb + "gma/posts/pfbid0x?ref=embed_page", fb + "gma/posts/pfbid0x?ref=embed_page", fb + "gma/posts/pfbid0x")):
+            row = social.without_handle(source, sid, url)
+            self.assertEqual(row[1], want)
+            self.assertEqual(social.without_handle(source, *row), row)
         self.assertEqual(social.without_handle("instagram", "https://www.instagram.com/p/A/", "u"), ("https://www.instagram.com/p/A/", "u"))
 
     def test_every_form_of_a_mastodon_address_gives_one_key(self):
@@ -378,14 +410,16 @@ class Social(unittest.TestCase):
         when = "2026-11-27 10:00:00"
         for old in ("Flood in Manila 10 years ago", "Anniversary of the Manila flood", "Manila flood worse than 2016"):
             self.assertIsNone(social.social_row("mastodon", "1", "disaster.flood", when, old, None), old)
-        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.flood", when, "Manila flood, 30 Nov 2026", None))
+        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.flood", when, "Manila flood, 30 Nov 2026", "https://m.s/@a/1"))
+        self.assertIsNone(social.social_row("mastodon", "1", "disaster.flood", when, "Manila flood, 30 Nov 2026", None))  # no link, no proof
+        self.assertIsNone(social.social_row("mastodon", "1", "disaster.flood", when, "@ana flood in Manila again?", "https://m.s/@a/1"))  # a reply
         for relay in ("M 4.9 - 10 km N of Manila", "Mww 5.00 earthquake near Manila", "Mag: 4.3 Place : Manila"):
             self.assertIsNone(social.social_row("mastodon", "1", "disaster.earthquake", when, relay, None), relay)
-        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.earthquake", when, "Felt a strong earthquake in Manila", None))
+        self.assertIsNotNone(social.social_row("mastodon", "1", "disaster.earthquake", when, "Felt a strong earthquake in Manila", "https://m.s/@a/1"))
 
     def test_posts_naming_a_small_town_need_a_philippine_word(self):
         places._gazetteer |= {"san antonio": (30_000, 14.95, 120.09, "San Antonio")}
-        row = lambda text: social.social_row("bluesky", "1", "crime.violent", "2026-12-07 10:00:00", text, None)
+        row = lambda text: social.social_row("bluesky", "at://did:plc:d/app.bsky.feed.post/1", "crime.violent", "2026-12-07 10:00:00", text, None)
         self.assertIsNone(row("ICE officer shoots man in San Antonio"))  # Texas, not Zambales
         self.assertIsNotNone(row("Shooting in San Antonio, Zambales, Philippines"))
         self.assertIsNotNone(row("Shooting in Manila tonight"))  # a big city stands on its own
@@ -397,7 +431,7 @@ class Social(unittest.TestCase):
     def test_bluesky_searches_logged_out_then_falls_back_to_login(self):
         import urllib.error
         since = datetime(2026, 11, 30, 3, tzinfo=timezone.utc)
-        reply = json.dumps({"posts": [{"uri": "at://d/app.bsky.feed.post/1", "author": {"handle": "a"},
+        reply = json.dumps({"posts": [{"uri": "at://did:plc:d/app.bsky.feed.post/1", "author": {"handle": "a"},
                                        "indexedAt": "2026-11-30T03:30:00Z", "record": {"text": "Flood in Manila"}}]}).encode()
         calls = []
 
@@ -426,7 +460,7 @@ class Social(unittest.TestCase):
                 '<time datetime="2026-11-27T10:00:00+00:00"></time></div>')
         (e,) = filter(None, social.parse_telegram(page))
         self.assertEqual((e["source_id"], e["category"], e["url"], e["title"]),
-                         (social.without_handle("telegram", "chan/1", None)[0], "disaster.earthquake", None, "Earthquake felt in Manila"))
+                         (*social.without_handle("telegram", "chan/1", None)[:1], "disaster.earthquake", "https://t.me/chan/1", "Earthquake felt in Manila"))
 
     def test_facebook_and_instagram_pages(self):
         feed = b"""<rss><channel><title>City Disaster Office</title>
@@ -452,7 +486,7 @@ class Social(unittest.TestCase):
                "manila": (1_600_000, 14.6, 121.0, "Manila")}
 
         def filed(text):
-            r = social.page_row("facebook", "https://www.facebook.com/p/posts/1", "2026-12-23 00:00:00", text, None)
+            r = social.page_row("facebook", "https://www.facebook.com/p/posts/1", "2026-12-23 00:00:00", text, "https://www.facebook.com/p/posts/1")
             return r and (r["category"], r["place"])
         with mock.patch.object(places, "_gazetteer", gaz):
             self.assertEqual(filed("Babae, patay nang masagasaan sa Antipolo City")[1], "Antipolo")
@@ -529,7 +563,7 @@ class Social(unittest.TestCase):
         self.assertEqual(store.evidence_of("x"), "social")
 
     def test_storm_posts_without_a_storm_are_dropped(self):
-        row = lambda text: social.social_row("x", "1", "disaster.storm", "2026-12-13 00:00:00", text, None)
+        row = lambda text: social.social_row("x", "1", "disaster.storm", "2026-12-13 00:00:00", text, "https://x.com/i/status/1")
         for text in ("WEATHER UPDATE Walang binabantayan na anumang low pressure area o bagyo sa Manila",
                      "Walang namo-monitor na Low Pressure Area (LPA) na posibleng maging bagyo sa Davao",
                      "No low pressure area or typhoon near Manila today",
@@ -738,11 +772,24 @@ class Social(unittest.TestCase):
         self.assertEqual(con.execute("SELECT located FROM events").fetchall(), [("name",)])
         con.close()
 
+    def test_a_strangers_post_shows_once_an_outlet_backs_it(self):
+        con = store.connect(":memory:")
+        row = {"category": "disaster.flood", "lat": 14.6, "lng": 120.98, "located": "name", "place": "Manila", "url": "https://x/1"}
+        store.upsert(con, [row | {"source": "x", "source_id": "1", "title": "Baha sa Maynila", "event_time": "2026-12-10 10:00:00"},
+                           row | {"source": "facebook", "source_id": "2", "title": "Flood in Quezon City", "lat": 14.9, "event_time": "2026-12-10 10:00:00"}])
+        f = store.parse_filters({"start": ["2026-12-01"], "end": ["2026-12-31"]})
+        shown = lambda: sorted(e["source_id"] for e in store.events(con, f))
+        self.assertEqual(shown(), ["2"])  # a listed page stands alone; the flood it tells of is too far to back the post
+        self.assertEqual(sum(c["count"] for c in store.meta(con, f)["categories"]), 1)
+        store.upsert(con, [row | {"source": "rss-gma", "source_id": "3", "title": "Manila streets under water", "event_time": "2026-12-11 01:00:00"}])
+        self.assertEqual(shown(), ["1", "2", "3"])
+        con.close()
+
     def test_a_restart_drops_what_a_pull_would_and_regroups_orphaned_stories(self):
         con = store.connect(":memory:")
         post = lambda sid, text, t="2026-12-10 10:00:00": {
-            "source": "bluesky", "source_id": sid, "category": "disaster.flood", "event_time": t, "time_kind": "posted",
-            "lat": 14.6, "lng": 120.98, "located": "name", "place": "Manila", "title": text}
+            "source": "x", "source_id": sid, "category": "disaster.flood", "event_time": t, "time_kind": "posted",
+            "lat": 14.6, "lng": 120.98, "located": "name", "place": "Manila", "title": text, "url": "https://x.com/i/status/" + sid}
         store.upsert(con, [post("abroad", "Flood in Manila Philippines https://maps.google.com/?q=48.85,2.35")])
         store.upsert(con, [post("head", "Flood in Manila Philippines today", "2026-12-10 09:00:00"),
                            post("tail", "Flood in Manila Philippines today again")])
@@ -888,6 +935,7 @@ class NewSources(unittest.TestCase):
         a, b = conflict.parse_ucdp(out.getvalue())
         self.assertEqual((a["title"], a["category"], a["event_time"], a["deaths"], a["located"], a["actors"]),
                          ("Armed clash in Kuloy, Shariff Aguak", "conflict.armed", "2026-11-13 12:00:00", 2, "area", "Government of Philippines"))
+        self.assertEqual(a["url"], "https://www.google.com/search?q=Clash%2C+2+dead+PNA")  # the article it was read from
         self.assertEqual((b["title"], b["category"]), ("Attack on civilians in Quezon City", "conflict.mass_violence"))
 
     def test_acled_maps_types_and_skips_vague_places(self):
