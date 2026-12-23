@@ -15,7 +15,8 @@ python server.py     # open http://localhost:8000
 - `/map.html` is the map, framed on the Philippines with its border outlined. The search box (`/`) keeps only the reports
   whose title, text or place holds every word, on the map, in the lists and in the counts. The address holds the filters
   and the view, so a reload or a copied link opens the same map. The Status tab has the
-  status of the country: the last 24 hours' report activity against the daily average of the six full days before today, reports per day and per topic. Pointing
+  status of the country: the last 24 hours' report activity against the daily average of the six full days before today, reports per day and per topic, and how many
+  crime and police reports came in the last 24 hours, 7 days, 30 days and year. Pointing
   at a report lights its place on the map.
 
 The area kept is set in `region.py`: Philippine land, plus the sea inside PAGASA's Philippine Area of Responsibility
