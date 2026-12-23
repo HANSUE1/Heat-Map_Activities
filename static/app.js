@@ -9,7 +9,7 @@ const REPORTS_SHOWN = 100;  // rows listed at first, and added by each "Show mor
 const LIVE_MS = 60e3;       // re-pull the view this often (server.py collects new data every 5 minutes)
 // Every report has a topic (what happened) and an evidence level (how we know); both lists come from /api/meta.
 const TOPIC_CHIP = { disaster: 'Hazards', conflict: 'Conflict', unrest: 'Unrest', crime: 'Crime', health: 'Health',
-                     politics: 'Government', mobility: 'Traffic', news: 'Other' };
+                     politics: 'Elections', mobility: 'Traffic', news: 'Other' };
 
 // each topic's symbol, on the map's points and in the rail: one filled shape on a 16-unit square (holes by even-odd)
 const TOPIC_SHAPE = {

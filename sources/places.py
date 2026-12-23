@@ -20,7 +20,11 @@ ALIASES = {"gensan": "general santos", "cdo": "cagayan de oro", "qc": "quezon ci
            "kalakhang maynila": "metro manila", "ncr": "metro manila", "kalookan": "caloocan",
            "iligan city": "iligan",  # GeoNames lists both, 17 km apart; "Iligan" is the one on the city
            "panatag shoal": "scarborough shoal", "bajo de masinloc": "scarborough shoal",
-           "second thomas shoal": "ayungin shoal", "camsur": "camarines sur", "camnorte": "camarines norte"} | {
+           "second thomas shoal": "ayungin shoal", "camsur": "camarines sur", "camnorte": "camarines norte",
+           "cam sur": "camarines sur", "cam norte": "camarines norte", "negros occ": "negros occidental", "negros or": "negros oriental",
+           "occ mindoro": "occidental mindoro", "or mindoro": "oriental mindoro", "mt province": "mountain province",
+           "bulkang kanlaon": "kanlaon", "bulkang mayon": "mayon", "bulkang taal": "taal volcano", "canlaon volcano": "kanlaon",
+           "bonifacio global city": "bgc", "cebu it park": "it park"} | {
     f"{p} {side}": f"{p} del {side}" for p in ("agusan", "davao", "lanao", "surigao", "zamboanga") for side in ("norte", "sur")}
 # Towns GeoNames lists under the name of their centre
 RENAMED = {"Magugpo Poblacion": "Tagum City"}
@@ -28,6 +32,15 @@ RENAMED = {"Magugpo Poblacion": "Tagum City"}
 # the capital region, a shoal beats the province it lies off.
 REGIONS = {"metro manila": (0, 14.58, 121.03, "Metro Manila"),
            "scarborough shoal": (10**8, 15.15, 117.75, "Scarborough Shoal"),
+           # split into two provinces in 2022, but headlines still use the one name
+           "maguindanao": (1, 7.05, 124.4, "Maguindanao"),
+           "kanlaon": (10**8, 10.412, 123.132, "Kanlaon Volcano"), "mayon": (10**8, 13.257, 123.685, "Mayon Volcano"),
+           "taal volcano": (10**8, 14.002, 120.993, "Taal Volcano"), "bulusan volcano": (10**8, 12.77, 124.05, "Bulusan Volcano"),
+           "pinatubo": (10**8, 15.13, 120.35, "Mount Pinatubo"),
+           # city districts headlines name alone
+           "cubao": (10**8, 14.6188, 121.0537, "Cubao, Quezon City"), "bgc": (10**8, 14.5507, 121.047, "BGC, Taguig"),
+           "alabang": (10**8, 14.418, 121.04, "Alabang, Muntinlupa"), "it park": (10**8, 10.3301, 123.907, "IT Park, Cebu City"),
+           "mactan": (10**8, 10.3, 123.97, "Mactan, Cebu"), "naia": (10**8, 14.5086, 121.0194, "NAIA, Pasay"),
            "ayungin shoal": (10**8, 9.73, 115.87, "Ayungin Shoal")}
 # Lowercase words a place name may hold between capitalized ones: "Agusan del Sur", "Cagayan de Oro"
 JOINERS = {"de", "del", "la"}
@@ -56,6 +69,8 @@ PLACE_STOP = {"police", "union", "liberty", "victory", "progress", "paradise", "
               # the re-scan of 11 Dec 2026: bare "Quezon" is the province ("Quezon City" still matches), "Pag-asa" is hope
               # (a 4Ps slogan; "Pag-asa Island" is skipped anyway), Andres Bonifacio the hero, abaca the fibre, Caraga the region
               "quezon", "pag-asa", "andres bonifacio", "abaca", "caraga",
+              # a headline word in a link: "post bail for murder"
+              "bail",
               # the national hero, not the Palawan town; read whole since "del" and "de" names match (Dec 2026)
               "jose rizal",
               # the audit of 17 Dec 2026. Filipino and English words ("Simbang Gabi", "Bahay ni Kuya", "24 Oras", "Gang leader")
@@ -213,6 +228,7 @@ def locate(text, raw="", province=None):
     # shortcut: capitalized Latin-script names only, biggest place wins; lowercase names are missed
     words = re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*", text)
     gaz, provinces, district = gazetteer(), areas(), None
+    home = provinces.get((province or "").lower(), ())[4:]
     used, found = set(), {}  # found: first word -> (word after the name, key, town, province)
     for n in (4, 3, 2, 1):
         for i in range(len(words) - n + 1):
@@ -226,6 +242,8 @@ def locate(text, raw="", province=None):
             t, a = gaz.get(key), provinces.get(key)
             if key in PLACE_STOP and not a:
                 t = t or _beside(key, words[i + n:i + n + 5])
+                if not t and home and i and words[i - 1] in ("in", "sa"):  # "crash in Concepcion", in Iloilo's own paper
+                    t = _local.get((key, home[0]))
             # "Santa Cruz" alone is as often Laguna's, Zambales's or California's as Manila's
             in_manila = key in DISTRICTS and (key not in PLACE_STOP or "Manila" in words or "Maynila" in words)
             if not (t or a or in_manila):
@@ -237,7 +255,7 @@ def locate(text, raw="", province=None):
             if in_manila:
                 district = district or (*DISTRICTS[key], " ".join(seq).title() + ", Manila")
     town = area = None  # town: (in the province given, place)
-    qualifiers, home = set(), provinces.get((province or "").lower(), ())[4:]
+    qualifiers = set()
     named = [f[3][4] for f in found.values() if f[3] and f[3][4:]]  # the codes of the provinces the text names
     for i, (end, key, t, a) in sorted(found.items()):
         if i in qualifiers:

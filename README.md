@@ -99,12 +99,14 @@ the text (approximate).
 - **What happened:** Natural hazards (earthquake, wildfire, fire hotspot, storm, flood, volcano, drought, other),
   Conflict & security (armed clashes, mass violence, bombing), Civil unrest (protest, riot), Crime & policing (homicide,
   assault, sexual assault, kidnapping, robbery, arrest,
-  illegal drugs, corruption), Public health (disease, outbreak), Gov't & elections (what the government does, votes), Traffic & mobility (traffic and road closures, road crashes, transport strikes) and
-  Other serious news (deaths, accidents and probes of no one kind). The last three come only from headlines and posts.
-- **Serious news only:** a headline gets on the map when it reports a crime, an accident, a hazard, unrest or what the
-  government does (`news_category` in `sources/keywords.py`). Sport, showbiz, lifestyle and business are dropped, also from
-  the stored reports at each start. To let a kind of story in, add its word to `SERIOUS` or `GOVERNMENT`; to keep one
-  out, add it to `SOFT`.
+  illegal drugs, corruption), Public health (disease, outbreak), Elections (vote-buying, election trouble), Traffic & mobility (traffic and road closures, road crashes, transport strikes) and
+  Other serious news (deaths and accidents of no one kind). The last three come only from headlines and posts.
+- **Bad news only:** a headline gets on the map when it reports a crime, an accident, a hazard, unrest, an outbreak or
+  wrongdoing in office (`news_category` in `sources/keywords.py`). Sport, showbiz, lifestyle, business, good news (aid,
+  awards, drills, launches) and the government's ordinary work are dropped, and so are columns, world news and anything
+  the outlet files under such a section (`file_headline` in `sources/news.py`). The same rules clean the stored reports at
+  each start, which deletes what they no longer let in. To let a kind of story in, add its word to `SERIOUS`; to keep one
+  out, add it to `SOFT` (sport, showbiz), `GOOD` (good news) or `NOT_AN_EVENT` (a figure of speech, "fire drill").
 - **How we know:** Official & measured (agencies, sensors, ACLED), News headline (Google News and outlet feeds),
   Machine-coded news (GDELT), Social post. On the map each report
   is its topic's symbol (the rail shows the same ones) in a circle: filled official, ring headline, dashed ring coded,
@@ -142,9 +144,9 @@ city streets appear as you zoom in. Where the two directions of a road differ, t
 | Smithsonian GVP | volcano | Weekly reports: Taal, Mayon, Kanlaon and others |
 | IFRC Alert Hub | storm, flood, wildfire, other | Severe and Extreme CAP warnings from national agencies, PAGASA's among them |
 | ACLED | armed clashes, mass violence, protest, riot | Optional free account (`ACLED_EMAIL`, `ACLED_PASSWORD`), Philippines only. Non-commercial use; the map credits ACLED as its terms ask |
-| GDELT 2.0 | protest, riot, arrest, assault types, armed clashes, mass violence | Machine-coded from the news, English and translingual streams. Expect noise |
-| Google News | any, by the word in the headline | Philippines edition: crisis searches limited to stories that mention the Philippines, plus top stories and national news |
-| Outlet feeds | same | National: Rappler, Inquirer (national and regions), GMA (national, nation and regions), ABS-CBN News, Philstar, Manila Times, Manila Bulletin, PTV News, BusinessWorld, Politiko, Interaksyon, Bombo Radyo, and the Tagalog tabloids Abante and Bandera. Regional: The Freeman, SunStar and Cebu Daily News (Cebu), Panay News, Leyte Samar Daily Express, MindaNews, Edge Davao, Mindanao Times, Baguio Herald Express, Palawan News (`NEWS_FEEDS` in `sources/news.py`). Inquirer's sites and Leyte Samar write Manila time labelled UTC; it is corrected |
+| GDELT 2.0 | protest, riot, arrest, assault types, armed clashes, mass violence | Machine-coded from the news, English and translingual streams. Kept only when the headline in the article's link reports bad news and names a Philippine place, which also files and places it |
+| Google News | any, by the word in the headline | Philippines edition: crisis searches limited to stories that mention the Philippines, plus top stories and national news. An outlet abroad must name the Philippines or a place in it. Google's redirect links are kept as they are: its robots.txt does not allow following them by program |
+| Outlet feeds | same | National: Rappler, Inquirer (national and regions), GMA (national, nation and regions), ABS-CBN News, Philstar, Manila Times, Manila Bulletin, PTV News, BusinessWorld, Politiko, Interaksyon, Bombo Radyo, Brigada News, Journal News, and the tabloids Abante, Bandera, Bulgar, Pang-Masa and Banat (Cebuano), with the crime, metro and island sections of Inquirer, GMA and Rappler. Regional: The Freeman, SunStar and Cebu Daily News (Cebu), Panay News, Leyte Samar Daily Express, MindaNews, Edge Davao, Mindanao Times, Baguio Herald Express, Palawan News, Daily Guardian (Iloilo), Visayan Daily Star (Bacolod), Newsline and Davao Today (Davao), Punto! (Central Luzon), Bicol Mail, Politiko Bicol and eight Bombo Radyo stations. Also DSWD's DROMIC disaster reports (`NEWS_FEEDS` in `sources/news.py`). Inquirer's sites and Leyte Samar write Manila time labelled UTC; it is corrected |
 | TomTom Traffic | live road speeds | Optional free key (`TOMTOM_API_KEY`). A map layer, not reports: nothing is stored or counted |
 | Mastodon | any, by the word in the post | Public hashtag timelines; bot accounts skipped |
 | Bluesky | same | Public post search, last hour; bot-labelled accounts and logged-out-hidden posts skipped |
@@ -164,7 +166,11 @@ Apayao"). Also skipped: a lawmaker's seat ("Batangas Rep. ..."), a newspaper's n
 feed's "appeared first on Edge Davao" footer. A name several provinces share is the one in the province the text names,
 else in the regional paper's own (`HOMES` in `sources/news.py`). A regional dateline ("LUNA, Apayao —") places
 a headline first, except a column or a story on the impeachment, the Vice President or the Supreme Court; a national
-desk's "MANILA, Philippines —" is ignored. A story that names no place goes on the Nationwide list, off the map. Social posts about the past and earthquake
+desk's "MANILA, Philippines —" is ignored. A province or volcano in the title beats a dateline outside it, and in the text
+the first place named wins, not where someone lives ("a resident of ..."). When an outlet's story of someone hurt or
+arrested names no place in its feed, the program reads the article's first lines for one: at most 40 articles a pull, one
+request a second per site, only where robots.txt allows, once each (the `articles` table keeps what was read). A story
+that still names no place goes on the Nationwide list, off the map. Social posts about the past and earthquake
 posts that only relay a magnitude are dropped.
 
 ## How it works

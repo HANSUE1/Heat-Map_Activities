@@ -9,6 +9,7 @@ from http.client import HTTPException
 from urllib.parse import urlparse
 
 from .common import Partial, get, join, noon, ts
+from .news import file_headline
 
 # CAMEO root event codes in GDELT. Root 18 (assault) is split by sub-code in gdelt_category.
 GDELT_CATS = {
@@ -107,6 +108,18 @@ def parse_gdelt_row(r, c=GDELT2):
     }
 
 
+def confirmed(r):
+    """The row filed and placed by its article's own headline, or None when that reports no bad event or names no
+    Philippine place. GDELT's codes and places are guesses from the whole text: of 619 stored articles, 49
+    passed on 24 Dec 2026 ("Legal group seeks copy of ethics complaint" was an armed clash in Quezon City)."""
+    title = headline(r["url"])
+    filed = title and file_headline("gdelt", None, r["url"], title.title(), "")  # a link has no capitals: places need them
+    if not filed or filed[1][2] == "country":
+        return None
+    cat, loc = filed
+    return {**r, "category": cat, "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title, "detail": None}
+
+
 GDELT = "https://data.gdeltproject.org/gdeltv2/"
 
 
@@ -163,9 +176,10 @@ def fetch_gdelt(hours):
 
 
 def one_per_article(rows):
-    """One article is often coded as several events: keep the best-covered one per article and category."""
+    """One article is often coded as several events: keep the best-covered one per article and category, once its headline
+    confirms it."""
     best = {}
-    for r in rows:
+    for r in filter(None, map(confirmed, rows)):
         k = (r["url"], r["category"])
         if k not in best or int(r["severity"].split()[0]) > int(best[k]["severity"].split()[0]):
             best[k] = r

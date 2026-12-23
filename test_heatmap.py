@@ -52,10 +52,14 @@ class Parsers(unittest.TestCase):
         self.assertEqual(at("Davao City, Davao City, Philippines")["place"], "Davao City, Davao City, Philippines")
         con = store.connect(":memory:")  # stored before the rule: a restart drops them, as a pull would
         row = {"source": "gdelt", "category": "crime.arrest", "event_time": "2026-12-13 10:00:00", "lat": 16.45, "lng": 120.55}
-        store.upsert(con, [row | {"source_id": "1", "place": "Philippine, Benguet, Philippines"},
-                           row | {"source_id": "2", "place": "Baguio, Benguet, Philippines"}])
-        self.assertEqual(store.replace_all(con), (0, 1))
-        self.assertEqual(con.execute("SELECT source_id FROM events").fetchall(), [("2",)])
+        store.upsert(con, [row | {"source_id": "1", "place": "Philippine, Benguet, Philippines", "url": "https://x.org/senate-hears-budget"},
+                           row | {"source_id": "2", "place": "Baguio, Benguet, Philippines", "url": "https://x.org/2-shot-dead-in-manila"}])
+        with mock.patch.object(places, "_gazetteer", {"manila": (1_600_000, 14.6, 121.0, "Manila")}):
+            self.assertEqual(store.replace_all(con), (1, 1))  # the headline in the link files and places it
+            self.assertEqual(con.execute("SELECT source_id, place, category FROM events").fetchall(), [("2", "Manila", "crime.homicide")])
+            self.assertEqual(store.replace_all(con), (0, 0))
+            self.assertIsNone(gdelt.confirmed(row | {"url": "https://x.org/two-shot-dead"}))  # no place in it
+            self.assertIsNone(gdelt.confirmed(row | {"url": "https://x.org/123456"}))  # no headline at all
         con.close()
 
     def test_gdelt_splits_assault_and_takes_arrests(self):
@@ -196,10 +200,10 @@ class Social(unittest.TestCase):
                    "<pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>").encode()
             rows = list(news.parse_news(rss, source))
             return (rows[0]["located"], rows[0]["place"]) if rows else None
-        self.assertEqual(where("Senate OKs P7.2-T budget for 2027"), ("country", "Nationwide"))
+        self.assertIsNone(where("Senate OKs P7.2-T budget for 2027"))  # the government at work is not bad news
         self.assertEqual(where("DOH records 170 HIV deaths"), ("country", "Nationwide"))
-        self.assertEqual(where("Philippines, Vietnam forging logistics deal"), ("country", "Nationwide"))
-        self.assertIsNone(where("US Senate passes defense bill"))  # an institution abroad
+        self.assertEqual(where("Philippines, Vietnam hunt drug smugglers after 3 killed"), ("country", "Nationwide"))
+        self.assertIsNone(where("US Senate aide shot dead"))  # an institution abroad
         self.assertIsNone(where("Israel confirms Hamas leader killed in Gaza airstrike"))
         self.assertEqual(where("Two boys drown in river"), ("country", "Nationwide"))  # names no place: the shelf
         self.assertIsNone(where("OIL PRICE WATCH as of Dec. 8"))  # not serious news
@@ -207,10 +211,63 @@ class Social(unittest.TestCase):
         self.assertIsNone(where("Looking away", "rss-freeman", "https://www.philstar.com/opinion/2026/12/08/1/looking-away"))
         self.assertIsNone(where("SOUTH OF THE 8TH PARALLEL | Beyond the Island", "rss-mindanews"))
         # a regional paper's story naming no place is not pinned on the paper's city: it names no place
-        self.assertEqual(where("Mayor closes food park for 10 days", "rss-panaynews"), ("country", "Nationwide"))
-        self.assertEqual(where("Mayor closes food park", "rss-sunstar", "https://www.sunstar.com.ph/superbalita-cebu/x"),
+        self.assertEqual(where("Two hurt in food park fire", "rss-panaynews"), ("country", "Nationwide"))
+        self.assertEqual(where("Two hurt in food park fire", "rss-sunstar", "https://www.sunstar.com.ph/superbalita-cebu/x"),
                          ("country", "Nationwide"))
         self.assertIsNone(where("Chile nabs 14 French athletes", "rss-panaynews"))  # world news from a regional paper
+        for section in ("sports/basketball", "entertainment", "business", "world"):  # what the outlet itself files elsewhere
+            self.assertIsNone(where("Man shot dead in Manila", link=f"https://x.ph/{section}/a"), section)
+        self.assertIsNone(where("Weak mag. 2.1 earthquake - Manila"))  # USGS and EMSC have the quake at its exact point
+
+    def test_google_news_takes_only_philippine_stories(self):
+        def got(title, outlet):
+            rss = (f"<rss><item><title>{title} - {outlet}</title><link>https://g.co/1</link>"
+                   "<pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>").encode()
+            return bool(list(news.parse_news(rss, "google-news")))
+        self.assertFalse(got("Lake Cumberland reports first measles cases", "WKYT"))
+        self.assertFalse(got("Man shot dead at market", "Chicago Tribune"))
+        self.assertTrue(got("Man shot dead at market", "Daily Tribune"))
+        self.assertTrue(got("Fire in Manila kills three", "Reuters"))  # an outlet abroad, a place here
+
+    def test_gma_stories_keep_one_id_and_a_link_that_opens(self):
+        link = "https://www.gmanetwork.com/news/topstories/metro/123456/fire-in-manila/story/"
+        rss = (f"<rss><item><title>Fire in Manila</title><guid>tag:x</guid><link>{link}</link>"
+               "<pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>").encode()
+        (r,) = news.parse_news(rss, "rss-gma")
+        self.assertEqual((r["source_id"], r["url"]), ("tag:gmanetwork.com:news_story-123456", link))
+
+    def test_an_article_places_a_story_its_feed_does_not(self):
+        body = "A man was shot dead in Manila on Monday night, police said, and the gunman fled on a motorcycle toward the river."
+        page = f'<script type="application/ld+json">{json.dumps({"@graph": [{"articleBody": body}]})}</script>'
+        self.assertEqual(news.article_lead(page), body)
+        escaped = "&amp;amp;lt;!-- wp:image --&amp;amp;gt;&amp;amp;lt;p&amp;amp;gt;" + body
+        self.assertEqual(news.article_lead(page.replace(body, escaped)), body)
+        self.assertEqual(news.article_lead(f"<nav><p>{'menu ' * 20}</p></nav><p>{body}</p><p>Short.</p>"), body)
+        self.assertEqual(news.article_lead("<script type='application/ld+json'>{bad</script>"), "")
+        row = {"source": "rss-abscbn", "source_id": "1", "category": "crime.homicide", "event_time": "2026-12-10 10:00:00",
+               "lat": 12.8797, "lng": 121.774, "located": "country", "place": "Nationwide", "title": "Man shot dead by gunman",
+               "actors": "ABS-CBN", "url": "https://x.ph/a", "detail": None}
+        self.assertTrue(news.wants_article(row))
+        self.assertFalse(news.wants_article(row | {"title": "Senate probes killing of man"}))  # told in the capital
+        self.assertEqual(news.placed_by_article(row, body)["place"], "Manila")
+        self.assertEqual(news.placed_by_article(row, "Fire razes homes in Manila while residents slept, officials say."), row)  # another story
+        con = store.connect(":memory:")
+        with mock.patch.object(ingest, "read_leads", return_value={"https://x.ph/a": body}) as read:
+            for _ in range(2):  # the second pull has it stored
+                self.assertEqual(ingest.with_articles(con, [row])[0]["place"], "Manila")
+            self.assertEqual([c.args[0] for c in read.call_args_list], [["https://x.ph/a"], []])
+        con.close()
+
+    def test_articles_are_read_only_where_robots_txt_allows(self):
+        def get(url, **_):
+            if url.endswith("robots.txt"):
+                if "down" in url:
+                    raise OSError("timed out")
+                return b"User-agent: *\nDisallow: /private/"
+            return b"<p>" + b"A man was shot dead in Manila on Monday night, police said on Tuesday." + b"</p>"
+        with mock.patch.object(news, "get", get), mock.patch.object(news, "_robots", {}), mock.patch.object(news.time, "sleep"):
+            got = news.read_leads(["https://a.ph/news/1", "https://a.ph/private/2", "https://down.ph/3"])
+        self.assertEqual(list(got), ["https://a.ph/news/1"])
 
     def test_locate_prefers_post_coordinates_then_biggest_city(self):
         self.assertEqual(places.locate("Flood in Manila", '<a href="https://maps.google.com/maps?q=10.5,-20.25">'),
@@ -500,11 +557,18 @@ class Social(unittest.TestCase):
                             ("Shabu worth P29.2M seized at Mactan warehouse", "crime.drugs"), ("Retired soldier shot in Davao", "crime.violent"),
                             ("2 Sandigan divisions order arrest of Gardiola over flood control anomaly", "crime.corruption"),
                             ("Magnitude 5.7 quake strikes off Davao Occidental", "disaster.earthquake"),
-                            ("Bicam approves P43.99-B DOJ budget", "politics.government"), ("Marcos leads rollout of teachers' laptops", "politics.government"),
+                            ("Bicam approves P43.99-B DOJ budget", None), ("Marcos leads rollout of teachers' laptops", None),
                             ("Two boys drown in Masantol river", "news.other"), ("Truck snarls NLEX traffic in Bulacan", "mobility.traffic"), ("Ex-PBA player shot dead in Cavite", "crime.homicide"),
                             ("Doncic first quarter pa lang umusok na", None), ("Riot Games reveals Valorant bundle", None),
                             ("Spurs rally from 24 down to beat Clippers", None), ("Kim Chiu confirms pregnancy in emotional vlog", None),
-                            ("Cebu mango candy bags 3 national awards", None)):
+                            ("Cebu mango candy bags 3 national awards", None),
+                            # good news, prevention and figures of speech that borrow the words of bad news
+                            ("BFP holds fire drill in Pasig school", None), ("Mayor turns over fire truck to village", None),
+                            ("DSWD gives aid to fire victims", None), ("Crime rate drops 20% in Davao", None),
+                            ("Power supply stable for the holidays", None), ("Zero casualties in New Year revelry", None),
+                            ("PBBM signs anti-hazing law", None), ("Actor dies at 81", None),
+                            ("House fire in Pasig kills 3; mayor gives aid", "disaster.other"),  # someone was hurt all the same
+                            ("Man stabbed in Pasig", "crime.violent"), ("Rider sumalpok sa truck sa Cavite", "mobility.crash")):
             self.assertEqual(keywords.news_category(title), want, title)
         self.assertIsNone(keywords.news_category("Bartender reflects on his journey", "He was hurt to lose last year."))  # one stray word
         self.assertEqual(keywords.news_category("A long night in Tondo", "Police said two suspects were arrested."), "crime.arrest")
@@ -528,14 +592,14 @@ class Social(unittest.TestCase):
         rss = b"""<rss><channel>
           <item><title>Flood hits Manila - Inquirer</title><link>https://g.co/1</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
           <item><title>Flood hits Manila - Inquirer</title><link>https://g.co/2</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
-          <item><title>Election results</title><link>https://g.co/3</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
+          <item><title>Vote-buying suspects nabbed - Inquirer</title><link>https://g.co/3</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
           <item><title>Gunman arrested in Manila</title><description>Police in &lt;b&gt;Manila&lt;/b&gt; said</description>
             <link>https://g.co/4</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item>
         </channel></rss>"""
         rows = common.dedup(news.parse_news(rss, "google-news"))  # same headline from two editions: one row
         self.assertEqual([(r["category"], r["event_time"], r["lat"]) for r in rows],
                          [("disaster.flood", "2026-11-27 10:00:00", 14.6), ("politics.election", "2026-11-27 10:00:00", 12.8797),
-                          ("crime.violent", "2026-11-27 10:00:00", 14.6)])  # "Election results" names no place: the shelf
+                          ("crime.violent", "2026-11-27 10:00:00", 14.6)])  # "Vote-buying suspects nabbed" names no place: the shelf
         rdf = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"
                    xmlns:dc="http://purl.org/dc/elements/1.1/"><item><title>Protest in Manila</title><link>https://gmanetwork.com/a</link>
                    <dc:date>2026-11-27T11:00:00Z</dc:date></item></rdf:RDF>"""
@@ -546,10 +610,10 @@ class Social(unittest.TestCase):
         self.assertEqual((d["source_id"], d["category"], d["event_time"]), ("https://gmanetwork.com/a", "unrest.protest", "2026-11-27 11:00:00"))
         self.assertEqual((a["url"], a["event_time"]), ("https://x.org/b", "2026-11-27 11:00:00"))
         self.assertEqual(next(news.parse_news(rdf, "rss-gma", "GMA News"))["actors"], "GMA News")  # outlet name from NEWS_FEEDS
-        other = b"<rss><item><title>Budget vote in Manila</title><link>https://x.org/c</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"
-        self.assertEqual(next(news.parse_news(other, "rss-x"))["category"], "politics.government")
-        outlet_city = b"""<rss><item><title>Mayor named among best - The Manila Times</title><link>https://g.co/5</link>
-          <description>Mayor named among best &lt;font&gt;The Manila Times&lt;/font&gt;</description>
+        other = b"<rss><item><title>Graft raps filed in Manila</title><link>https://x.org/c</link><pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"
+        self.assertEqual(next(news.parse_news(other, "rss-x"))["category"], "crime.corruption")
+        outlet_city = b"""<rss><item><title>Mayor shot dead - The Manila Times</title><link>https://g.co/5</link>
+          <description>Mayor shot dead &lt;font&gt;The Manila Times&lt;/font&gt;</description>
           <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate></item></rss>"""
         self.assertEqual(next(news.parse_news(outlet_city, "google-news"))["place"], "Nationwide")  # the outlet's name is not where it happened
         zoned = b"<rss><item><title>Flood in Manila</title><pubDate>Sun, 29 Nov 2026 20:35:45 +09:00</pubDate></item></rss>"
@@ -575,7 +639,7 @@ class Social(unittest.TestCase):
         row = lambda sid, place, title, actors="GMA News", source="google-news", lat=1.0: {
             "source": source, "source_id": sid, "category": "news.other", "event_time": "2026-12-10 10:00:00",
             "time_kind": "published", "lat": lat, "lng": 1.0, "located": "name", "place": place, "title": title, "actors": actors}
-        store.upsert(con, [row("a", "Curry", "Curry robbed at gunpoint"), row("b", "Villanueva", "Mayor Villanueva visits Manila"),
+        store.upsert(con, [row("a", "Curry", "Curry robbed at gunpoint"), row("b", "Villanueva", "Mayor Villanueva robbed in Manila"),
                            row("z", "Manila", "Stephen Curry scores 47 in Manila"),
                            row("c", "Manila", "Fire in Manila", "Facebook", lat=2.0), row("d", "Manila", "Flood in Manila", lat=3.0),
                            row("e", "San Antonio", "ICE agent shot Jose Marcos in San Antonio, Texas", None, "bluesky", 4.0)])
@@ -592,7 +656,7 @@ class Social(unittest.TestCase):
             "time_kind": "published", "lat": lat, "lng": 120.98, "located": located, "place": place, "title": title}
         store.upsert(con, [row("tondo", "Manila", "Fire hit Tondo, Manila"),  # its district now
                            row("same", "Manila", "Flood in Manila"),  # already right: untouched
-                           row("home", "Iloilo", "Mayor closes food park", "outlet", lat=10.7),  # names no place: the shelf
+                           row("home", "Iloilo", "Two hurt in food park fire", "outlet", lat=10.7),  # names no place: the shelf
                            row("world", "Manila", "Chile nabs 14 French athletes"),  # world news: dropped
                            row("bot", "Manila", "HOT NIGHT 26C MANILA, 26C DILI; SMOKE BEIJING", evidence="social", source="bluesky"),
                            row("quake", "Davao", "M 4.1 near Davao", "point", "official", "usgs", 7.0)])  # own coordinates: kept
@@ -601,14 +665,14 @@ class Social(unittest.TestCase):
                          [("home", "Nationwide", "country"), ("quake", "Davao", "point"), ("same", "Manila", "name"),
                           ("tondo", "Tondo, Manila", "name")])
         self.assertEqual(dict(con.execute("SELECT source_id, category FROM events WHERE evidence = 'headline'").fetchall()),
-                         {"home": "politics.government", "same": "disaster.flood", "tondo": "disaster.other"})  # filed again too
+                         {"home": "disaster.other", "same": "disaster.flood", "tondo": "disaster.other"})  # filed again too
         self.assertEqual(store.replace_all(con), (0, 0))  # a second start finds nothing to change
 
     def test_gdelt_town_centres_are_never_called_exact(self):
         row = gdelt.parse_gdelt_row(gdelt_row())
         self.assertEqual(row["located"], "name")
         con = store.connect(":memory:")
-        store.upsert(con, [{**row, "located": "point"}])  # as stored before
+        store.upsert(con, [{**row, "located": "point", "url": "https://x.org/hundreds-join-protest-in-manila"}])  # as stored before
         store.replace_all(con)
         self.assertEqual(con.execute("SELECT located FROM events").fetchall(), [("name",)])
         con.close()
@@ -663,7 +727,7 @@ class Social(unittest.TestCase):
         places._gazetteer |= {"legaspi": (179_481, 13.14, 123.74, "Legaspi"), "viga": (21_000, 13.87, 124.31, "Viga")}
         places._local = {("viga", "05.20"): (21_000, 13.87, 124.31, "Viga")}
         self.assertEqual(place("LEGAZPI CITY – A landslide in Viga killed four", "Landslide kills 4 in Catanduanes"), "Viga")
-        self.assertEqual(place("LEGAZPI CITY – Four died", "Landslide kills 4 in Catanduanes"), "Legaspi")
+        self.assertEqual(place("LEGAZPI CITY – Four died", "Landslide kills 4 in Catanduanes"), "Catanduanes")  # filed from the next province
         # an unmatched dateline stays in the text: the province's town still beats the bigger city
         self.assertEqual(place("LEGAZPI CITY, ALBAY, Philippines — A landslide in Viga", "Landslide in Catanduanes"), "Viga")
 
@@ -1268,8 +1332,8 @@ class Store(unittest.TestCase):
         row = "INSERT INTO events (source, source_id, category, evidence, event_time, time_kind, time_precision, lat, lng, located, " \
               "title, detail, place) VALUES (?, ?, 'news.other', 'headline', '2026-11-25 01:00:00', 'published', 'exact', 14.6, 121.0, " \
               "'name', ?, ?, 'Manila')"
-        con.executemany(row, [("rss-inquirer", "1", "Senate probes budget", "MANILA, Philippines — The Senate..."),
-                              ("rss-inquirer", "2", "Senate probes budget", "MANILA, Philippines — Police in Cebu City..."),
+        con.executemany(row, [("rss-inquirer", "1", "Two killed in ambush", "MANILA, Philippines — The two..."),
+                              ("rss-inquirer", "2", "Two killed in ambush", "MANILA, Philippines — Police in Cebu City..."),
                               ("rss-gma", "3", "Fire in Manila", "Fire hit Tondo, Manila...")])
         con.execute("PRAGMA user_version = 4")
         places._gazetteer = {"manila": (1_600_000, 14.6, 120.98, "Manila"), "cebu city": (900_000, 10.3, 123.9, "Cebu City")}

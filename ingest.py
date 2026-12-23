@@ -26,7 +26,8 @@ from sources.common import Partial, dedup, get
 from sources.conflict import fetch_acled
 from sources.gdelt import fetch_gdelt, fetch_gdelt_days
 from sources.hazards import GVP_FEED, fetch_alerthub, fetch_emsc, fetch_eonet, fetch_firms, fetch_gdacs, fetch_usgs, parse_gvp_rss
-from sources.news import fetch_google_news, fetch_news_feeds
+from sources.news import (ARTICLES_PER_PULL, fetch_google_news, fetch_news_feeds, placed_by_article, read_leads,
+                          wants_article)
 from sources.social import (fetch_bluesky, fetch_instagram, fetch_mastodon, fetch_page_feeds, fetch_reddit, fetch_telegram,
                             parse_capture, x_page_replies)
 
@@ -98,6 +99,18 @@ def live_jobs(days, gdelt_hours, min_mag):
     return jobs, skipped
 
 
+def with_articles(con, rows):
+    """The rows, those whose feed names no place read from their article (once each: store.articles keeps what was read)."""
+    ask = {r["url"] for r in rows if wants_article(r)}
+    if not ask:
+        return rows
+    leads = store.article_leads(con, ask)
+    new = read_leads([u for u in ask if u not in leads][:ARTICLES_PER_PULL])
+    store.save_leads(con, new)
+    leads |= new
+    return [placed_by_article(r, leads.get(r["url"])) if wants_article(r) else r for r in rows]
+
+
 def pull(con, label, job, report=None):
     """Run one fetch and store it. Returns (rows, error); one broken feed must not stop the others. Both are set when
     only part of it arrived (common.Partial).
@@ -110,7 +123,7 @@ def pull(con, label, job, report=None):
             fetched = job()
         except Partial as e:
             fetched, err = e.rows, str(e)
-        rows, seen = [r for r in fetched if region.keep(r["lat"], r["lng"])], store.stamp()  # only the region's reports
+        rows, seen = [r for r in with_articles(con, fetched) if region.keep(r["lat"], r["lng"])], store.stamp()  # only the region's reports
         n = store.upsert(con, rows, seen)
         # feeds repeat their newest items on every pull: the count fetched stays alike, the new rows say what changed
         new = con.execute("SELECT COUNT(*) FROM events WHERE seen_at = ?", (seen,)).fetchone()[0]

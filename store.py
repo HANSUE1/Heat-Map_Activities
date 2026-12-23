@@ -7,9 +7,9 @@ import time as time_module  # `time` is the datetime class here
 from datetime import date, datetime, time, timedelta, timezone
 
 import region
-from sources.gdelt import misplaced
-from sources.keywords import NEWS_WORDS, news_category, word_category
-from sources.news import SOCIAL_OUTLETS, place_of, unplaced
+from sources.gdelt import confirmed
+from sources.keywords import NEWS_WORDS, word_category
+from sources.news import SOCIAL_OUTLETS, file_headline
 from sources.social import social_row, without_handle
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
@@ -22,7 +22,7 @@ TOPICS = {
     "unrest": "Civil unrest",
     "crime": "Crime & policing",
     "health": "Public health",
-    "politics": "Gov't & elections",
+    "politics": "Elections",
     "mobility": "Traffic & mobility",
     "news": "Other serious news",
 }
@@ -49,7 +49,6 @@ CATEGORIES = {
     "crime.drugs": "Illegal drugs / smuggling",
     "crime.corruption": "Corruption / fraud",
     "health.disease": "Disease / outbreak",
-    "politics.government": "Government",
     "politics.election": "Elections / vote-buying",
     "mobility.traffic": "Traffic / road closure",
     "mobility.crash": "Road crash",
@@ -110,6 +109,8 @@ CREATE INDEX IF NOT EXISTS events_seen ON events (seen_at);  -- the rows one pul
 CREATE INDEX IF NOT EXISTS events_story ON events (story);  -- how many sources carry each listed report
 -- history months already fetched per source ('2005-01'), so a backfill never downloads a month twice
 CREATE TABLE IF NOT EXISTS coverage (source TEXT NOT NULL, month TEXT NOT NULL, PRIMARY KEY (source, month));
+-- first lines of the articles read for a place (news.read_leads), so no page is asked for twice
+CREATE TABLE IF NOT EXISTS articles (url TEXT PRIMARY KEY, lead TEXT NOT NULL, read_at TEXT NOT NULL);
 """
 COLUMNS = ("source", "source_id", "category", "evidence", "event_time", "time_kind", "time_precision", "reported_time", "lat", "lng",
            "located", "title", "detail", "place", "country", "severity", "deaths", "actors", "url")
@@ -195,21 +196,20 @@ def replace_all(con):
     """Every report placed from its own words (headlines, posts) is placed again with today's rules, so a fix to the
     gazetteer or the filters reaches the stored reports too: server.py runs it at each start. One that names no place
     goes on the Nationwide shelf (located 'country', never drawn); one a pull would now drop (world news, opinion, sport and
-    showbiz, a foreign post) goes. Headlines are filed again by topic too. Points from a source's own coordinates (agencies, GDELT) are kept, except GDELT places a pull now
-    drops (gdelt.misplaced). Returns (moved, dropped)."""
+    showbiz, a foreign post) goes. Headlines are filed again by topic too. So are GDELT's rows, by the headline in
+    their link (gdelt.confirmed). Points from an agency's own coordinates are kept. Returns (moved, dropped)."""
     rows = con.execute("SELECT rowid, source, source_id, category, evidence, event_time, url, title, detail, lat, lng, "
-                       "located, place FROM events WHERE (evidence = 'headline' AND located != 'point') "
+                       "located, place, actors FROM events WHERE (evidence = 'headline' AND located != 'point') "
                        # a title of 200 characters was cut: the place may have been named past the cut, so the post stays as placed
                        "OR (evidence = 'social' AND located IN ('name', 'area') AND LENGTH(title) < 200)").fetchall()
     moved, dropped, refiled = [], [], []
-    for rowid, source, sid, cat, evidence, when, url, title, detail, *was in rows:
+    for rowid, source, sid, cat, evidence, when, url, title, detail, *was, actors in rows:
         title, detail = title or "", detail or ""
         if evidence == "social":
             row = social_row(source, sid, cat, when, title, url)
             loc = row and (row["lat"], row["lng"], row["located"], row["place"])
         else:
-            now = news_category(title, detail)
-            loc = now and (place_of(title, detail, source) or unplaced(url, title, detail))
+            now, loc = file_headline(source, actors, url, title, detail) or (None, None)
             if loc and now != cat:
                 refiled.append((now, rowid))
         # as ingest.pull: a place outside the region (a post's map link abroad) goes, so a restart never keeps what a pull drops
@@ -217,13 +217,23 @@ def replace_all(con):
             dropped.append((rowid,))
         elif tuple(loc) != tuple(was):
             moved.append((*loc, rowid))
-    # GDELT keeps its own points, except those a pull now drops (a village found in a national word, a foreign place)
-    dropped += [(i,) for i, place in con.execute("SELECT rowid, place FROM events WHERE source = 'gdelt'") if misplaced(place)]
+    for rowid, url, cat, *was in con.execute("SELECT rowid, url, category, lat, lng, located, place FROM events WHERE source = 'gdelt'"):
+        row = confirmed({"url": url})
+        if not row or not region.keep(row["lat"], row["lng"]):
+            dropped.append((rowid,))
+            continue
+        if row["category"] != cat:
+            refiled.append((row["category"], rowid))
+        loc = [row[k] for k in ("lat", "lng", "located", "place")]
+        if loc != was:
+            moved.append((*loc, rowid))
     with con:
         con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
         con.executemany("UPDATE events SET category = ? WHERE rowid = ?", refiled)
-        # filed as exact points until 23 Dec 2026, but GDELT gives a town's centre
-        con.execute("UPDATE events SET located = 'name' WHERE source = 'gdelt' AND located = 'point'")
+        con.execute("UPDATE events SET detail = NULL WHERE source = 'gdelt'")  # "Coded as: ...": the code is no longer used
+        # GMA's stories were stored with their feed's id for a link; its site finds a story by the number
+        con.execute("UPDATE events SET url = 'https://www.gmanetwork.com/news/story/' || SUBSTR(source_id, INSTR(source_id, 'story-') + 6) "
+                    "WHERE source = 'rss-gma' AND url LIKE 'tag:%'")
         twins = _drop_twins(con)
         con.executemany("UPDATE events SET lat = ?, lng = ?, located = ?, place = ?, story = NULL WHERE rowid = ?", moved)
         # a dropped report may have been the first of its story: the rest are grouped again, else a new row that reuses
@@ -344,6 +354,18 @@ def upsert(con, rows, seen=None):
     _group(con)  # the new rows; a replaced row keeps its story
     con.commit()
     return len(rows)
+
+
+def article_leads(con, urls):
+    """{url: lead} of the articles already read."""
+    return {u: r[0] for u in urls if (r := con.execute("SELECT lead FROM articles WHERE url = ?", (u,)).fetchone())}
+
+
+def save_leads(con, leads):
+    """Keep what was read. Rows older than 60 days go: no feed lists a story that long."""
+    con.executemany("INSERT OR REPLACE INTO articles VALUES (?, ?, ?)", [(u, lead, stamp()) for u, lead in leads.items()])
+    con.execute("DELETE FROM articles WHERE read_at < datetime('now', '-60 days')")
+    con.commit()
 
 
 def delay_min(con, seen, sources):
