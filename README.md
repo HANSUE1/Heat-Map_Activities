@@ -93,8 +93,13 @@ Each report says what its time is:
 
 Sources that only know the day (UCDP, ACLED, GDELT history, EONET and GDACS wildfires) or the week (GVP) show the date with
 "time not given". Each report also carries, when the source has it: place, severity, deaths, who was involved, the
-source's own description, and how it was placed: the source's exact point, the centre of an area, or a town named in
-the text (approximate).
+source's own description, and how it was placed: the source's exact point, the centre of an area, or the centre of a
+town, district or barangay named in the text (approximate).
+
+Every report links to its source. A post without a link is not stored. A post by just anyone (Mastodon, Bluesky, X) is
+stored but shown only once a news outlet, an agency or a listed page reports the same kind of event within about 25 km
+and two days (`BACKED` in `store.py`). UCDP names the article it read but gives no link to it, so its link is a search
+for that article.
 
 ## Topics and evidence
 
@@ -179,8 +184,11 @@ else in the regional paper's own (`HOMES` in `sources/news.py`). A regional date
 a headline first, except a column or a story on the impeachment, the Vice President or the Supreme Court; a national
 desk's "MANILA, Philippines —" is ignored. A province or volcano in the title beats a dateline outside it, and in the text
 the first place named wins, not where someone lives ("a resident of ..."). When an outlet's story of someone hurt or
-arrested names no place in its feed, the program reads the article's first lines for one: at most 40 articles a pull, one
-request a second per site, only where robots.txt allows, once each (the `articles` table keeps what was read). A story
+arrested names no place in its feed, or a story's feed gives only a town or province, the program reads the article's
+first lines for a closer one: at most 40 articles a pull, one
+request a second per site, only where robots.txt allows, once each (the `articles` table keeps what was read). "Barangay Bulwang, Mabinay" puts a report on that barangay (`in_barangay`), from the official list of all 42,047
+(`places-ph-barangays.txt`: PSA and NAMRIA's points, published by OCHA, CC BY-IGO,
+https://data.humdata.org/dataset/cod-ab-phl), and beats a dateline from another town. A story
 that still names no place goes on the Nationwide list, off the map. Social posts about the past and earthquake
 posts that only relay a magnitude are dropped.
 
