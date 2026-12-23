@@ -43,7 +43,9 @@ def parse_ucdp(text):
             # XXX840: a side not identified yet
             "actors": " vs ".join(s for s in (r["side_a"], r["side_b"]) if s and not s.startswith("XXX")) or None,
             "detail": join(r["source_headline"][:800], f"Sources: {r['source_office']}" if r["source_office"] else None),
-            "url": "https://ucdp.uu.se/",
+            # UCDP names the article it read but gives no link to it: this finds it
+            "url": "https://www.google.com/search?" + urlencode({"q": f"{r['source_headline'][:150]} {r['source_office']}"})
+                   if r["source_headline"] else "https://ucdp.uu.se/",
         }
 
 
