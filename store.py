@@ -64,7 +64,14 @@ EVIDENCE = {
     "social": "Social post",            # public posts, filed by a word in the post
 }
 PAGE_SOURCES = ("telegram", "facebook", "instagram", "reddit")  # read from listed pages: social.page_row
-SOCIAL_SOURCES = ("mastodon", "bluesky", *PAGE_SOURCES, "x")
+STRANGERS = ("mastodon", "bluesky", "x")  # posts by anyone, found by a search word
+SOCIAL_SOURCES = (*STRANGERS, *PAGE_SOURCES)
+# A stranger's post is no claim to map alone: it shows once an outlet, an agency or a listed page reports the same kind of
+# event within about 25 km and two days. It is stored either way, as the report that backs it may come later.
+BACKED = (f"(source NOT IN {STRANGERS} OR EXISTS (SELECT 1 FROM events b WHERE b.source NOT IN {STRANGERS} "
+          "AND b.category = events.category AND b.located != 'country' "
+          "AND b.event_time BETWEEN datetime(events.event_time, '-48 hours') AND datetime(events.event_time, '+48 hours') "
+          "AND ABS(b.lat - events.lat) < 0.25 AND ABS(b.lng - events.lng) < 0.25))")
 
 
 def evidence_of(source):
@@ -236,6 +243,9 @@ def replace_all(con):
         # GMA's stories were stored with their feed's id for a link; its site finds a story by the number
         con.execute("UPDATE events SET url = 'https://www.gmanetwork.com/news/story/' || SUBSTR(source_id, INSTR(source_id, 'story-') + 6) "
                     "WHERE source = 'rss-gma' AND url LIKE 'tag:%'")
+        # a post nobody can open is no claim: a pull stores none (social._row), these are from before
+        dropped += con.execute("SELECT rowid FROM events WHERE evidence = 'social' AND url IS NULL").fetchall()
+        con.execute("DELETE FROM events WHERE evidence = 'social' AND url IS NULL")
         twins = _drop_twins(con)
         con.executemany("UPDATE events SET lat = ?, lng = ?, located = ?, place = ?, story = NULL WHERE rowid = ?", moved)
         # a dropped report may have been the first of its story: the rest are grouped again, else a new row that reuses
@@ -465,7 +475,7 @@ def _matching(f):
 def _where(f):
     match, words = _matching(f)
     sql = (f"category IN ({','.join('?' * len(f['cats']))}) AND evidence IN ({','.join('?' * len(f['evidence']))}) "
-           f"AND event_time >= ? AND event_time < ? {match}")
+           f"AND event_time >= ? AND event_time < ? AND {BACKED} {match}")
     args = [*f["cats"], *f["evidence"], *utc_bounds(f), *words]
     if f.get("scope") == "nationwide":
         return sql + "AND located = 'country'", args
@@ -501,16 +511,16 @@ def events(con, f, limit=1000):
 def meta(con, f=None):
     """Topics, evidence levels and categories with story counts per evidence level, and story counts per way of placing
     (within f's date range when given, else all stored), plus first/last event time."""
-    where, args = "", []
+    where, args = f"WHERE {BACKED}", []
     if f:
         match, words = _matching(f)
-        where, args = f"WHERE event_time >= ? AND event_time < ? {match}", [*utc_bounds(f), *words]
+        where, args = f"WHERE event_time >= ? AND event_time < ? AND {BACKED} {match}", [*utc_bounds(f), *words]
     by = {}
     for cat, ev, n in con.execute(f"SELECT category, evidence, COUNT(DISTINCT story) FROM events {where} GROUP BY 1, 2", args):
         by.setdefault(cat, {})[ev] = n
     first, last = con.execute("SELECT MIN(event_time), MAX(event_time) FROM events").fetchone()
     # placement counts follow the chosen categories (the landing leaves satellite fire hotspots out, as the map does)
-    cats = f"{'AND' if where else 'WHERE'} category IN ({','.join('?' * len(f['cats']))})" if f else ""
+    cats = f"AND category IN ({','.join('?' * len(f['cats']))})" if f else ""
     located = dict(con.execute(f"SELECT located, COUNT(DISTINCT story) FROM events {where} {cats} GROUP BY 1",
                                args + (f["cats"] if f else [])))
     return {
