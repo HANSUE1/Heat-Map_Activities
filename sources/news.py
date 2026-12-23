@@ -12,7 +12,7 @@ from urllib.robotparser import RobotFileParser
 
 from .common import UA, Partial, dedup, get, strip_html, ts
 from .keywords import HARM, NEWS_WORDS, news_category
-from .places import locate, within
+from .places import SPOTS, in_barangay, locate, within
 
 # Google News search, Philippines edition: one query per kind (disasters, unrest and conflict, crime), ~100 newest items
 # each, limited to stories that mention the Philippines.
@@ -111,11 +111,13 @@ HOMES = {"rss-palawannews": "Palawan", "rss-panaynews": "Iloilo", "rss-freeman":
          "rss-bombo-dagupan": "Pangasinan", "rss-bombo-laoag": "Ilocos Norte", "rss-bombo-legazpi": "Albay",
          "rss-bombo-naga": "Camarines Sur", "rss-bombo-iloilo": "Iloilo", "rss-bombo-cebu": "Cebu",
          "rss-bombo-cdo": "Misamis Oriental", "rss-bombo-gensan": "South Cotabato"}
+# The same papers' stories in Google News, which gives the outlet's name
+PAPERS = {outlet: f"rss-{key.split('/')[0]}" for key, (outlet, _) in NEWS_FEEDS.items()}
 # A story told in the Senate, the courts or the Palace: the towns its text names are where people come from, not where
 # anything happened. Only its headline places it
 CAPITAL_STORY = re.compile(r"\b(Senat\w*|Palace|Malaca[ñn]ang|Sandiganbayan|Ombudsman|Upsilon|DOJ|DFA|DILG chief)\b|" + NATIONAL_STORY.pattern, re.I)
 # Where someone lives is not where it happened: "former Dalaguete mayor ..., a resident of Barangay Pardo, Cebu City"
-HOME_TOWN = re.compile(r"\b(?:residents?|natives?) of (?:[A-Z][\w.-]*(?:,? (?:de|del|la) |, | )?){1,8}")
+HOME_TOWN = re.compile(r"\bEmbassy in Manila\b|\b(?:residents?|natives?) of (?:[A-Z][\w.-]*(?:,? (?:de|del|la) |, | )?){1,8}")
 CLAUSE = re.compile(r"(?<=[.!?])\s+|,?\s+(?:with|while|when|where|after|before)\s+")
 NATIONAL_DESKS = {"MANILA", "METRO MANILA"}
 
@@ -136,7 +138,7 @@ OTHER_SECTION = re.compile(r"/(opinion|mindaviews|editorial|columns?|voices|thou
                            r"corporate|technology|scitech|world|foreign|global)/|//(?:sports|entertainment|lifestyle|business|globalnation|bandera)\.", re.I)
 # A site that turns every small quake into a headline ("Weak mag. 2.1 earthquake - ..."): USGS and EMSC give those first-hand,
 # at their exact points
-QUAKE_BOT = re.compile(r"^(?:Minor|Weak|Light|Moderate|Strong|Major) mag\. \d")
+QUAKE_BOT = re.compile(r"^(?:Minor|Weak|Light|Moderate|Strong|Major) mag\. \d|^M ?\d\.\d earthquake strikes")
 # Google News lists world outlets even in its Philippine edition: "Lake Cumberland reports first measles cases". A headline
 # from an outlet that is not one of these must name the Philippines, or a place only it has.
 PH_OUTLET = re.compile(r"philippin|filipin|pinoy|\bPH\b|\.ph\b|inquirer|\bINQ|philstar|tribune|GMA|manila|ABS-CBN|rappler|"
@@ -164,6 +166,8 @@ FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden
                      r"Cambodia|Australia|Australian|New Zealand|Hollywood|Bollywood|Telugu|Tamil|Olympics?|Golden Globes?|Oscars?|"
                      r"Serbian?|Kosovo|Haiti|Ukrainian|Thai|Riyadh|Milwaukee|L\.A|Los Angeles|Kentucky|Virginia|Toronto|"
                      r"San Diego|San Francisco|UC Santa Cruz)\b")
+# "landslide sa Peru", "OFW killed in Dubai": it happened there, whatever Philippine town the text goes on to name
+ABROAD = re.compile(rf"\b(?:in|sa|at|near)\s+(?:the\s+)?{FOREIGN.pattern}")
 GMA_STORY = re.compile(r"gmanetwork\.com/news/.*?/(\d{6,})/")
 # Feeds that write local time with a UTC label ("+0000"): key -> their real UTC offset in hours.
 LOCAL_AS_UTC = {"inquirer": 8, "inquirer/latest": 8, "inquirer-regions/crime": 8, "inquirer-regions": 8, "leytesamar": 8, "bandera": 8, "cebudailynews": 8}
@@ -191,6 +195,16 @@ def parse_feed(xml, local_as_utc=0):
 
 
 def place_of(title, summary, source=None):
+    """town_of(), or the barangay in it that the text says it happened in."""
+    text = HOME_TOWN.sub(" ", FOOTER.sub("", summary or ""))
+    loc, titled = town_of(title, summary, source), locate(title, province=HOMES.get(source))
+    if NATIONAL_STORY.search(title):
+        return loc
+    home = HOMES.get(source)
+    return in_barangay(f"{title}. {text}", loc or home and (0, 0, "area", home), titled) or loc
+
+
+def town_of(title, summary, source=None):
     """locate() for a headline: a town its title names first ("shabu in Batangas City", filed from Lucena, is
     Batangas), else a regional dateline, else the biggest place the title and summary name.
     A national desk's dateline is skipped, so a story that names no other place is None."""
@@ -243,7 +257,8 @@ def file_headline(source, outlet, link, title, summary):
             NATIONAL.search(title) or re.search(r"\b(Mindanao|Luzon|Visayas)\b", title) or (locate(title) and not FOREIGN.search(title))):
         return None
     edition = re.search(r"sunstar\.com\.ph/([\w-]+)/", link or "")
-    loc = place_of(title, summary, f"rss-sunstar/{edition[1]}" if edition else source) or unplaced(link, title, summary)
+    paper = f"rss-sunstar/{edition[1]}" if edition else PAPERS.get(outlet) if source.startswith("google-news") else source
+    loc = (None if ABROAD.search(title) and not locate(title) else place_of(title, summary, paper)) or unplaced(link, title, summary)
     return (cat, loc) if loc else None
 
 
@@ -386,10 +401,13 @@ def _allowed(url):
 
 
 def wants_article(r):
-    """A stored-to-be headline whose place its article could give: an outlet's own story of someone hurt, held or driven
-    out, not national politics, which happens nowhere in particular."""
-    return (r["source"].startswith("rss-") and r["located"] == "country" and (r["url"] or "").startswith("http")
-            and bool(HARM.search(r["title"])) and not CAPITAL_STORY.search(r["title"]))
+    """A stored-to-be headline whose place its article could give, or give closer: an outlet's own story placed by a
+    town's or a province's centre, or one that names no place, of someone hurt, held or driven out. Not national
+    politics, which happens nowhere in particular."""
+    return (r["source"].startswith("rss-") and (r["url"] or "").startswith("http") and not CAPITAL_STORY.search(r["title"])
+            and (bool(HARM.search(r["title"])) if r["located"] == "country"
+                 else len(r["detail"] or "") < 400  # a longer summary is the article's opening already
+                 and "," not in (r["place"] or "") and r["place"] not in SPOTS))
 
 
 def read_leads(urls):
@@ -425,6 +443,10 @@ def placed_by_article(r, lead):
         return r  # a national office's announcement: the towns in it are examples
     filed = lead and len(about & set(re.findall(r"\w{4,}", lead.lower()))) >= 2 and file_headline(r["source"], r["actors"], r["url"], r["title"], lead)
     if not filed or filed[1][2] == "country":
+        return r
+    # a report that has a place moves only to a closer one inside it: a town of its province, a barangay of its town
+    if r["located"] == "area" and (filed[1][2] != "name" or filed[1][3] == r["place"]) or r["located"] == "name" and (
+            "," not in filed[1][3]):
         return r
     cat, loc = filed
     return {**r, "category": cat, "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "detail": lead}
