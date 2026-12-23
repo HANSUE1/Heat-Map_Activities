@@ -315,6 +315,8 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 
 /* ---- status: the week at one scale (today in chart white), then the topics ---- */
 .status { display: grid; gap: 12px; padding: 20px; }
+.police { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-3); }
+.police b { display: block; font-size: 24px; font-weight: 600; color: var(--ink); }
 .status-title { margin: 0; font-size: 15px; font-weight: 700; }
 .status-why { margin: 0; font-size: 13px; color: var(--ink-2); }
 .status-week { margin: 0; font-size: 13px; color: var(--ink-3); }
