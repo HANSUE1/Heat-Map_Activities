@@ -18,7 +18,7 @@ Success: a user spots a cluster, narrows it by category and time, and reaches th
 - Every source in one place: official hazard feeds (USGS, EMSC, NASA EONET and FIRMS, GDACS, Smithsonian GVP, IFRC Alert Hub with PAGASA's warnings), GDELT news events, Philippine news headlines and social posts, each report linked to where it came from.
 - Live: the ingester keeps pulling, and the open map refreshes itself.
 - Deep history: backfill to 2000 and browse any date range.
-- Free and keyless: Python standard library only, no paid APIs. Optional free accounts unlock Reddit.
+- Free and keyless: Python standard library only, no paid APIs.
 
 ## Operating Context
 Runs locally: `python server.py` collects into `events.db` and serves the map at http://localhost:8000. Only reports in the Philippines and its waters (`region.py`) are kept.

@@ -128,7 +128,7 @@ const SOURCES = {
   search: ['Your searches', 'Google News Philippines searches from SEARCH_QUERIES'],
   mastodon: ['Mastodon', 'Public posts tagged #earthquake, #protest, #shooting…'],
   bluesky: ['Bluesky', 'Post search'],
-  reddit: ['Reddit', 'Post search, with the keys of an app you already have'],
+  reddit: ['Reddit', 'Posts of Philippine subreddits that Google News lists, some hours late'],
   telegram: ['Telegram', 'Public Philippine news channels'],
   facebook: ['Facebook', 'Newest posts of news, police and disaster office pages'],
   instagram: ['Instagram', 'Newest posts of news outlets'],

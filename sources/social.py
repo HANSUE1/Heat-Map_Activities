@@ -1,4 +1,4 @@
-"""Public social media posts: Mastodon, Bluesky, Telegram, Facebook and Instagram (keyless), Reddit (with an app's keys).
+"""Public social media posts: Mastodon, Bluesky, Telegram, Facebook, Instagram and Reddit (all keyless).
 
 Facebook and Instagram have no public post search: the newest posts of the news and agency pages listed below are read,
 logged out, from what Facebook's page widget and Instagram's profile embed show anyone. Both are undocumented and may stop
@@ -20,7 +20,7 @@ from urllib.parse import urlencode, urljoin, urlparse
 
 from .common import dedup, each, get, iso, strip_html, ts
 from .keywords import GRAVE, SOCIAL_WORDS, SOFT, word_category
-from .news import FOREIGN, NATIONAL, file_headline, parse_feed
+from .news import FOREIGN, NATIONAL, _gnews_url, file_headline, parse_feed
 from .places import BIG_CITY, gazetteer, locate
 
 # Several instances: one may be down or blocked (mastodon.social resets connections from some networks).
@@ -207,6 +207,25 @@ def fetch_reddit(client_id, secret):
         headers=auth)), cat))
 
 
+def fetch_reddit_index(subs):
+    """The posts of these subreddits that Google News lists, titles only. Reddit itself refuses programs without its keys
+    (no feeds since Nov 2026), but lets Google index it. A post shows up some hours late, and not every post does."""
+    listed = []
+
+    def search(q):
+        posts = list(parse_feed(get(_gnews_url("rss/search", "PH", q), tries=1, timeout=30)))
+        listed.extend(posts)
+        return (page_row("reddit", link, when, title.removesuffix(" - Reddit"), link) for title, link, when, _ in posts)
+    sites = [f"site:reddit.com/r/{s}" for s in _names(subs)]
+    groups = [" OR ".join(sites[i:i + REDDIT_GROUP]) for i in range(0, len(sites), REDDIT_GROUP)]
+    # a search gives 100 posts at most, fewer than r/Philippines has in a week: its last day is asked for as well
+    rows = each_page("reddit", [f"site:reddit.com/r/Philippines when:{d}" for d in ("1d", "7d")]
+                     + [f"({g}) when:7d" for g in groups], search)
+    if not listed:
+        raise ValueError("Google News lists no Reddit posts any more, or the format changed")
+    return rows
+
+
 def _names(listed):
     """The entries of a comma-separated setting, without blanks."""
     return [n.strip() for n in listed if n.strip()]
@@ -226,6 +245,10 @@ INSTAGRAM_ACCOUNTS = """gmanews abscbnnews inquirerdotnet philstarnews rappler m
     1newsph net25tv journaltonight dzrhdigital gmaregionaltv sunstarcebu cdndigital dailyguardianph mindanewsdotcom
     palawannewsofficial mindanaogoldstar davaotoday puntocenluzon philredcross""".split()
 TELEGRAM_CHANNELS = """themanilatimes breakingnewsph""".split()
+# In this order they make groups of REDDIT_GROUP: the two that fill a search, makati and Iloilo, are in different ones
+REDDIT_SUBS = """newsPH QuezonCity Manila makati Caloocan cavite Batangas Pampanga bicol baguio Palawan Cebu
+    Iloilo Bacolod Tacloban Bohol Leyte Butuan davao DavaoCity Mindanao cagayandeoro Zamboanga commutersph""".split()
+REDDIT_GROUP = 6  # subreddits in one Google search. One search each (32 a pull) got 429 on 24 Dec 2026
 PAGE_PAUSE_S = 2  # between two pages of one site
 
 

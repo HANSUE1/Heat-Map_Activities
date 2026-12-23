@@ -357,6 +357,17 @@ class Social(unittest.TestCase):
         (r,) = social.parse_reddit(listing, "unrest.protest")
         self.assertEqual((r["source_id"], r["url"]), ("r1", "https://www.reddit.com/r/x/1"))
 
+    def test_reddit_posts_come_from_google_news(self):
+        item = "<item><title>{}</title><link>https://news.google.com/rss/articles/{}</link><pubDate>Sat, 19 Dec 2026 05:00:00 GMT</pubDate></item>"
+        feed = "<rss>" + item.format("Loud explosion in Manila - Reddit", "a") + item.format("Best ramen in Manila? - Reddit", "b") + "</rss>"
+        with mock.patch.object(social.time, "sleep"), mock.patch.object(social, "get", lambda url, **k: feed):
+            (r,) = social.fetch_reddit_index(["makati", " "])  # both searches list it: stored once
+        self.assertEqual((r["title"], r["category"], r["place"]), ("Loud explosion in Manila", "conflict.bombing", "Manila"))
+        self.assertEqual(r["url"], "https://news.google.com/rss/articles/a")
+        with mock.patch.object(social.time, "sleep"), mock.patch.object(social, "get", lambda url, **k: "<rss></rss>"):
+            self.assertRaises(ValueError, social.fetch_reddit_index, ["makati"])  # nothing listed at all is a fault, not a quiet day
+        self.assertEqual(list(news.parse_news(feed, "google-news")), [])  # a post is not an outlet's report
+
     def test_social_skips_bots_hidden_posts_and_the_past(self):
         status = {"uri": "u", "url": None, "created_at": "2026-11-27T10:00:00Z", "content": "Flood in Manila"}
         self.assertEqual(list(social.parse_mastodon([status | {"account": {"acct": "b", "bot": True}}], "disaster.flood")), [])
@@ -1082,7 +1093,7 @@ class History(unittest.TestCase):
         self.assertEqual((n, err, con.execute("SELECT source_id FROM events").fetchall()), (1, None, [("ph",)]))
         jobs, skipped = ingest.live_jobs(1, 1, 2.5)
         self.assertFalse(any(n == "nws" or n.startswith("police") for n in [*jobs, *skipped]))
-        self.assertLessEqual({"telegram", "facebook", "instagram"}, set(jobs))  # no keys needed
+        self.assertLessEqual({"telegram", "facebook", "instagram", "reddit"}, set(jobs))  # no keys needed
         con.close()
 
     def test_upsert_keeps_first_seen_and_clamps_future_times(self):

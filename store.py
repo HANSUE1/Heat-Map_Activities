@@ -63,8 +63,8 @@ EVIDENCE = {
     "coded": "Machine-coded news",      # GDELT: events a program read out of news articles
     "social": "Social post",            # public posts, filed by a word in the post
 }
-PAGE_SOURCES = ("telegram", "facebook", "instagram")  # read from listed pages: social.page_row
-SOCIAL_SOURCES = ("mastodon", "bluesky", "reddit", *PAGE_SOURCES, "x")
+PAGE_SOURCES = ("telegram", "facebook", "instagram", "reddit")  # read from listed pages: social.page_row
+SOCIAL_SOURCES = ("mastodon", "bluesky", *PAGE_SOURCES, "x")
 
 
 def evidence_of(source):

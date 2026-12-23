@@ -18,7 +18,7 @@ from .places import locate, within
 # each, limited to stories that mention the Philippines.
 GNEWS_EDITIONS = ("PH",)
 # Pages Google News lists as outlets: a news page's repost of its own story, the post text as the headline
-SOCIAL_OUTLETS = {"Facebook", "YouTube", "Instagram", "TikTok", "X", "Threads"}
+SOCIAL_OUTLETS = {"Facebook", "YouTube", "Instagram", "TikTok", "X", "Threads", "Reddit"}
 
 
 # Philippine outlet feeds read directly: key (stored as source "rss-<key>") -> (outlet name, URL).
