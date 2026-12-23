@@ -1050,6 +1050,8 @@ untilDone(Places.load).then(f => {
   // counted once, "Today" went stale on a page left open (and wrong after midnight): recount every 5 minutes
   setInterval(() => { if (!document.hidden) countryStatus(f); }, 5 * LIVE_MS);
 });
+policeCount();
+setInterval(() => { if (!document.hidden) policeCount(); }, 5 * LIVE_MS);
 
 // ---- live: re-pull the view and the layer counts on a timer
 function setLive() {
@@ -1084,6 +1086,18 @@ function tick() {
 }
 setInterval(tick, LIVE_MS);
 
+
+// ---- crime and police reports of the last 24 hours, 7 days, 30 days and year: the ranges of the time buttons, so each
+// number is the one on the crime chip for that range. Filters and the search do not change it.
+function policeCount() {
+  const now = new Date();
+  for (const b of document.querySelectorAll('[data-police]')) {
+    const days = +b.dataset.police;
+    const q = new URLSearchParams({ start: startFor(days, now), end: day(now), tz: tzParam(), hours: days === 1 ? '24' : '0' });
+    getJSON('/api/meta?' + q).then(m => roll(b, m.categories.reduce((s, c) => s + (c.topic === 'crime' ? c.count : 0), 0).toLocaleString()))
+      .catch(() => {});  // the last count stays; the Live chip says when the server is down
+  }
+}
 
 // ---- the Philippines' status: how much is being reported inside its border, the last 7 days, day by day and by topic.
 // Heat cells over its box at a fine zoom, kept only if they fall inside the border. Fire hotspots left out, as on
