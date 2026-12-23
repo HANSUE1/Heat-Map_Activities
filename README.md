@@ -54,7 +54,8 @@ relays a magnitude. A home feed (`https://x.com`) rarely has posts the map keeps
 
 Each run opens every URL, scrolls it up to 5 times, stores the posts that use a search word and name a Philippine
 place (like the other social feeds), then deletes the captured files. A failed run is logged and shown on the Sources
-tab as `captures`, and the server keeps running.
+tab as `captures`, and the server keeps running. While no Chrome is open at `CAPTURE_CDP_URL`, runs are skipped and the
+tab does not list `captures`; the next run after you open it picks up again.
 
 Social capture: authors are not stored and only a 200-character title is kept.
 Some captures use an authenticated session (saved Playwright profile or your own
