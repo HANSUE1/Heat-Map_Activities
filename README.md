@@ -60,7 +60,8 @@ tab does not list `captures`; the next run after you open it picks up again.
 Social capture: authors are not stored and only a 200-character title is kept.
 Some captures use an authenticated session (saved Playwright profile or your own
 Chrome via CDP) — X and Facebook return 403/404 when logged out. Post URLs and
-ids from X, Mastodon, Bluesky, Telegram and Facebook hold no author handle, but a
+ids from X, Mastodon and Bluesky hold no author handle; those of the listed Telegram
+channels and Facebook pages may hold the page's name, the only link such a post has. A
 link still opens the author's post, Bluesky links and ids hold the account's
 permanent id (DID), and post text may @mention people. Do not treat these rows as
 anonymous.
