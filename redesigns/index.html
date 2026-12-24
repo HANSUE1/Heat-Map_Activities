@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Heat Map: pick a design</title>
+<style>
+  :root { --ink: #1b1d1f; --soft: #565c62; --rule: #d5d8da; --ground: #f1f2f2; --link: #0b57a4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1320px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.15; letter-spacing: -.01em; }
+  .intro { margin: 0 0 36px; max-width: 68ch; color: var(--soft); }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 48px; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; padding-top: 24px; border-top: 1px solid var(--rule); }
+  .shots { display: grid; grid-template-columns: minmax(0, 3.46fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  .shots img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #fff; }
+  h2 { margin: 0; font-size: 24px; line-height: 1.2; }
+  .kind { margin: 4px 0 16px; color: var(--soft); }
+  li p { margin: 0 0 12px; }
+  .open { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; margin-top: 4px; background: var(--ink); color: #fff; font-weight: 600; text-decoration: none; border-radius: 4px; }
+  .open:hover { background: #000; }
+  a:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+  @media (max-width: 900px) { li { grid-template-columns: minmax(0, 1fr); gap: 16px; } main { padding: 24px 16px 48px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pick a design for Event Heat Map</h1>
+  <p class="intro">Ten working samples, in the order the judge ranked them. All use the same saved reports from 24 Nov to 24 Dec 2026, not the live feed.
+    Scores are one reviewer's opinion out of 50: 10 each for map clarity, ease of use, looks, phone version, and comfort over a long shift.</p>
+  <ol id="list"></ol>
+</main>
+<script>
+// [folder, name, kind, score, best at, weak at]
+const designs = [
+  ['07-fair-weather', '07 Fair Weather', '2D, reads like a weather app', 45, 'The clearest map and the best phone version. Shows each place against its usual count.', 'The least surprising look of the ten.'],
+  ['02-low-orbit', '02 Low Orbit', '3D, seen from space at dusk', 42, 'The most striking first view, and still easy to read. Busy places glow like cities.', 'All topics share one light colour, so you filter to tell them apart.'],
+  ['04-front-page', '04 Front Page', '2D, newspaper', 41, 'You filter by editing one sentence. Headline size shows how many outlets carry a story.', 'The same event from different outlets shows up as separate stories.'],
+  ['09-watch-desk', '09 Watch Desk', '2D, dark and dense', 40, 'The fastest for experts: typed filters, keyboard control, everything on one screen.', 'Takes time to learn, and the map is small.'],
+  ['01-relief-table', '01 Relief Table', '3D, model on a table', 39, 'Busy areas rise as real hills, so clusters are obvious.', 'A tall hill can hide what is behind it. "From above" fixes that.'],
+  ['06-swiss-signal', '06 Swiss Signal', '2D, black, white and red poster', 39, 'Bold, with a very clean report table. Red marks the last 24 hours.', 'Circles overlap around Manila, and topics in the table are only numbers.'],
+  ['08-paper-strata', '08 Paper Strata', '3D, layered cut paper', 39, 'The most handmade look, and its legend counts every layer.', 'Pink and green may tire the eyes over a long shift.'],
+  ['10-habi', '10 Habi', '2D, woven mat', 38, 'The most Filipino character. Every square of the weave is a real map square.', 'The weave texture is busy, and small islands look blocky.'],
+  ['05-time-core', '05 Time Core', '3D, time stacked above the map', 34, 'The only one that shows when and where in one picture.', 'The islands are hard to recognise in the tilted view, and it is small on a phone.'],
+  ['03-hex-skyline', '03 Hex Skyline', '3D, hexagon towers', 33, 'One look shows both how many reports and what kind.', 'The turned board makes the Philippines hard to recognise, and it gets crowded.'],
+];
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+document.getElementById('list').append(...designs.map(([dir, name, kind, score, good, weak], i) => {
+  const shot = size => el('img', { src: `shared/thumbs/${dir.slice(0, 2)}-${size}.jpg`, alt: `${name}, ${size} view`, loading: i > 1 ? 'lazy' : 'eager',
+                                   width: size === 'desktop' ? 1440 : 390, height: size === 'desktop' ? 900 : 844 });
+  return el('li', {},
+    el('div', { className: 'shots' }, shot('desktop'), shot('mobile')),
+    el('div', {}, el('h2', {}, name), el('p', { className: 'kind' }, `${kind}. ${score} of 50`),
+      el('p', {}, el('b', {}, 'Best at: '), good), el('p', {}, el('b', {}, 'Weak at: '), weak),
+      el('a', { className: 'open', href: `${dir}/index.html`, target: '_blank', rel: 'noopener' }, `Open ${name}`)));
+}));
+</script>
+</body>
+</html>

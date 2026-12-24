@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Event Heat Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#14343b; --soft:#48646b; --line:#dbe7ea; --wash:#edf5f6; --paper:#fff; --control:#0d5868;
+  --rose:#d2466a; --rose-text:#ad2a50; --quiet:#b9cfd5;
+  --spring:cubic-bezier(.22,1.18,.36,1);
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{font:400 16px/1.45 "Reddit Sans","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--sea,#b9dbe5);
+  -webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:left;padding:0}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--control);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- phone: the base design ---------- */
+#map{position:fixed;inset:0}
+#map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+#map canvas:active{cursor:grabbing}
+
+#top{position:fixed;z-index:3;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));}
+.searchbar{display:flex;align-items:center;height:52px;background:var(--paper);border-radius:26px;box-shadow:0 1px 2px #14343b26,0 6px 18px #14343b1f}
+.searchbar label{display:flex;align-items:center;flex:1;min-width:0;height:100%;padding-left:16px;gap:10px;color:var(--soft)}
+#q{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font-size:17px;outline:0;border-radius:20px}
+#q::placeholder{color:var(--soft);opacity:1}
+#q::-webkit-search-cancel-button{display:none}
+.searchbar:has(#q:focus-visible){outline:3px solid var(--control);outline-offset:2px}
+#qx{width:44px;height:44px;display:grid;place-items:center;color:var(--soft)}
+#fbtn{height:44px;margin:4px;padding:0 16px;border-radius:22px;background:var(--wash);font-weight:600;display:flex;align-items:center;gap:8px}
+#fbtn[aria-expanded=true]{background:var(--ink);color:#fff}
+#chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 2px 4px;margin-right:-12px}
+#chips:empty{display:none}
+#chips button{flex:none;height:40px;padding:0 10px 0 14px;border-radius:12px;background:var(--ink);color:#fff;font-weight:500;font-size:15px;display:flex;align-items:center;gap:4px}
+#chips button svg{width:18px;height:18px}
+#chips .clear{background:var(--paper);color:var(--control);font-weight:650;padding:0 14px;order:-1}
+
+#now{position:absolute;z-index:1;left:16px;top:calc(var(--toph,64px) + 26px);width:126px;pointer-events:none;color:var(--ink)}
+#now h1{font-size:16px;font-weight:700;line-height:1.2;letter-spacing:-.005em}
+#now .big{font-size:68px;font-weight:300;line-height:.98;letter-spacing:-.045em;margin:8px 0 4px -3px}
+#now p{font-size:15.5px;line-height:1.3;font-weight:500}
+#now .snap{font-size:13px;font-weight:450;color:#2c4d55;margin-top:14px;line-height:1.35}
+.legend{margin-top:16px}
+.legend .ramp{display:flex;height:12px;width:126px;border-radius:6px;overflow:hidden}
+.legend .ramp i{flex:1}
+.legend .nums{display:flex;width:126px;font-size:13px;font-weight:600;margin-top:2px}
+.legend .nums b{flex:1;font-weight:600}
+.legend p{font-size:13px!important;font-weight:450!important;color:#2c4d55}
+
+.dots{display:none;align-items:center;gap:5px;margin-top:4px}.dots svg{width:11px;height:11px}.dots svg+svg,.dots svg:last-of-type{margin-left:6px}
+body.away .dots{display:flex}
+body.raised #now .snap,body.raised:not(.away) #lkm{display:none}
+body.away #now{background:var(--paper);border-radius:16px;padding:12px 14px 10px;left:12px;width:auto;box-shadow:0 1px 2px #14343b26,0 4px 14px #14343b1a}
+body.away #now>:not(.legend){display:none}
+body.away .legend{margin-top:0}
+#zoom{position:absolute;z-index:1;right:12px;top:calc(var(--toph,64px) + 26px);display:flex;flex-direction:column;background:var(--paper);border-radius:16px;box-shadow:0 1px 2px #14343b26,0 4px 14px #14343b1a;overflow:hidden}
+#zoom button{width:44px;height:44px;display:grid;place-items:center}
+#zoom button+button{border-top:1px solid var(--line)}
+#zoom button:focus-visible{outline-offset:-3px;border-radius:14px}
+
+#dock{position:fixed;z-index:4;left:0;right:0;bottom:0;height:var(--sheet,250px);background:var(--paper);border-radius:26px 26px 0 0;
+  box-shadow:0 -1px 0 #14343b14,0 -10px 30px #14343b1f;display:flex;flex-direction:column;transition:height .42s var(--spring);will-change:height}
+#dock::after{content:"";position:absolute;left:0;right:0;top:100%;height:60px;background:var(--paper)}
+#dock.drag{transition:none}
+#grip{display:block;width:100%;height:26px;flex:none;touch-action:none;cursor:grab;position:relative}
+#grip::after{content:"";position:absolute;left:50%;top:10px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:#a9c0c6}
+#time{flex:none;padding:0 16px 8px;touch-action:pan-x}
+.timerow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#when{font-size:18px;font-weight:650;line-height:1.2;letter-spacing:-.01em}
+#when small{display:block;font-size:14px;font-weight:450;color:var(--soft);letter-spacing:0}
+.seg{display:flex;background:var(--wash);border-radius:14px;padding:3px;flex:none}
+.seg button{min-width:48px;height:40px;border-radius:11px;text-align:center;font-weight:600;font-size:15px;color:var(--soft);padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.scrub{display:flex;gap:14px;align-items:center;margin-top:8px}
+#play{width:52px;height:52px;border-radius:50%;background:var(--control);color:#fff;display:grid;place-items:center;flex:none}
+#play svg{fill:currentColor;stroke:none;width:26px;height:26px}
+#track{position:relative;flex:1;height:64px;margin-right:6px;border-radius:8px}
+#track:has(:focus-visible){outline:3px solid var(--control);outline-offset:4px}
+#bars{position:absolute;inset:0 0 18px;display:flex;align-items:flex-end;gap:2px}
+#bars i{flex:1;background:var(--quiet);border-radius:2px 2px 0 0;min-height:2px;transform-origin:bottom}
+#bars i.in{background:var(--rose)}
+#axis{position:absolute;left:0;right:0;bottom:0;height:16px;font-size:13px;line-height:16px;color:var(--soft)}
+#axis span{position:absolute;white-space:nowrap}
+#thumb{position:absolute;top:-4px;bottom:14px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink);pointer-events:none}
+#thumb::after{content:"";position:absolute;left:50%;top:-3px;width:15px;height:15px;margin-left:-7.5px;border-radius:50%;background:var(--ink);border:3px solid #fff;box-shadow:0 0 0 1px #14343b40}
+#track input{position:absolute;inset:-6px -8px 0;width:calc(100% + 16px);height:calc(100% + 6px);opacity:0;cursor:ew-resize;margin:0;touch-action:none}
+
+#pane{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 32px;scrollbar-width:thin;scrollbar-color:#b9cfd5 transparent}
+#tabs{position:sticky;top:0;z-index:2;background:var(--paper);display:flex;gap:22px;border-bottom:1px solid var(--line);margin:0 -16px;padding:0 16px}
+#tabs button{height:48px;font-weight:600;font-size:16px;color:var(--soft);border-bottom:3px solid transparent;border-top:3px solid transparent;white-space:nowrap}
+#tabs button span{font-weight:450;margin-left:3px}
+#tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.note{color:var(--soft);font-size:15px;padding:14px 0 6px;max-width:52ch}
+
+.spot{display:grid;grid-template-columns:1fr 84px 52px;gap:12px;align-items:center;width:100%;min-height:68px;padding:8px 0;border-bottom:1px solid var(--line)}
+.spot b{font-size:18px;font-weight:600;line-height:1.2;display:block;overflow-wrap:anywhere}
+.spot small{font-size:14px;color:var(--soft);display:block;line-height:1.3;margin-top:1px}
+.spot .n{font-size:30px;font-weight:350;letter-spacing:-.03em;text-align:right;line-height:1}
+.spark{display:flex;align-items:flex-end;height:32px;gap:1px}
+.spark i{flex:1;background:var(--quiet);border-radius:1px}
+.spark i.in{background:var(--rose)}
+
+.rep{border-bottom:1px solid var(--line)}
+.rep>button{display:grid;grid-template-columns:24px 1fr;gap:14px;width:100%;padding:14px 0;align-items:start}
+.rep>button svg.i{color:var(--control);margin-top:1px}
+.rep>button:focus-visible{outline-offset:-4px;border-radius:12px}
+.rep .t{font-size:17px;font-weight:550;line-height:1.32;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.rep .m{font-size:14px;color:var(--soft);line-height:1.4;margin-top:4px;display:block}
+.ev{display:inline-flex;align-items:center;gap:6px}
+.ev svg{width:12px;height:12px;flex:none}
+.rep.open{background:var(--wash);margin:0 -16px;padding:0 16px}
+.rep.open>button{margin:0 -10px;padding:14px 10px;width:calc(100% + 20px)}
+.rep.open .t{-webkit-line-clamp:unset}
+.det{padding:0 0 18px 38px}
+.det>p{font-size:16px;line-height:1.5;margin-bottom:12px;max-width:62ch;overflow-wrap:anywhere}
+.det dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;font-size:15px;line-height:1.4}
+.det dt{color:var(--soft)}.det dd{overflow-wrap:anywhere}
+.det dd small{display:block;font-size:14px;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.det .acts{margin:4px 0 18px}
+.btn{min-height:46px;padding:8px 18px;border-radius:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--control);text-decoration:none;box-shadow:inset 0 0 0 1.5px #a7c4cb}
+.btn.go{background:var(--control);color:#fff;box-shadow:none}
+.more{width:100%;justify-content:center;margin-top:16px}
+
+.phead{display:flex;align-items:flex-start;gap:8px;padding-top:6px}
+.phead h2{flex:1;font-size:30px;font-weight:650;letter-spacing:-.025em;line-height:1.1;padding-top:5px;overflow-wrap:anywhere}
+.round{width:44px;height:44px;border-radius:50%;background:var(--wash);display:grid;place-items:center;flex:none}
+.say{font-size:19px;line-height:1.35;font-weight:450;margin-top:6px;max-width:34ch}
+.say+.note{padding:4px 0 0}
+#place h3{font-size:17px;font-weight:650;margin:26px 0 8px}
+.strip{display:flex;align-items:flex-end;gap:3px;margin-top:20px}
+.strip div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--soft)}
+.strip div>b{font-weight:600;color:var(--ink);font-size:14px;height:20px}
+.strip .c{width:100%;height:84px;display:flex;align-items:flex-end;border-radius:4px 4px 0 0;border-bottom:2px solid var(--quiet)}
+.strip .night{background:#e3edf2}
+.strip .c i{width:100%;background:var(--rose);border-radius:4px 4px 0 0}
+.strip span{white-space:nowrap;height:20px;line-height:24px}
+.strip div:first-child{align-items:flex-start}.strip.week div{align-items:center}
+.strip+.note{padding:4px 0 0;font-size:14px}
+.strip.week{gap:8px}.strip.week span{color:var(--ink);font-weight:500}
+.near{display:flex;flex-wrap:wrap;gap:8px}
+.near button{min-height:42px;padding:0 14px;border-radius:12px;background:var(--wash);font-weight:550;font-size:15px}
+.near button span{color:var(--rose-text);font-weight:700;margin-left:4px}
+.kinds div{display:grid;grid-template-columns:24px 1fr auto;gap:4px 12px;align-items:center;padding:6px 0}
+.kinds svg.i{color:var(--control)}
+.kinds em{font-style:normal;font-weight:650}
+.kinds u{grid-column:2/4;height:6px;border-radius:3px;background:var(--wash);display:block;overflow:hidden}
+.kinds u i{display:block;height:100%;border-radius:3px;background:var(--rose)}
+
+.empty{padding:26px 0;max-width:38ch}
+.empty svg{width:120px;height:44px;fill:none;stroke:#7fb0be;stroke-width:3;stroke-linecap:round;display:block;margin-bottom:14px}
+.empty h3{font-size:24px;font-weight:650;letter-spacing:-.02em;margin:0 0 6px!important;line-height:1.2}
+.empty p{color:var(--soft);font-size:16px}
+
+#filter{border:0;color:inherit;background:var(--paper);padding:8px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:none;margin:auto 0 0;border-radius:26px 26px 0 0;max-height:88%;overflow:auto}
+#filter::backdrop{background:#14343b59}
+#filter[open]{animation:rise .38s var(--spring)}
+@keyframes rise{from{transform:translateY(60px)}}
+.fhead{display:flex;align-items:center;justify-content:space-between}
+.fhead h2{font-size:24px;font-weight:650;letter-spacing:-.02em}
+#filter fieldset{border:0;padding:0;min-width:0}
+#filter legend{font-weight:650;font-size:16px;padding:10px 0 4px}#filter legend small{font-weight:450;font-size:14px;color:var(--soft);margin-left:6px}
+.opt{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 10px;margin:0 -10px;border-radius:12px;cursor:pointer;position:relative;line-height:1.25}
+.opt input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.opt span{flex:1}.opt small{display:block;color:var(--soft);font-size:14px}
+.opt b{font-weight:500;color:var(--soft)}
+.opt svg.i{color:var(--control)}
+.opt:has(:checked){background:var(--ink);color:#fff}
+.opt+.opt:has(:checked){margin-top:2px}
+.opt:has(:checked) :is(svg,b,small){color:#fff}
+.opt:has(:focus-visible){outline:3px solid var(--control);outline-offset:1px}
+.opt.zero:not(:has(:checked)){color:var(--soft)}
+.ffoot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--paper);display:flex;gap:8px;padding:10px 0 12px}
+.ffoot .go{flex:1;justify-content:center}
+#fail{position:fixed;inset:0;z-index:9;background:#fff;padding:40px;font-size:20px}
+@media (hover:hover){
+  .spot:hover b,.rep>button:hover .t{color:var(--control);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+  .near button:hover,.round:hover,#zoom button:hover{background:#dcebee}
+  .opt:hover:not(:has(:checked)){background:var(--wash)}
+}
+@media (max-width:899px){
+  body.at-place .scrub{display:none}
+  body.at-place #time{padding-bottom:4px}
+  #dock.peek #pane{overflow:hidden}
+}
+@media (max-width:360px){#now{width:112px}.legend .ramp,.legend .nums{width:112px}#when{font-size:16px}.seg button{min-width:42px}}
+
+/* ---------- desktop: two panes ---------- */
+@media (min-width:900px){
+  body{display:grid;grid-template-columns:clamp(400px,34vw,500px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:var(--paper)}
+  #map{position:relative;inset:auto;grid-area:1/2/3/3;overflow:hidden}
+  #top{position:static;grid-area:1/1;padding:20px 28px 10px}
+  .searchbar{background:var(--wash);box-shadow:none}
+  #fbtn{background:var(--paper);box-shadow:0 1px 3px #14343b26}
+  #fbtn[aria-expanded=true]{box-shadow:none}
+  #chips{flex-wrap:wrap;margin:0;overflow:visible}
+  #chips .clear{background:var(--wash);order:0}
+  #filter[open]~#chips button:not(.clear){display:none}
+  #dock{display:contents}
+  #grip{display:none}
+  #pane{grid-area:2/1/4/2;padding:0 28px 32px}
+  #tabs{margin:0 -28px;padding:0 28px;gap:28px}
+  .rep.open{margin:0 -28px;padding:0 28px}
+  #time{grid-area:3/2;background:var(--paper);border-left:1px solid var(--line);padding:16px 32px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 32px;align-items:center}
+  .timerow{flex-direction:column;align-items:flex-start;gap:8px;min-width:236px}
+  .scrub{margin:0;gap:22px}
+  #play{width:60px;height:60px}
+  #track{height:84px}
+  #bars{gap:4px}
+  #now{left:32px;top:28px;width:230px}
+  #now h1{font-size:20px}
+  #now .big{font-size:112px;margin:16px 0 8px -6px}
+  #now p{font-size:20px}
+  #now .snap{font-size:14px}
+  .legend{margin-top:26px}
+  body.away #now{left:24px;top:24px;padding:16px 18px 14px}
+  body.away #now h1{display:block;margin-bottom:12px}
+  .legend .ramp,.legend .nums{width:200px}
+  .legend .ramp{height:14px;border-radius:7px}
+  .legend .nums,.legend p{font-size:14px!important}
+  #zoom{right:24px;top:24px}
+  .spot{grid-template-columns:1fr 128px 60px;gap:20px;min-height:72px}
+  .phead{padding-top:12px}
+  .phead h2{font-size:38px;padding-top:0}
+  .say{font-size:21px}
+  .strip .c{height:84px}
+  .kinds{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+  .kinds div{padding:5px 0;font-size:15px;line-height:1.25}.kinds .note{grid-column:1/3;padding:4px 0}
+  #filter{position:static;margin:0;padding:6px 0 4px;border-radius:0;max-height:none;overflow:visible;background:none}
+  #filter[open]{animation:none}
+  .fhead,.ffoot{display:none}
+  #filter fieldset>div{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+  .opt{min-height:42px;font-size:15px;gap:9px}
+  .opt small{display:none}
+}
+@media (min-width:900px) and (max-height:720px){#now .big{font-size:80px}.legend{margin-top:14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-disaster" viewBox="0 0 24 24"><path d="M2 12h4l2-6 4 13 3-10 2 3h5"/></symbol>
+  <symbol id="i-conflict" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></symbol>
+  <symbol id="i-unrest" viewBox="0 0 24 24"><path d="M4 10v4h3l9 4V6l-9 4zM19 9.5a4 4 0 0 1 0 5M8 14.5l1 4.5h2.5"/></symbol>
+  <symbol id="i-crime" viewBox="0 0 24 24"><circle cx="7" cy="15" r="4"/><circle cx="17" cy="15" r="4"/><path d="M8.5 11 12 7.5 15.5 11"/></symbol>
+  <symbol id="i-health" viewBox="0 0 24 24"><path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/></symbol>
+  <symbol id="i-politics" viewBox="0 0 24 24"><path d="M4 11h16v9H4zM8 11V4h8v7M10.200 7.500l1.500 1.500 2.500-3"/></symbol>
+  <symbol id="i-mobility" viewBox="0 0 24 24"><path d="M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><path d="M5 4h11v16H5zM16 9h3v9a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+  <symbol id="i-playi" viewBox="0 0 24 24"><path d="M8 5.200v13.600a.8.8 0 0 0 1.200.7l11-6.800a.8.8 0 0 0 0-1.400l-11-6.800a.8.8 0 0 0-1.200.7z"/></symbol>
+  <symbol id="i-pausei" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/></symbol>
+  <symbol id="i-ring" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-official" viewBox="0 0 12 12"><path d="M1.500 6.500l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-headline" viewBox="0 0 12 12"><path d="M1 2.500h10M1 6h10M1 9.500h6" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></symbol>
+  <symbol id="i-coded" viewBox="0 0 12 12"><path d="M4 2.500.8 6 4 9.500M8 2.500 11.200 6 8 9.500" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-social" viewBox="0 0 12 12"><path d="M1 1.500h10v7H6L3.300 11V8.500H1z" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<header id="top">
+  <div class="searchbar" role="search">
+    <label><svg class="i"><use href="#i-find"/></svg><span class="sr">Search reports</span>
+      <input id="q" type="search" placeholder="Search reports" autocomplete="off" enterkeyhint="search"></label>
+    <button id="qx" aria-label="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button>
+    <button id="fbtn" aria-expanded="false" aria-controls="filter">Filter</button>
+  </div>
+  <dialog id="filter" aria-label="Filter reports">
+    <div class="fhead"><h2>Filter reports</h2><button class="round" id="fx" aria-label="Close filter"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <fieldset><legend>Topic <small>counts include reports with no place</small></legend><div id="ftopic"></div></fieldset>
+    <fieldset><legend>How we know</legend><div id="fev"></div></fieldset>
+    <div class="ffoot"><button class="btn" id="fclear">Clear</button><button class="btn go" id="fdone"></button></div>
+  </dialog>
+  <div id="chips"></div>
+</header>
+
+<main id="map" aria-label="Map">
+  <canvas id="cv" tabindex="0" role="application" aria-label="Map of the Philippines showing where reports are close together. Arrow keys move, plus and minus zoom, 0 resets. The same places are listed under Places."></canvas>
+  <section id="now" aria-label="Summary">
+    <h1>Event Heat Map</h1>
+    <div class="big" id="count"></div>
+    <p id="line"></p>
+    <div class="legend"><div class="ramp" id="ramp"></div><div class="nums" id="nums"></div><p id="lkm"></p><p class="dots"><svg><use href="#i-dot"/></svg>exact spot <svg><use href="#i-ring"/></svg>approximate</p></div>
+    <p class="snap" id="snap"></p>
+  </section>
+  <div id="zoom">
+    <button id="zin" aria-label="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
+    <button id="zout" aria-label="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
+    <button id="zhome" aria-label="Show the whole country"><svg class="i"><use href="#i-home"/></svg></button>
+  </div>
+</main>
+
+<div id="dock">
+  <button id="grip" aria-label="Expand or collapse the panel"></button>
+  <section id="time" aria-label="Time">
+    <div class="timerow">
+      <div id="when" aria-live="off"></div>
+      <div class="seg" role="group" aria-label="Length of time shown">
+        <button data-w="1" aria-label="24 hours">24h</button><button data-w="7" aria-label="7 days">7d</button><button data-w="30" aria-label="30 days">30d</button>
+      </div>
+    </div>
+    <div class="scrub">
+      <button id="play" aria-label="Play the last 30 days"><svg><use href="#i-playi"/></svg></button>
+      <div id="track"><div id="bars"></div><div id="thumb"></div><div id="axis"></div>
+        <input id="range" type="range" min="0" max="30" step="1" value="30" aria-label="Move through the last 30 days"></div>
+    </div>
+  </section>
+  <div id="pane">
+    <div id="home">
+      <div id="tabs" role="tablist"></div>
+      <div id="list" role="tabpanel"></div>
+    </div>
+    <div id="place" hidden></div>
+  </div>
+</div>
+<div id="fail" hidden>The report file could not be loaded. Keep this page next to its “shared” folder and open it again.</div>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script>
+'use strict';
+(() => {
+const H = window.HEATMAP, $ = id => document.getElementById(id);
+if (!H) { $('fail').hidden = false; return; }
+
+/* ---------- data ---------- */
+const HOUR = 36e5, DAY = 24 * HOUR, MAN = 8 * HOUR;
+const parse = s => Date.parse(s.replace(' ', 'T') + 'Z');
+const NOW = parse(H.now), START = NOW - 30 * DAY;
+const RAD = Math.PI / 180;
+const mercY = lat => -Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)) / RAD;
+const latOf = y => (2 * Math.atan(Math.exp(-y * RAD)) - Math.PI / 2) / RAD;
+const still = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 900px)');
+const plural = (n, w) => n.toLocaleString('en') + ' ' + w + (n === 1 ? '' : 's');
+
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const local = t => new Date(t + MAN);                       // read back with getUTC*
+const clock = t => { const d = local(t), h = d.getUTCHours(); return (h % 12 || 12) + ':' + String(d.getUTCMinutes()).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+const dm = t => { const d = local(t); return d.getUTCDate() + ' ' + MO[d.getUTCMonth()]; };
+const wdm = t => WD[local(t).getUTCDay()] + ' ' + dm(t);
+const ago = t => { const m = Math.round((NOW - t) / 6e4); return m < 2 ? 'at snapshot time' : m < 60 ? m + ' min ago' : m < 1440 ? plural(Math.round(m / 60), 'hour') + ' ago' : m < 10080 ? plural(Math.round(m / 1440), 'day') + ' ago' : dm(t); };
+
+const region = p => /philippine|region|japan|taiwan| sea$/i.test(p);           // seismic areas, not a town or province
+const isQuake = e => e.category === 'disaster.earthquake';
+const SRC = {telegram:'Telegram', facebook:'Facebook', x:'X', emsc:'EMSC earthquake centre', usgs:'US Geological Survey', gdacs:'GDACS disaster alerts', gdelt:'GDELT news index'};
+const EVNOTE = {official:'Agencies and instruments', headline:'Read from a news outlet', coded:'Sorted by software, not checked', social:'Public post, not verified'};
+for (const e of [...H.events, ...H.nationwide]) {
+  e.t = parse(e.event_time);
+  let title = e.title;
+  if (e.evidence === 'coded') try { title = decodeURIComponent(title); } catch {}
+  e.name = isQuake(e) && e.severity ? e.severity + ' earthquake, ' + (e.place || title).replace(/,? Philippines$/i, '') : title;
+  e.key = e.place && !region(e.place) ? e.place.split(',').pop().trim() : '';
+  e.x = e.lng; e.y = e.lat == null ? 0 : mercY(e.lat);
+  e.hay = [title, e.detail, e.place, e.actors, SRC[e.source] || e.source, H.categories[e.category], H.topics[e.topic]].join(' ').toLowerCase();
+}
+{ // "General Santos" and "General Santos City" are one place; "Quezon" and "Quezon City" are 60 km apart and are not
+  const spot = new Map(); for (const e of H.events) if (e.key && !spot.has(e.key)) spot.set(e.key, e);
+  for (const e of H.events) { const o = / City$/.test(e.key) && spot.get(e.key.slice(0, -5)), me = spot.get(e.key); if (o && Math.hypot(o.x - me.x, o.y - me.y) < .11) e.key = o.key; }
+}
+const groups = new Map();                                   // town or province -> most used coordinate
+for (const e of H.events) if (e.key) {
+  let g = groups.get(e.key); if (!g) groups.set(e.key, g = {name: e.key, at: new Map()});
+  const k = e.lat + ',' + e.lng, a = g.at.get(k); a ? a.n++ : g.at.set(k, {n: 1, e});
+}
+for (const g of groups.values()) { const b = [...g.at.values()].sort((p, q) => q.n - p.n)[0].e; g.x = b.x; g.y = b.y; g.lat = b.lat; g.lng = b.lng; }
+const towns = [...groups.values()];
+function nearest(lng, lat) { let best, km = 1e9; for (const g of towns) { const d = Math.hypot((g.lng - lng) * Math.cos(lat * RAD), g.lat - lat) * 111.3; if (d < km) { km = d; best = g; } } return {g: best, km}; }
+for (const e of H.events) if (!e.key) {                     // earthquakes and the like: listed under the closest town
+  const {g, km} = nearest(e.lng, e.lat); if (km > 100) continue;
+  e.key = 'Near ' + g.name; let n = groups.get(e.key); if (!n) groups.set(e.key, n = {name: e.key, near: true, x: 0, y: 0, c: 0});
+  n.x = (n.x * n.c + e.x) / (n.c + 1); n.y = (n.y * n.c + e.y) / ++n.c;
+}
+
+/* ---------- state ---------- */
+const S = {q: '', topics: new Set(), ev: new Set(), win: 7, end: 30, tab: 'places', sel: null, open: null, shown: 40};
+let pool = [], inWin = [], natWin = [], playing = false;
+const endT = () => START + S.end * DAY;
+const inside = e => e.t <= endT() && e.t > endT() - S.win * DAY;
+const words = () => S.q.toLowerCase().split(/\s+/).filter(Boolean);
+const passes = (e, w, skip) => (skip === 'topic' || !S.topics.size || S.topics.has(e.topic)) &&
+  (skip === 'ev' || !S.ev.size || S.ev.has(e.evidence)) && w.every(x => e.hay.includes(x));
+function refilter() {
+  const w = words();
+  pool = H.events.filter(e => passes(e, w));
+  inWin = pool.filter(inside);
+  natWin = H.nationwide.filter(e => passes(e, w) && inside(e));
+}
+const dayBins = list => { const b = new Array(30).fill(0); for (const e of list) b[Math.max(0, Math.min(29, Math.ceil((e.t - START) / DAY) - 1))]++; return b; };
+
+/* "12 reports in 24 hours, usually 8 a day": the usual is the average over the rest of the 30 days */
+const WINNAME = {1: '24 hours', 7: '7 days', 30: '30 days'};
+function usual(all, n) {
+  const span = Math.min(S.win, S.end), rest = 30 - span, other = all.length - n;
+  if (rest < 1) { const r = n / 30; return r >= 1 ? `about ${Math.round(r)} a day` : r * 7 >= 1 ? `about ${Math.round(r * 7)} a week` : n ? 'less than one a week' : ''; }
+  const day = other / rest, week = day * 7;
+  if (S.win !== 7 && day >= 1) return `usually ${Math.round(day)} a day`;
+  if (week >= 1) return `usually ${Math.round(week)} a week`;
+  return other ? `${other} on the other days` : n ? 'none on the other days' : '';
+}
+const winText = () => S.win > S.end ? plural(Math.round(S.end), 'day') : WINNAME[S.win];
+
+/* ---------- DOM helper: feed text only ever goes in as text ---------- */
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const k in props) { const v = props[k]; k === 'class' ? n.className = v : k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k in n && k !== 'role' ? n[k] = v : n.setAttribute(k, v); }
+  n.append(...kids.filter(k => k != null && k !== ''));
+  return n;
+}
+function icon(id, cls = 'i') {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  s.setAttribute('class', cls); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + id); s.append(u); return s;
+}
+
+/* ---------- map ---------- */
+const cv = $('cv'), cx2 = cv.getContext('2d');
+let W = 0, HH = 0, dpr = 1, homeK = 30, view = {x: 122, y: -12, k: 30}, queued = false, fly = 0;
+const BANDS = ['#ffd8ae', '#ffae82', '#f27a6b', '#d2466a', '#8f2457'], STEP = [1, 3, 7, 18, 36];
+const invalidate = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } };
+
+function pathOf(polys, gap) {
+  const p = new Path2D();
+  for (const poly of polys) for (const ring of poly) {
+    let lx = 1e9, ly = 1e9, first = true;
+    for (const [lng, lat] of ring) {
+      const y = mercY(lat);
+      if (Math.abs(lng - lx) + Math.abs(y - ly) < gap) continue;
+      first ? p.moveTo(lng, y) : p.lineTo(lng, y); first = false; lx = lng; ly = y;
+    }
+    p.closePath();
+  }
+  return p;
+}
+const span = poly => Math.max(...poly[0].map(p => p[0])) - Math.min(...poly[0].map(p => p[0]));
+const land = pathOf(H.geo.ph, .004), shelf = pathOf(H.geo.ph.filter(p => span(p) > .35), .02), around = pathOf(H.geo.neighbours.map(n => n.polygon), .03);
+
+/* Sea tone follows the snapshot's local hour: [hour, sea, shallows, low light on the horizon, its strength] */
+const TONES = [[0,[150,200,222],[186,221,234],[40,46,52],.4],[3,[156,206,226],[192,226,236],[126,100,66],.7],[6,[168,216,232],[206,235,240],[150,112,66],1],
+  [9,[166,219,234],[206,238,242],[96,76,62],.8],[15,[164,218,233],[205,238,242],[96,76,62],.8],[18,[168,212,228],[206,231,236],[160,90,56],1],[21,[152,201,222],[188,222,234],[40,46,52],.4],[24,[150,200,222],[186,221,234],[40,46,52],.4]];
+const hour = local(NOW).getUTCHours() + local(NOW).getUTCMinutes() / 60;
+const tone = (() => { let i = 0; while (TONES[i + 1][0] <= hour) i++; const a = TONES[i], b = TONES[i + 1], f = (hour - a[0]) / (b[0] - a[0]);
+  const mix = (p, q) => p.map((v, j) => Math.round(v + (q[j] - v) * f)); return {sea: mix(a[1], b[1]), shoal: mix(a[2], b[2]), glow: mix(a[3], b[3]), g: a[4] + (b[4] - a[4]) * f}; })();
+const rgb = (c, a = 1) => `rgba(${c},${a})`;
+document.documentElement.style.setProperty('--sea', rgb(tone.sea));
+
+/* density field: each report adds a smooth hill of height 1, so a value reads as "reports close together" */
+let F = new Float32Array(0), nextE = new Int32Array(0);
+const sigma = () => (wide.matches ? 13.5 : 10.5) * Math.pow(Math.max(.6, view.k / homeK), .3);
+function field(items) {
+  const s = sigma(), c = Math.max(3.4, s / 3), pad = 3;
+  const wx0 = (view.x * view.k - W / 2), wy0 = (view.y * view.k - HH / 2);
+  const i0 = Math.floor(wx0 / c) - pad, j0 = Math.floor(wy0 / c) - pad, nx = Math.ceil(W / c) + pad * 2 + 1, ny = Math.ceil(HH / c) + pad * 2 + 1;
+  if (F.length < nx * ny) { F = new Float32Array(nx * ny); nextE = new Int32Array(nx * ny * 2); } else F.fill(0);
+  const r = Math.ceil(s * 3 / c), q = -c * c / (2 * s * s), ex = new Float32Array(2 * r + 2);
+  for (const it of items) {
+    const gx = it.x * view.k / c - i0, gy = it.y * view.k / c - j0;
+    const a = Math.round(gx) - r, b = Math.round(gy) - r;
+    if (a > nx || b > ny || a + 2 * r < 0 || b + 2 * r < 0) continue;
+    for (let i = 0; i <= 2 * r; i++) ex[i] = Math.exp(q * (a + i - gx) ** 2);
+    for (let j = 0; j <= 2 * r; j++) {
+      const J = b + j; if (J < 1 || J >= ny - 1) continue;
+      const v = it.w * Math.exp(q * (J - gy) ** 2);
+      for (let i = 0; i <= 2 * r; i++) { const I = a + i; if (I >= 1 && I < nx - 1) F[J * nx + I] += v * ex[i]; }
+    }
+  }
+  return {nx, ny, c, ox: i0 * c - wx0, oy: j0 * c - wy0};
+}
+/* marching squares; every segment is directed so the loops can be walked by following nextE[edge] */
+function contour(g, lim) {
+  const {nx, ny, c, ox, oy} = g, p = new Path2D(); let any = false;
+  nextE.fill(-1, 0, nx * ny * 2);
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const o = j * nx + i, m = (F[o] >= lim) | (F[o + 1] >= lim) << 1 | (F[o + nx + 1] >= lim) << 2 | (F[o + nx] >= lim) << 3;
+    if (m === 0 || m === 15) continue; any = true;
+    const T = 2 * o, B = 2 * (o + nx), L = 2 * o + 1, R = 2 * o + 3;
+    switch (m) {
+      case 1: nextE[T] = L; break;  case 2: nextE[R] = T; break;  case 4: nextE[B] = R; break;  case 8: nextE[L] = B; break;
+      case 3: nextE[R] = L; break;  case 6: nextE[B] = T; break;  case 12: nextE[L] = R; break; case 9: nextE[T] = B; break;
+      case 14: nextE[L] = T; break; case 13: nextE[T] = R; break; case 11: nextE[R] = B; break; case 7: nextE[B] = L; break;
+      case 5: nextE[T] = L; nextE[B] = R; break; case 10: nextE[R] = T; nextE[L] = B;
+    }
+  }
+  if (!any) return null;
+  const pt = e => { const o = e >> 1, i = o % nx, j = (o - i) / nx, d = e & 1 ? nx : 1, f = (lim - F[o]) / (F[o + d] - F[o]); return e & 1 ? [ox + i * c, oy + (j + f) * c] : [ox + (i + f) * c, oy + j * c]; };
+  for (let s = 0; s < nx * ny * 2; s++) if (nextE[s] >= 0) {
+    const ring = []; let e = s;
+    while (nextE[e] >= 0) { ring.push(pt(e)); const n = nextE[e]; nextE[e] = -1; e = n; }
+    const n = ring.length; if (n < 3) continue;
+    let a = ring[n - 1]; p.moveTo((a[0] + ring[0][0]) / 2, (a[1] + ring[0][1]) / 2);
+    for (let i = 0; i < n; i++) { const b = ring[i], d = ring[(i + 1) % n]; p.quadraticCurveTo(b[0], b[1], (b[0] + d[0]) / 2, (b[1] + d[1]) / 2); }
+    p.closePath();
+  }
+  return p;
+}
+const px = o => [(o.x - view.x) * view.k + W / 2, (o.y - view.y) * view.k + HH / 2];
+
+/* while the loop plays, reports ease in and out of the window over 9 hours; at rest every weight is exactly 1 */
+function weighted() {
+  if (!playing || still.matches) return inWin.map(e => ({x: e.x, y: e.y, w: 1}));
+  const e1 = endT(), e0 = e1 - S.win * DAY, soft = 9 * HOUR, out = [];
+  for (const e of pool) { const w = Math.min((e1 - e.t) / soft, (e.t - e0) / soft + 1, 1); if (w > 0) out.push({x: e.x, y: e.y, w}); }
+  return out;
+}
+/* Sea and land are slow to paint, so they are kept as one oversized picture that is slid and scaled while the map moves,
+   then painted again sharp once it settles. The coast line that sits above the bands is kept the same way. */
+const OVER = 1.5, base = document.createElement('canvas'), coast = document.createElement('canvas');
+let baseAt = null, settle = 0;
+function paintBase() {
+  const k = view.k, w = W * OVER, h = HH * OVER; baseAt = {...view, W, HH};
+  for (const c of [base, coast]) { c.width = w * dpr; c.height = h * dpr; }
+  const g = base.getContext('2d'), world = g => g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (w / 2 - view.x * k), dpr * (h / 2 - view.y * k));
+  world(g); g.lineJoin = 'round';
+  const grow = Math.pow(k / homeK, .45);
+  for (const [lw, a] of [[58, .26], [36, .34], [18, .42], [7, .6]]) {
+    g.strokeStyle = rgb(tone.shoal, a); g.lineWidth = lw * grow / k; g.stroke(lw > 20 ? shelf : land);
+    if (lw < 40) { g.lineWidth = lw * .7 * grow / k; g.stroke(around); }
+  }
+  g.fillStyle = '#d3e0d3'; g.fill(around, 'evenodd');
+  g.save(); g.shadowColor = 'rgba(20,70,85,.35)'; g.shadowBlur = 7 * dpr; g.shadowOffsetY = 2 * dpr; g.fillStyle = '#eef3da'; g.fill(land, 'evenodd'); g.restore();
+  g.lineWidth = 1 / k; g.strokeStyle = '#93ad86'; g.stroke(land);
+  const o = coast.getContext('2d'); world(o); o.lineWidth = 1.1 / k; o.strokeStyle = 'rgba(70,62,60,.42)'; o.stroke(land);
+}
+function placeBase() {                                      // where the kept picture lands on screen now
+  const s = view.k / baseAt.k, w = W * OVER * s, h = HH * OVER * s;
+  return [W / 2 + (baseAt.x - view.x) * view.k - w / 2, HH / 2 + (baseAt.y - view.y) * view.k - h / 2, w, h, s];
+}
+function draw() {
+  const g = cx2, k = view.k; if (!W) return;
+  document.body.classList.toggle('away', !atHome && (k > homeK * 1.3 || Math.hypot(view.x - homeAt.x, view.y - homeAt.y) * k > 70));
+  let at = baseAt && baseAt.W === W && baseAt.HH === HH ? placeBase() : null;
+  if (!at || at[0] > 0 || at[1] > 0 || at[0] + at[2] < W || at[1] + at[3] < HH || at[4] > 1.8) { paintBase(); at = placeBase(); }
+  clearTimeout(settle); if (Math.abs(at[4] - 1) > .001) settle = setTimeout(() => { baseAt = null; draw(); }, 130);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = rgb(tone.sea); g.fillRect(0, 0, W, HH);
+  /* light: from the east in the morning, the west in the evening */
+  const lx = hour < 12 ? W * 1.02 : W * -.02, lg = g.createRadialGradient(lx, HH * .32, 0, lx, HH * .32, Math.max(W, HH) * .62);
+  lg.addColorStop(0, rgb(tone.glow, tone.g)); lg.addColorStop(.5, rgb(tone.glow, .4 * tone.g)); lg.addColorStop(1, rgb(tone.glow, 0));
+  g.globalCompositeOperation = 'screen'; g.fillStyle = lg; g.fillRect(0, 0, W, HH); g.globalCompositeOperation = 'source-over';
+  g.drawImage(base, ...at.slice(0, 4));
+  const f = field(weighted());
+  STEP.forEach((n, i) => {
+    const p = contour(f, n - .5); if (!p) return;
+    g.globalAlpha = i ? .92 : .8; g.fillStyle = BANDS[i]; g.fill(p, 'evenodd');
+    g.globalAlpha = .55; g.strokeStyle = i ? '#fff' : '#f0a77f'; g.lineWidth = 1; g.stroke(p); g.globalAlpha = 1;
+  });
+  g.drawImage(coast, ...at.slice(0, 4));
+  drawSpots(g, k / homeK);
+}
+let labelHits = [];
+function drawSpots(g, z) {
+  const font = '"Reddit Sans","Segoe UI",sans-serif', taken = [];
+  labelHits = [];
+  if (z > 2.6) {                                            // each distinct spot, counted, once there is room
+    const at = new Map();
+    for (const e of inWin) { const k = e.x + ',' + e.y, a = at.get(k); a ? (a.n++, a.exact &&= e.located === 'point') : at.set(k, {x: e.x, y: e.y, n: 1, exact: e.located === 'point'}); }
+    const kept = [];                                        // spots that would cover each other are counted as one
+    for (const a of [...at.values()].sort((p, q) => q.n - p.n)) {
+      const [x, y] = px(a); if (x < -20 || y < -20 || x > W + 20 || y > HH + 20) continue;
+      const host = kept.find(b => Math.hypot(b.sx - x, b.sy - y) < 17);
+      host ? (host.n += a.n, host.exact &&= a.exact) : kept.push(Object.assign(a, {sx: x, sy: y}));
+    }
+    for (const a of kept) {
+      const x = a.sx, y = a.sy;
+      const r = a.n > 1 ? (a.n > 9 ? 13 : 11) : 5.5;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = a.exact ? '#14343b' : '#fff'; g.fill();
+      g.lineWidth = 2; g.strokeStyle = a.exact ? '#fff' : '#14343b'; g.stroke();
+      if (a.n > 1) { g.fillStyle = a.exact ? '#fff' : '#14343b'; g.font = '700 13px ' + font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a.n, x, y + .5); }
+      taken.push([x - r - 1, y - r - 1, x + r + 1, y + r + 1]);
+    }
+  }
+  const box = cv.getBoundingClientRect();
+  for (const id of ['now', 'zoom', 'top', 'dock']) {
+    const r = $(id).getBoundingClientRect(); if (r.width) taken.push([r.left - box.left - 6, r.top - box.top - 6, r.right - box.left + 6, r.bottom - box.top + 6]);
+  }
+  const by = tally(inWin), size = wide.matches ? 15 : 14, max = (wide.matches ? 15 : 10) * Math.max(1, z);
+  let done = 0; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const order = [...by].filter(([n]) => n !== S.sel?.key).sort((a, b) => !!groups.get(a[0]).near - !!groups.get(b[0]).near || b[1] - a[1]);
+  if (S.sel?.key) order.unshift([S.sel.key, by.get(S.sel.key) || 0]);
+  for (const [name, n] of order) {
+    if (done >= max) break;
+    const o = groups.get(name), [x, y] = px(o); if (x < 4 || y < 4 || x > W - 4 || y > HH - 4) continue;
+    const mark = [x - 5, y - 5, x + 5, y + 5]; if (z <= 2.6 && name !== S.sel?.key && taken.some(t => t[0] < mark[2] && t[2] > mark[0] && t[1] < mark[3] && t[3] > mark[1])) continue;
+    const num = ' ' + n; g.font = `600 ${size}px ${font}`; const w1 = g.measureText(name).width; g.font = `750 ${size}px ${font}`; const w = w1 + g.measureText(num).width, h = size + 5, off = name === S.sel?.key ? 24 : z > 2.6 ? 17 : 8;
+    let spot = null;
+    for (const [bx, by2] of [[x + off, y - h / 2], [x - off - w, y - h / 2], [x - w / 2, y - off - h], [x - w / 2, y + off]]) {
+      const b = [bx - 3, by2, bx + w + 3, by2 + h];
+      if (b[0] > 4 && b[2] < W - 4 && !taken.some(t => t[0] < b[2] && t[2] > b[0] && t[1] < b[3] && t[3] > b[1])) { spot = b; break; }
+    }
+    if (!spot) continue;
+    taken.push(spot, mark); labelHits.push([spot, name]); done++;
+    if (z <= 2.6) { g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fillStyle = '#14343b'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.stroke(); }
+    g.textAlign = 'left'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.86)';
+    const tx = spot[0] + 3, ty = spot[1] + h / 2 + .5;
+    g.font = `600 ${size}px ${font}`; g.strokeText(name, tx, ty); g.font = `750 ${size}px ${font}`; g.strokeText(num, tx + w1, ty);
+    g.font = `600 ${size}px ${font}`; g.fillStyle = '#14343b'; g.fillText(name, tx, ty); g.font = `750 ${size}px ${font}`; g.fillStyle = '#ad2a50'; g.fillText(num, tx + w1, ty);
+  }
+  const ring = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 3; g.strokeStyle = '#14343b'; g.stroke(); };
+  if (S.sel) { const [x, y] = px(S.sel); ring(x, y, S.sel.deg ? S.sel.deg * view.k : 19); }
+  const o = S.open && S.open.lat != null && S.open;
+  if (o) { const [x, y] = px(o);                            // pin for the open report
+    g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x - 5, y - 12, x - 14, y - 16, x - 14, y - 27); g.arc(x, y - 27, 14, Math.PI, 0); g.bezierCurveTo(x + 14, y - 16, x + 5, y - 12, x, y); g.closePath();
+    g.fillStyle = '#14343b'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); g.beginPath(); g.arc(x, y - 27, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); }
+}
+const tally = list => { const m = new Map(); for (const e of list) if (e.key) m.set(e.key, (m.get(e.key) || 0) + 1); return m; };
+
+/* camera */
+const sheetH = {peek: 250, half: 460, full: 760}; let sheet = 'peek';
+const openArea = () => wide.matches ? [0, 0, W, HH] : [0, 74, W, HH - Math.min(sheetH[sheet], HH * .62)];
+let atHome = true, homeAt = view;
+const BOX = [116.7, mercY(20.6), 126.9, mercY(4.7)];
+function homeView() {
+  let [l, t, r, b] = wide.matches ? [0, 20, W, HH - 16] : [0, 72, W, HH - Math.min(sheetH[sheet], sheetH.half) - 4];
+  const k = Math.min((r - l) / (BOX[2] - BOX[0]) * .98, (b - t) / (BOX[3] - BOX[1]));
+  const mx = wide.matches ? W * .54 : W - (sheet === 'peek' ? 8 : 40) - (BOX[2] - BOX[0]) / 2 * k;
+  return {k, x: (BOX[0] + BOX[2]) / 2 - (mx - W / 2) / k, y: (BOX[1] + BOX[3]) / 2 - ((t + b) / 2 - HH / 2) / k};
+}
+function clampView(v) { v.k = Math.max(homeK * .5, Math.min(homeK * 45, v.k)); v.x = Math.max(112, Math.min(132, v.x)); v.y = Math.max(mercY(24), Math.min(mercY(2), v.y)); return v; }
+function moveTo(to, ms = 480, home = false) {
+  cancelAnimationFrame(fly); clampView(to); atHome = home;
+  if (still.matches || !ms) { view = to; updateKm(); return invalidate(); }
+  const a = {...view}, t0 = performance.now(), r = to.k / a.k;
+  (function step(t) {
+    const p = Math.max(0, Math.min(1, (t - t0) / ms)), e = 1 - Math.pow(1 - p, 3), k = a.k * Math.pow(r, e);
+    const m = Math.abs(r - 1) < .01 ? e : (1 / a.k - 1 / k) / (1 / a.k - 1 / to.k);   // keep the pan in step with the zoom
+    view = p === 1 ? to : {k, x: a.x + (to.x - a.x) * m, y: a.y + (to.y - a.y) * m};
+    draw(); p < 1 ? fly = requestAnimationFrame(step) : updateKm();
+  })(t0);
+}
+function focusOn(o, k = view.k) {
+  const [l, t, r, b] = openArea(), mx = (l + r) / 2, my = (t + b) / 2;
+  moveTo({k, x: o.x - (mx - W / 2) / k, y: o.y - (my - HH / 2) / k});
+}
+function zoomAt(f, sx = W / 2, sy = HH / 2, ms = 0) {
+  const k = Math.max(homeK * .5, Math.min(homeK * 45, view.k * f)), wx = view.x + (sx - W / 2) / view.k, wy = view.y + (sy - HH / 2) / view.k;
+  moveTo({k, x: wx - (sx - W / 2) / k, y: wy - (sy - HH / 2) / k}, ms);
+}
+const midZoom = f => { const [l, t, r, b] = openArea(); zoomAt(f, (l + r) / 2, (t + b) / 2, 260); };
+function updateKm() {
+  const km = sigma() * 1.5 / view.k * 111.3 * Math.cos(12.5 * RAD), n = km >= 20 ? Math.round(km / 5) * 5 : km >= 2 ? Math.round(km) : Math.max(.1, km).toFixed(1);
+  $('lkm').textContent = `reports within about ${n} km`;
+}
+function resize() {
+  const r = $('map').getBoundingClientRect(), first = !W;
+  W = r.width; HH = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = HH * dpr;
+  measureSheet(); const was = sheet; sheet = 'peek'; homeK = homeView().k; sheet = was; if (atHome || first) { view = homeView(); atHome = true; } homeAt = homeView(); updateKm(); invalidate();
+}
+
+/* pointer: drag, pinch, wheel, tap, double tap */
+const ptr = new Map(); let moved = 0, pinch = 0, vel = [0, 0], lastTap = 0, tapTimer = 0;
+const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener('pointerdown', e => { cancelAnimationFrame(fly); cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, at(e)); if (ptr.size === 1) moved = 0; pinch = 0; vel = [0, 0]; });
+cv.addEventListener('pointermove', e => {
+  const p = at(e), o = ptr.get(e.pointerId);
+  if (!o) { if (e.pointerType === 'mouse') cv.style.cursor = near(...p).length || labelAt(...p) ? 'pointer' : ''; return; }
+  if (ptr.size === 1) { const dx = p[0] - o[0], dy = p[1] - o[1]; moved += Math.abs(dx) + Math.abs(dy); if (moved > 6) { atHome = false; view = clampView({...view, x: view.x - dx / view.k, y: view.y - dy / view.k}); vel = [dx, dy]; invalidate(); } }
+  ptr.set(e.pointerId, p);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); moved = 99; if (pinch) zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; }
+});
+function lift(e) {
+  if (!ptr.delete(e.pointerId)) return; pinch = 0;
+  if (e.type === 'pointercancel' || ptr.size) return;
+  if (moved > 6) { if (!still.matches && Math.hypot(...vel) > 4) moveTo({...view, x: view.x - vel[0] * 7 / view.k, y: view.y - vel[1] * 7 / view.k}, 420); return; }
+  const p = at(e);
+  if (performance.now() - lastTap < 280) { clearTimeout(tapTimer); lastTap = 0; return zoomAt(2, ...p, 300); }
+  lastTap = performance.now(); tapTimer = setTimeout(() => tap(...p), e.pointerType === 'mouse' ? 200 : 240);
+}
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0016)), ...at(e)); }, {passive: false});
+cv.addEventListener('keydown', e => {
+  const m = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+  if (m) moveTo({...view, x: view.x + m[0] * 90 / view.k, y: view.y + m[1] * 90 / view.k}, 180);
+  else if (e.key === '+' || e.key === '=') midZoom(1.6); else if (e.key === '-') midZoom(1 / 1.6); else if (e.key === '0') goHome(); else return;
+  e.preventDefault();
+});
+const reach = () => view.k / homeK > 2.6 ? 20 : 24;
+const near = (sx, sy) => inWin.filter(e => { const [x, y] = px(e); return Math.hypot(x - sx, y - sy) <= reach(); });
+const labelAt = (x, y) => labelHits.find(([b]) => x >= b[0] && x <= b[2] && y >= b[1] - 6 && y <= b[3] + 6)?.[1];
+function tap(sx, sy) {
+  const label = labelAt(sx, sy); if (label) return openPlace(label);
+  const hit = near(sx, sy);
+  if (!hit.length) { if (S.sel) closePlace(); return; }
+  const names = [...tally(hit)].filter(([k]) => !groups.get(k).near).sort((a, b) => b[1] - a[1]);
+  if (names.length === 1 && hit.every(e => e.key === names[0][0])) return openPlace(names[0][0], false);
+  const deg = reach() / view.k, x = view.x + (sx - W / 2) / view.k, y = view.y + (sy - HH / 2) / view.k, km = deg * 111.3 * Math.cos(latOf(y) * RAD);
+  const match = e => Math.hypot(e.x - x, e.y - y) <= deg;
+  open({x, y, deg, match, name: names.length ? names[0][0] + ' and nearby' : where(x, latOf(y)), note: `Reports within ${km < 3 ? km.toFixed(1) : Math.round(km)} km of the spot you chose.`}, false);
+}
+/* "84 km east of Davao", measured to the closest named place in the data */
+function where(lng, lat) {
+  const {g: best, km: bd} = nearest(lng, lat);
+  const a = Math.atan2(lat - best.lat, (lng - best.lng) * Math.cos(lat * RAD));
+  return bd < 3 ? 'Near ' + best.name : `${Math.round(bd)} km ${['east','northeast','north','northwest','west','southwest','south','southeast'][(Math.round(a / (Math.PI / 4)) + 8) % 8]} of ${best.name}`;
+}
+
+/* ---------- panel ---------- */
+let homeScroll = 0;
+function openPlace(key, zoom = true) { const g = groups.get(key); open({...g, key, match: e => e.key === key}, zoom); }
+function open(sel, zoom) {
+  if (!S.sel) homeScroll = $('pane').scrollTop;
+  S.sel = sel; S.shown = 40; S.open = null;
+  const list = inWin.filter(sel.match); if (list.length === 1) S.open = list[0];
+  setSheet('half'); render(); $('pane').scrollTop = 0; const [l, t, w, h] = openArea(), [x, y] = px(sel);
+  if (zoom || x < l + 40 || x > w - 60 || y < t + 40 || y > h - 40) focusOn(sel, zoom ? Math.max(view.k, homeK * 3.2) : view.k);
+  $('place').querySelector('h2').focus({preventScroll: true});
+}
+function closePlace() { S.sel = S.open = null; S.shown = 40; render(); $('pane').scrollTop = homeScroll; if (sheet === 'full') setSheet('half'); }
+function goHome() { S.sel = S.open = null; render(); atHome = true; setSheet('peek'); moveTo(homeView(), 480, true); }
+
+const bars = (vals, from, to, cls) => { const max = Math.max(4, ...vals); return el('div', {class: cls, 'aria-hidden': 'true'}, ...vals.map((v, i) => { const b = el('i', {class: i >= from && i < to ? 'in' : ''}); b.style.height = v ? Math.max(9, v / max * 100) + '%' : '2px'; return b; })); };
+function placesView() {
+  const by = [...tally(inWin)].sort((a, b) => b[1] - a[1]), all = new Map();
+  for (const e of pool) if (e.key) (all.get(e.key) || all.set(e.key, []).get(e.key)).push(e);
+  const hi = Math.round(S.end), rows = by.slice(0, S.shown).map(([name, n]) => el('button', {class: 'spot', onclick: () => openPlace(name)},
+    el('span', {}, el('b', {}, name), el('small', {}, cap(usual(all.get(name), n)))), bars(dayBins(all.get(name)), Math.max(0, hi - S.win), hi, 'spark'), el('span', {class: 'n'}, String(n))));
+  const loose = inWin.filter(e => !e.key).length;
+  return [...rows, moreBtn(by.length), loose ? el('p', {class: 'note'}, `${plural(loose, 'report')} on the map ${loose === 1 ? 'is' : 'are'} more than 100 km from any town here. Tap the map to read ${loose === 1 ? 'it' : 'them'}.`) : ''];
+}
+const cap = s => s && s[0].toUpperCase() + s.slice(1);
+const moreBtn = total => total > S.shown ? el('button', {class: 'btn more', onclick: () => { S.shown += 40; const y = $('pane').scrollTop; renderPane(); $('pane').scrollTop = y; }}, `Show ${Math.min(40, total - S.shown)} more`) : '';
+const evid = e => el('span', {class: 'ev'}, icon(e.evidence, ''), H.evidence[e.evidence]);
+
+function reportRow(e) {
+  const isOpen = S.open === e;
+  const btn = el('button', {'aria-expanded': String(isOpen), onclick: () => pick(isOpen ? null : e, e)}, icon(e.topic),
+    el('span', {}, el('span', {class: 't'}, e.name), el('span', {class: 'm'}, (e.key || (e.lat == null ? 'No place named' : e.place ? e.place.replace(/,? Philippines$/i, '') : 'Philippines')) + ', ' + ago(e.t)), el('span', {class: 'm'}, evid(e))));
+  btn.dataset.id = e.id; btn.dataset.n = e.lat == null ? 'n' : 'p';
+  const row = el('div', {class: 'rep' + (isOpen ? ' open' : '')}, btn); if (!isOpen) return row;
+  const pair = (k, v, s) => v ? [el('dt', {}, k), el('dd', {}, v, s ? el('small', {}, s) : '')] : [];
+  let link = ''; try { const u = new URL(e.url); if (/^https?:$/.test(u.protocol)) link = el('a', {class: 'btn go', href: u.href, target: '_blank', rel: 'noopener'}, 'Open original', icon('out')); if (link) link.host_ = u.hostname.replace(/^www\./, ''); } catch {}
+  const approx = e.located === 'point' ? 'Exact spot' : e.located === 'area' ? 'Approximate place, the centre of a wider area' : 'Approximate place, taken from the place name';
+  row.append(el('div', {class: 'det'}, e.detail ? el('p', {}, e.detail) : '',
+    el('div', {class: 'acts'}, link, e.key && S.sel?.key !== e.key ? el('button', {class: 'btn', onclick: () => openPlace(e.key)}, e.key.startsWith('Near ') ? 'All near ' + e.key.slice(5) : 'All of ' + e.key) : ''),
+    el('dl', {}, ...(e.lat == null ? pair('Place', 'None named', 'This report is not on the map') : pair('Place', e.place || where(e.lng, e.lat), approx)),
+      ...pair('Time', `${wdm(e.t)} ${local(e.t).getUTCFullYear()}, ${clock(e.t)}`, 'Manila time'), ...pair('Kind', H.categories[e.category], H.topics[e.topic]),
+      ...pair('How we know', H.evidence[e.evidence], EVNOTE[e.evidence]),
+      ...pair('From', e.evidence === 'headline' && e.actors || SRC[e.source] || e.source, e.sources > 1 ? `Carried by ${e.sources} outlets` : ''),
+      ...pair(e.evidence === 'coded' ? 'Coverage' : 'Strength', e.severity?.replace(/\b1 (article|source)s/g, '1 $1')), ...pair('Deaths', e.deaths ? e.deaths + ' reported' : ''), ...(link ? pair('Website', link.host_) : []))));
+  return row;
+}
+function pick(e, from) {
+  S.open = e; const old = document.querySelector(`.rep>button[data-id="${from.id}"][data-n="${from.lat == null ? 'n' : 'p'}"]`)?.getBoundingClientRect().top;
+  if (e && e.lat != null) { if (sheet !== 'half') setSheet('half'); }
+  renderPane();
+  const b = document.querySelector(`.rep>button[data-id="${from.id}"][data-n="${from.lat == null ? 'n' : 'p'}"]`);
+  if (b) {                                                  // the row stays under the finger, unless its details would be cut off
+    const p = $('pane'); if (old != null) p.scrollTop += b.getBoundingClientRect().top - old;
+    if (e && b.parentNode.getBoundingClientRect().bottom > innerHeight - 16) p.scrollTop += b.getBoundingClientRect().top - p.getBoundingClientRect().top - (S.sel ? 0 : 50);
+    b.focus({preventScroll: true});
+  }
+  if (e && e.lat != null) focusOn(e, Math.max(view.k, homeK * 3.2)); else invalidate();
+}
+const reports = list => [...list.slice(0, S.shown).map(reportRow), moreBtn(list.length)];
+
+function emptyView(nat) {
+  const w = words(), src = nat ? H.nationwide : H.events, month = src.filter(e => passes(e, w)).length, has = S.q || S.topics.size || S.ev.size;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 120 44'); svg.setAttribute('aria-hidden', 'true');
+  for (const y of [8, 22, 36]) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', `M${y / 2} ${y}q10 -9 20 0t20 0t20 0t20 0`); svg.append(p); }
+  return el('div', {class: 'empty'}, svg, el('h3', {}, S.q ? `Nothing found for “${S.q}”` : 'No reports match'),
+    el('p', {}, month ? `Nothing in this time range, but there ${month === 1 ? 'is 1 report' : `are ${month} reports`} across the full 30 days.` : S.q ? 'Try a town, a topic or an outlet, such as Davao, flood or Inquirer.' : 'No report in the 30 days fits these filters together.'),
+    el('div', {class: 'acts'}, month ? el('button', {class: 'btn go', onclick: () => setTime(30, 30)}, 'Show all 30 days') : '', has ? el('button', {class: 'btn' + (month ? '' : ' go'), onclick: clearAll}, 'Clear search and filters') : ''));
+}
+const TABS = {places: 'Places', reports: 'Reports', nation: 'Nationwide'};
+function renderPane() {
+  $('home').hidden = !!S.sel; $('place').hidden = !S.sel; document.body.classList.toggle('at-place', !!(S.sel || S.open));
+  if (S.sel) return placeView();
+  const counts = {places: tally(inWin).size, reports: inWin.length, nation: natWin.length};
+  const focused = document.activeElement?.dataset?.tab;
+  $('tabs').replaceChildren(...Object.keys(TABS).map(k => el('button', {role: 'tab', id: 'tab-' + k, 'aria-selected': String(S.tab === k), 'aria-controls': 'list', tabIndex: S.tab === k ? 0 : -1, 'data-tab': k, onclick: () => { S.tab = k; S.shown = 40; S.open = null; if (sheet === 'peek') setSheet('half'); renderPane(); $('pane').scrollTop = 0; invalidate(); }}, TABS[k], el('span', {}, counts[k].toLocaleString('en')))));
+  if (focused) $('tab-' + S.tab).focus({preventScroll: true});
+  $('list').setAttribute('aria-labelledby', 'tab-' + S.tab);
+  $('list').replaceChildren(...(S.tab === 'nation' ? (natWin.length ? [el('p', {class: 'note'}, 'These reports name no place, so they are not on the map.'), ...reports(natWin)] : [emptyView(true)])
+    : !inWin.length ? [emptyView()] : S.tab === 'places' ? placesView() : reports(inWin)).filter(Boolean));
+}
+$('tabs').addEventListener('keydown', e => { const d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (!d) return; const k = Object.keys(TABS); $('tab-' + k[(k.indexOf(S.tab) + d + 3) % 3]).click(); });
+
+function strip(list) {
+  const t1 = endT(), n = S.win === 1 ? 24 : S.win, step = S.win === 1 ? HOUR : DAY, v = new Array(n).fill(0);
+  for (const e of list) v[Math.max(0, Math.min(n - 1, n - 1 - Math.floor((t1 - e.t) / step)))]++;
+  console.assert(v.reduce((a, b) => a + b, 0) === list.length, 'strip loses reports');
+  const max = Math.max(1, ...v);
+  const cols = v.map((c, i) => {
+    const t = t1 - (n - i) * step, h = local(t + 30 * 6e4).getUTCHours(), lab = n === 7 ? WD[local(t).getUTCDay()] : n === 24 ? (i % 6 === 0 ? (h % 12 || 12) + (h < 12 ? ' am' : ' pm') : '') : (i % 7 === 1 ? dm(t) : '');
+    const bar = el('i', {}); bar.style.height = c / max * 100 + '%';
+    return el('div', {title: `${n === 24 ? 'From ' + clock(t) : wdm(t)}: ${plural(c, 'report')}`}, el('b', {}, n === 7 || (n === 24 && c) || c === max && c ? String(c || '0') : ''), el('span', {class: 'c' + (n === 24 && (h < 6 || h >= 18) ? ' night' : '')}, bar), el('span', {}, lab));
+  });
+  const peak = v.indexOf(max), pt = t1 - (n - peak) * step;
+  const s = el('div', {class: 'strip' + (n === 7 ? ' week' : ''), role: 'img', 'aria-label': `Reports ${n === 24 ? 'by hour' : 'by day'}. Most: ${max} ${n === 24 ? 'from ' + clock(pt) : 'on ' + wdm(pt)}.`}, ...cols);
+  return s;
+}
+function placeView() {
+  const s = S.sel, all = pool.filter(s.match), list = inWin.filter(s.match), box = $('place');
+  const head = el('div', {class: 'phead'}, el('button', {class: 'round', 'aria-label': 'Back to the lists', onclick: closePlace}, icon('back')), el('h2', {tabIndex: -1}, s.name));
+  head.querySelector('h2').style.outline = 'none';
+  const u = usual(all, list.length);
+  const out = [head, el('p', {class: 'say'}, `${plural(list.length, 'report')} in ${winText()}${u ? ', ' + u : ''}.`), s.note ? el('p', {class: 'note'}, s.note) : ''];
+  if (!list.length) out.push(emptyPlace(all.length));
+  else {
+    out.push(strip(list), S.win === 1 ? el('p', {class: 'note'}, 'Shaded hours are night, 6 pm to 6 am.') : '');
+    const names = s.key ? [] : [...tally(list)].sort((a, b) => b[1] - a[1]);
+    if (names.length > 1) out.push(el('h3', {}, 'Places here'), el('div', {class: 'near'}, ...names.slice(0, 8).map(([k, n]) => el('button', {onclick: () => openPlace(k)}, k, el('span', {}, String(n))))));
+    const kinds = new Map(); for (const e of list) kinds.set(e.category, (kinds.get(e.category) || 0) + 1);
+    const ks = [...kinds].sort((a, b) => b[1] - a[1]), rest = ks.slice(6).reduce((a, k) => a + k[1], 0);
+    if (list.length > 1) out.push(el('h3', {}, 'What kind'), el('div', {class: 'kinds'}, ...ks.slice(0, 6).map(([c, n]) => { const i = el('i', {}); i.style.width = n / ks[0][1] * 100 + '%'; return el('div', {}, icon(c.split('.')[0]), el('span', {}, H.categories[c]), el('em', {}, String(n)), el('u', {}, i)); })), rest ? el('p', {class: 'note'}, `and ${rest} of other kinds`) : '');
+    out.push(el('h3', {}, 'Reports, newest first'), ...reports(list));
+  }
+  const had = box.contains(document.activeElement) && document.activeElement.tagName === 'H2';
+  box.replaceChildren(...out.filter(Boolean)); if (had) box.querySelector('h2').focus({preventScroll: true});
+}
+const emptyPlace = month => el('div', {class: 'empty'}, el('p', {}, month ? `Nothing here in this time range. There ${month === 1 ? 'is 1 report' : `are ${month} reports`} across the 30 days.` : 'Nothing here fits your search and filters.'),
+  el('div', {class: 'acts'}, month ? el('button', {class: 'btn go', onclick: () => setTime(30, 30)}, 'Show all 30 days') : el('button', {class: 'btn go', onclick: clearAll}, 'Clear search and filters')));
+
+/* ---------- time ---------- */
+function renderTime() {
+  const d = Math.round(S.end), t = START + d * DAY, v = dayBins(pool), max = Math.max(1, ...v), lo = Math.max(0, d - S.win), kids = $('bars').children;
+  if (!kids.length) $('bars').append(...v.map(() => el('i', {})));
+  v.forEach((n, i) => { kids[i].style.height = n / max * 100 + '%'; kids[i].className = i >= lo && i < d ? 'in' : ''; kids[i].title = `${wdm(START + i * DAY)}: ${n}`; });
+  $('when').replaceChildren(d === 30 ? `Last ${WINNAME[S.win]}` : `${cap(winText())} to ${wdm(t)}`, el('small', {}, d === 30 ? `to ${wdm(t)}, ${clock(t)}` : `ending ${clock(t)}, Manila`));
+  $('range').value = d; $('range').setAttribute('aria-valuetext', `${winText()} to ${wdm(t)}`);
+  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(+b.dataset.w === S.win));
+  placeThumb();
+}
+const placeThumb = () => $('thumb').style.left = S.end / 30 * 100 + '%';
+function setTime(win, end) { stop(); S.win = win; S.end = Math.max(1, end); S.open = null; S.shown = 40; render(); }
+function renderNow() {
+  $('count').textContent = inWin.length.toLocaleString('en');
+  const u = usual(pool, inWin.length);
+  $('line').textContent = `${inWin.length === 1 ? 'report' : 'reports'} on the map in ${winText()}${u ? ', ' + u : ''}`;
+}
+let raf = 0, last = 0;
+function stop() { if (!playing) return; playing = false; still.matches ? clearTimeout(raf) : cancelAnimationFrame(raf); playIcon(); S.end = Math.max(1, Math.round(S.end)); }
+function playIcon() { $('play').querySelector('use').setAttribute('href', playing ? '#i-pausei' : '#i-playi'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play the last 30 days'); }
+function tick(t) {
+  const before = Math.round(S.end); S.end = Math.min(30, still.matches ? S.end + 1 : S.end + Math.min(.1, (t - last) / 1000) * 2.2); last = t;
+  if (Math.round(S.end) !== before || S.end === 30) { inWin = pool.filter(inside); renderTime(); renderNow(); } else placeThumb();
+  if (S.end >= 30) { stop(); return render(); }
+  draw(); raf = still.matches ? setTimeout(() => tick(0), 700) : requestAnimationFrame(tick);
+}
+$('play').onclick = () => {
+  if (playing) { stop(); return render(); }
+  if (S.end >= 30) S.end = 1; S.sel = S.open = null; playing = true; renderPane(); playIcon(); last = performance.now(); tick(last);
+};
+$('range').oninput = e => { stop(); S.end = Math.max(1, +e.target.value); S.open = null; render(); };
+document.querySelector('.seg').onclick = e => { const b = e.target.closest('button'); if (b) setTime(+b.dataset.w, Math.round(S.end)); };
+$('axis').append(...[0, 7, 14, 21].map(i => { const s = el('span', {}, dm(START + i * DAY)); s.style.left = i / 30 * 100 + '%'; return s; }), (() => { const s = el('span', {}, 'Now'); s.style.right = 0; return s; })());
+
+/* ---------- filters ---------- */
+const boxes = [];
+for (const [host, src, set] of [['ftopic', H.topics, S.topics], ['fev', H.evidence, S.ev]]) for (const id in src) {
+  const n = el('b', {}), i = el('input', {type: 'checkbox', onchange: () => { i.checked ? set.add(id) : set.delete(id); changed(); }});
+  const l = el('label', {class: 'opt'}, i, icon(id), el('span', {}, src[id], host === 'fev' ? el('small', {}, EVNOTE[id]) : ''), n);
+  if (host === 'fev') l.querySelector('svg').style.cssText = 'width:14px;height:14px;margin:0 5px;stroke:none';
+  $(host).append(l); boxes.push({id, set, n, i, l, f: host === 'fev' ? 'evidence' : 'topic', skip: host === 'fev' ? 'ev' : 'topic'});
+}
+function renderFilter() {
+  const w = words(), all = [...H.events, ...H.nationwide].filter(inside), N = S.topics.size + S.ev.size;
+  for (const b of boxes) { const c = all.filter(e => e[b.f] === b.id && passes(e, w, b.skip)).length; b.n.textContent = c; b.i.checked = b.set.has(b.id); b.l.classList.toggle('zero', !c); }
+  $('fbtn').textContent = N ? `Filter (${N})` : 'Filter'; $('fdone').textContent = `Show ${plural(inWin.length + natWin.length, 'report')}`; $('fclear').disabled = !N;
+  $('qx').hidden = !S.q;
+  const chip = (t, f) => el('button', {onclick: f, 'aria-label': 'Remove ' + t}, t, icon('x'));
+  const chips = [...[...S.topics].map(id => chip(H.topics[id], () => { S.topics.delete(id); changed(); })), ...[...S.ev].map(id => chip(H.evidence[id], () => { S.ev.delete(id); changed(); }))];
+  $('chips').replaceChildren(...(chips.length || S.q ? [...chips, el('button', {class: 'clear', onclick: clearAll}, 'Clear all')] : []));
+}
+function changed() { stop(); S.open = null; S.shown = 40; render(); if (!wide.matches && !$('filter').open && sheet === 'peek') setSheet('half'); $('live').textContent = `${plural(inWin.length, 'report')} on the map, ${natWin.length} nationwide`; }
+function clearAll() { S.q = $('q').value = ''; S.topics.clear(); S.ev.clear(); stop(); S.open = null; S.shown = 40; render(); }
+let typing = 0;
+$('q').oninput = () => { clearTimeout(typing); typing = setTimeout(() => { S.q = $('q').value.trim(); if (S.q && S.tab === 'places') S.tab = 'reports'; changed(); $('pane').scrollTop = 0; }, 120); };
+$('q').onkeydown = e => { if (e.key === 'Enter') $('q').blur(); };
+$('qx').onclick = () => { $('q').value = S.q = ''; changed(); $('q').focus(); };
+$('fclear').onclick = () => { S.topics.clear(); S.ev.clear(); changed(); };
+const dlg = $('filter');
+$('fbtn').onclick = () => { if (dlg.open) return dlg.close(); wide.matches ? dlg.open = true : dlg.showModal(); $('fbtn').setAttribute('aria-expanded', 'true'); };
+dlg.onclose = () => { $('fbtn').setAttribute('aria-expanded', 'false'); if (!wide.matches && (S.topics.size || S.ev.size) && !inWin.length) setSheet('half'); };
+$('fx').onclick = $('fdone').onclick = () => dlg.close();
+dlg.onclick = e => { if (e.target === dlg && !wide.matches) dlg.close(); };
+
+/* ---------- sheet (phone) ---------- */
+function measureSheet() {
+  if (wide.matches) return; const all = innerHeight;
+  sheetH.peek = 26 + 48 + 64 + 8 + 8 + 48 + 54; sheetH.half = Math.round(all * .57); sheetH.full = all - 76;
+  $('dock').style.setProperty('--sheet', sheetH[sheet] + 'px');
+}
+function setSheet(s) { sheet = s; $('dock').className = s; $('dock').style.setProperty('--sheet', sheetH[s] + 'px'); document.body.classList.toggle('raised', s !== 'peek'); if (s === 'peek') $('pane').scrollTop = 0; if (atHome && W && !wide.matches) moveTo(homeView(), 420, true); setTimeout(invalidate, 440); invalidate(); }
+let drag = null; const dock = $('dock');
+for (const id of ['grip', 'when']) {
+  const g = $(id); g.style.touchAction = 'none';
+  g.addEventListener('pointerdown', e => { if (wide.matches) return; drag = {y: e.clientY, h: dock.offsetHeight, m: 0, v: 0}; g.setPointerCapture(e.pointerId); });
+  g.addEventListener('pointermove', e => { if (!drag) return; const d = drag.y - e.clientY; drag.v = d - drag.m; drag.m = d; if (Math.abs(d) > 5) { dock.classList.add('drag'); dock.style.setProperty('--sheet', Math.max(120, Math.min(sheetH.full, drag.h + d)) + 'px'); } });
+  const end = () => { if (!drag) return; const h = drag.h + drag.m + drag.v * 10, m = Math.abs(drag.m); drag = null; if (m <= 5) return; justDragged = true; setTimeout(() => justDragged = false, 50); setSheet(Object.keys(sheetH).sort((a, b) => Math.abs(sheetH[a] - h) - Math.abs(sheetH[b] - h))[0]); };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+}
+let justDragged = false;
+$('grip').onclick = () => { if (!justDragged) setSheet({peek: 'half', half: 'full', full: 'peek'}[sheet]); };
+
+/* ---------- start ---------- */
+function render() { refilter(); renderNow(); renderTime(); renderFilter(); renderPane(); invalidate(); }
+$('zin').onclick = () => midZoom(1.8); $('zout').onclick = () => midZoom(1 / 1.8); $('zhome').onclick = goHome;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.open) { if (S.open) pick(null, S.open); else if (S.sel) closePlace(); } if (e.key === '/' && !/INPUT/.test(document.activeElement.tagName)) { e.preventDefault(); $('q').focus(); } });
+BANDS.forEach((c, i) => { const s = el('i', {}); s.style.background = c; $('ramp').append(s); $('nums').append(el('b', {}, STEP[i] + (i === 4 ? '+' : ''))); });
+$('snap').textContent = `Snapshot, ${dm(NOW)} ${local(NOW).getUTCFullYear()}, ${clock(NOW)} Manila time`;
+new ResizeObserver(() => document.documentElement.style.setProperty('--toph', $('top').offsetHeight + 'px')).observe($('top'));
+wide.addEventListener('change', () => { if (dlg.open) dlg.close(); W = 0; });
+if (wide.matches && innerHeight > 760) $('fbtn').click();
+render(); new ResizeObserver(resize).observe($('map')); addEventListener('resize', resize);
+document.fonts.ready.then(invalidate);
+})();
+</script>
+</body>
+</html>

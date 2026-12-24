@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Event Heat Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --space:#05070a; --deck:#0a0d11; --rule:#273037;
+  --ink:#ece9e2; --soft:#b4bdbf; --faint:#8b979b; --lamp:#f2ae78;
+  --drawer:416px; --gut:28px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--space);color:var(--ink);
+  font:400 14px/1.5 B612,"Segoe UI",Verdana,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left;touch-action:manipulation}
+a{color:inherit}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:2px}
+#dt:focus-visible{outline:none}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#view.dragging{cursor:grabbing}
+#view:focus-visible{outline-offset:-4px}
+.shade{position:fixed;left:0;right:0;pointer-events:none}
+.shade.top{top:0;height:190px;background:linear-gradient(#05070ad9,#05070a80 55%,#05070a00)}
+.shade.bot{bottom:0;height:270px;background:linear-gradient(#05070a00,#05070ab3 38%,#05070af2 72%)}
+
+/* names on the ground */
+#names{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.name{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:auto;font-size:13px;line-height:18px;padding:3px 4px;
+  text-shadow:0 0 3px #05070a,0 0 8px #05070a,0 1px 2px #05070a;color:var(--ink);will-change:transform}
+.name b{font-weight:400;color:var(--lamp);margin-left:.45em}
+.near .name:not(.sea){background:#05070a94;border-radius:3px}
+.name:hover{text-decoration:underline;text-underline-offset:4px}
+.name.sea{pointer-events:none;color:#8fa3ab;font-size:12px;font-style:italic;opacity:.85}
+#mark{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:1.5px solid var(--ink);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px #05070a80}
+#mark.about{border-style:dashed;width:64px;height:64px;margin:-32px 0 0 -32px}
+#tip{position:absolute;left:0;top:0;pointer-events:none;background:#05070ae6;padding:7px 11px;font-size:13px;max-width:290px;border-radius:3px}
+#tip span{display:block;color:var(--soft)}
+
+/* top: words over space */
+header{z-index:2;position:fixed;top:22px;left:var(--gut);max-width:min(560px,50vw);pointer-events:none}
+header>*{pointer-events:auto}
+h1{font-size:14px;font-weight:700;margin:0;letter-spacing:.01em}
+h1 small{font-weight:400;font-size:13px;color:var(--soft);margin-left:.8em}
+#say{font-size:23px;line-height:1.32;margin:9px 0 2px;text-wrap:balance}
+#say em{font-style:normal;color:var(--lamp)}
+.quiet{color:var(--soft);font-size:13px;min-height:34px;display:inline-flex;align-items:center;margin-right:20px;
+  text-decoration:underline;text-decoration-color:#5c686d;text-underline-offset:5px}
+.quiet:hover{color:var(--ink);text-decoration-color:var(--ink)}
+#how{display:inline-block} #how summary{list-style:none;cursor:pointer} #how summary::-webkit-details-marker{display:none}
+#how div{position:absolute;left:0;top:calc(100% + 6px);width:min(400px,calc(100vw - 32px));background:var(--deck);border:1px solid var(--rule);border-radius:3px;padding:16px 18px 4px;z-index:3;font-size:13.5px;color:var(--soft)}
+#how p{margin:0 0 12px} #how b{color:var(--ink);font-weight:400}
+#topright{position:fixed;top:16px;right:var(--gut);display:flex;gap:26px;align-items:center;transition:right .3s cubic-bezier(.2,.8,.2,1)}
+body.open #topright{right:calc(var(--drawer) + var(--gut))}
+.find{position:relative;display:flex;align-items:center}
+.find svg{position:absolute;left:0;width:16px;height:16px;stroke:var(--soft);fill:none;stroke-width:1.6;pointer-events:none}
+.find input{width:236px;height:40px;padding:0 30px 0 26px;background:none;border:0;border-bottom:1px solid #66747a;border-radius:0;color:var(--ink)}
+.find input::placeholder{color:var(--soft);opacity:1}
+.find input:focus{border-bottom-color:var(--ink);outline:none;box-shadow:0 1px 0 var(--ink)}
+.find input::-webkit-search-cancel-button{display:none}
+.find button{position:absolute;right:-6px;width:36px;height:40px;text-align:center;color:var(--soft);font-size:18px}
+.solid{background:var(--ink);color:#0b0e12;height:40px;padding:0 17px;border-radius:3px;white-space:nowrap}
+.solid:hover{background:#fff}
+
+/* bottom: the deck */
+#deck{position:fixed;left:var(--gut);right:var(--gut);bottom:14px}
+.words{display:flex;flex-wrap:wrap;column-gap:22px}
+.word{min-height:36px;display:inline-flex;align-items:center;font-size:13.5px;color:var(--ink);white-space:nowrap}
+.word i{font-style:normal;color:var(--soft);margin-left:.5em;font-size:12.5px}
+.word span{border-bottom:1.5px solid transparent;padding:1px 0}
+.word:hover span{border-bottom-color:#7c898e}
+.word[aria-pressed=true] span{border-bottom-color:var(--lamp)}
+.word[aria-pressed=true] i{color:var(--lamp)}
+.some .word[aria-pressed=false],.word.none{color:var(--faint)}
+.some .word[aria-pressed=false] i,.word.none i{color:var(--faint)}
+#ribbon{position:relative;height:58px;margin:4px 0 0;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.bars{position:absolute;inset:0 0 19px;display:flex;align-items:flex-end;gap:1.5%;padding:0 .75%;pointer-events:none}
+.bars i{flex:1;background:#3b474d;min-height:1px}
+.bars.lit i{background:var(--lamp)}
+.bars.lit{border-bottom:0}
+#days{position:absolute;left:0;right:0;bottom:0;height:16px;font-size:11.5px;line-height:16px;color:var(--soft);pointer-events:none}
+#days span{position:absolute;white-space:nowrap}
+.grip{position:absolute;top:-4px;height:47px;width:22px;cursor:ew-resize;touch-action:none}
+.grip::before{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.grip::after{content:"";position:absolute;top:0;width:7px;height:7px;background:var(--ink)}
+#g0{transform:translateX(-22px)} #g0::before,#g0::after{right:0}
+#g1::before,#g1::after{left:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:28px;margin-top:4px}
+.group{display:flex;align-items:center;gap:20px}
+.group>.lab{color:var(--soft);font-size:13px;white-space:nowrap}
+.legend{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--soft);white-space:nowrap}
+.legend canvas{display:block}
+#pools{display:flex;align-items:center;gap:14px;height:34px} #sharp{height:34px;line-height:34px}
+#cam{position:fixed;right:var(--gut);bottom:196px;display:flex;flex-direction:column;align-items:flex-end;transition:right .3s cubic-bezier(.2,.8,.2,1)}
+body.open #cam{right:calc(var(--drawer) + var(--gut))}
+#cam button{width:40px;height:40px;display:grid;place-items:center;color:var(--ink)}
+#cam svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;filter:drop-shadow(0 0 3px #05070a)}
+#cam button:hover svg{stroke:var(--lamp)}
+#reset.wide{width:auto;font-size:13px;text-shadow:0 0 4px #05070a,0 0 8px #05070a}
+
+/* empty */
+#dark{position:fixed;left:50%;top:43%;transform:translate(-50%,-50%);width:min(430px,86vw);text-align:center;background:#05070ad9;padding:26px 26px 22px;border-radius:3px}
+#dark h2{font-size:21px;font-weight:400;margin:0 0 6px}
+#dark p{margin:0 0 14px;color:var(--soft);overflow-wrap:anywhere}
+#dark .solid{margin:0 5px 8px}
+
+/* drawer */
+#drawer{position:fixed;top:0;right:0;bottom:var(--deckh,158px);border-bottom:1px solid var(--rule);width:var(--drawer);background:var(--deck);border-left:1px solid var(--rule);
+  display:flex;flex-direction:column;transform:translateX(100%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
+body.open #drawer{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.dhead{padding:14px 20px 0 22px;border-bottom:1px solid var(--rule)}
+.dtop{display:flex;justify-content:space-between;align-items:center}
+.dtop h2{font-size:18px;font-weight:400;margin:0;line-height:1.3;overflow-wrap:anywhere}
+.x{width:40px;height:40px;margin-right:-10px;display:grid;place-items:center;color:var(--soft);flex:none}
+.x svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.7}
+.x:hover{color:var(--ink)}
+.tabs{display:flex;gap:24px;margin-top:2px}
+.tabs button{min-height:42px;font-size:13.5px;color:var(--soft);border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--lamp)}
+#note{margin:0;padding:10px 0 12px;color:var(--soft);font-size:13px}
+#list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 0 30px;scrollbar-width:thin;scrollbar-color:#3b474d transparent}
+.day{position:sticky;top:0;z-index:1;background:var(--deck);margin:0;padding:14px 22px 5px;font-size:13px;font-weight:700;color:var(--soft)}
+.rep{border-bottom:1px solid #1a2126;scroll-margin:46px 0 10px}
+.rep>button{display:grid;grid-template-columns:76px 1fr;width:100%;padding:11px 20px 12px 22px;min-height:44px}
+.rep>button:hover{background:#11161b}
+.rep>button:focus-visible{outline-offset:-3px}
+.rep time{color:var(--soft);font-size:12.5px;line-height:21px}
+.rep .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.rep .m{display:block;color:var(--faint);font-size:12.5px;margin-top:3px;overflow-wrap:anywhere}
+.rep.on{background:#141a20}
+.rep.on .t{display:block;font-size:16px;line-height:1.45}
+.rep.on .m{display:none}
+.more{padding:0 20px 18px 98px}
+.more p{margin:0 0 12px;color:var(--soft);font-size:13.5px;overflow-wrap:anywhere}
+.more dl{margin:16px 0 0;font-size:13px;display:grid;grid-template-columns:78px 1fr;gap:6px 10px}
+.more dt{color:var(--faint)} .more dd{margin:0;overflow-wrap:anywhere}
+.more dd small{display:block;font-size:12.5px;color:var(--soft)}
+.more .solid{display:inline-flex;align-items:center;text-decoration:none}
+.none-here{padding:34px 22px;color:var(--soft)} .none-here h3{margin:0 0 6px;font-size:17px;font-weight:400;color:var(--ink)}
+.none-here .solid{margin-top:14px}
+#sheet{display:none}
+.phone{display:none}
+body.nogl{display:flex;flex-direction:column}
+body.nogl header,body.nogl #topright,body.nogl #deck,body.nogl #drawer{position:static;width:auto;max-width:none;transform:none;visibility:visible;border:0;border-radius:0}
+body.nogl header{padding:20px var(--gut) 4px} body.nogl #topright{padding:0 var(--gut)} body.nogl #deck{padding:8px var(--gut) 14px} body.nogl #drawer{flex:1;min-height:0;height:auto}
+body.nogl #how,body.nogl #deck .legend,body.nogl #cam,body.nogl .shade,body.nogl .x,body.nogl #read,body.nogl #read2,body.nogl .tabs+.x{display:none}
+body.nogl .rep>button,body.nogl .more{max-width:900px}
+#fail{display:none} body.nogl #fail{display:block;color:var(--soft);margin:4px 0;font-size:13px}
+
+@media (max-width:1330px){.words{column-gap:17px}.word{font-size:13px}.legend .opt{display:none}.group{gap:15px}}
+@media (min-width:821px) and (max-width:1120px){.row{flex-wrap:wrap;row-gap:0}.legend{display:none}}
+@media (min-width:821px) and (max-width:1300px){body.open #topright{top:116px;left:var(--gut);right:auto}}
+@media (max-width:820px){
+  :root{--gut:16px}
+  header{top:14px;left:16px;right:16px;max-width:none}
+  h1{padding-right:110px} h1 small{display:block;margin:0;font-size:12px}
+  #say{font-size:19px;margin:8px 0 0;max-width:330px}
+  .quiet{min-height:40px;font-size:12.5px;margin-right:12px}
+  .shade.top{height:210px}.shade.bot{height:250px}
+  #topright{display:none}
+  #deck{bottom:max(12px,env(safe-area-inset-bottom))}
+  #deck>.words,#deck .row .ev,#deck .legend .opt{display:none}
+  #deck .row{display:block;margin:0}
+  #deck{display:flex;flex-direction:column}
+  #ribbon{order:2;margin:6px 0 10px;height:64px}
+  .bars{bottom:20px}
+  .grip{width:40px;height:52px} #g0{transform:translateX(-40px)}
+  #deck .row{order:1}
+  #presets{justify-content:space-between;gap:0}
+  #presets .lab{display:none}
+  #presets .word{min-height:44px;font-size:14px;padding:0 4px}
+  #deck .legend{order:0;justify-content:flex-start;margin-bottom:0;font-size:12px;gap:10px}
+  .phone{display:grid;grid-template-columns:1fr 1fr;gap:10px;order:3}
+  .phone button{height:48px;border-radius:3px;text-align:center;font-size:15px;white-space:nowrap}
+  .phone .line{border:1px solid #66747a;background:#0a0d11}
+  #cam{right:auto;left:6px;bottom:248px;align-items:flex-start}
+  #cam button{width:44px;height:44px}
+  body.open #cam,body.sheet #cam{display:none}
+  .name{font-size:12.5px}
+  #drawer,#sheet{top:auto;left:0;right:0;bottom:0;width:100%;height:62dvh;border:0;border-top:1px solid var(--rule);transform:translateY(100%);border-radius:10px 10px 0 0}
+  .dhead{padding:8px 12px 0 16px} .x{width:44px;height:44px;margin-right:0}
+  .day{padding-left:16px}.rep>button{padding-left:16px;padding-right:16px;grid-template-columns:74px 1fr}
+  .more{padding:0 16px 18px}
+  .tabs button{min-height:44px}
+  .solid{height:44px}
+  #sheet{position:fixed;display:flex;flex-direction:column;background:var(--deck);height:auto;max-height:90dvh;overflow-y:auto;visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s;padding:8px 16px 16px}
+  body.sheet #sheet{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  #sheet h3{font-size:14px;font-weight:700;margin:16px 0 2px;color:var(--soft)}
+  #sheet .words{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+  #sheet .word{min-height:44px;font-size:14px;justify-content:space-between;white-space:normal;line-height:1.25;border-bottom:1px solid #1a2126}
+  #sheet .find input{width:100%;height:46px;font-size:16px} #sheet .find{display:flex}
+  #sheet .end{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+  #sheet .end button{height:48px;text-align:center;border-radius:3px}
+  #sheet .end .line{border:1px solid #66747a}
+  body.nogl #sheet .x{display:grid} body.nogl .phone{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" role="application" aria-label="Map of the Philippines seen from orbit. Arrow keys move, plus and minus zoom, zero shows the whole country. All reports are also in the report list."></canvas>
+<div class="shade top"></div><div class="shade bot"></div>
+<div id="names"><div id="mark" hidden></div><div id="tip" hidden></div></div>
+
+<header>
+  <h1>Event Heat Map <small>Snapshot, 24 Dec 2026</small></h1>
+  <p id="say" aria-live="polite"></p>
+  <button class="quiet" id="toNat"></button><button class="quiet" id="clear" hidden>Clear filters</button><details id="how"><summary class="quiet">How to read this</summary><div><p><b>Each light is one report.</b> Where many share a town they fan out around it and pool together, so wider and brighter means more.</p><p><b>Descend to split them.</b> Close in, a sharp light is an exact position. A soft one is approximate, read from a place name.</p><p><b>Move:</b> drag, scroll or pinch. Hold Shift and drag to turn and tilt. With the keyboard: arrows, plus, minus, and 0 for the whole country.</p><p>Clouds, sunlight and hills are drawn for orientation. They are not weather or survey data.</p></div></details>
+  <p id="fail">The orbit view needs WebGL, which this browser could not start. Every report is still listed below, and the filters work as usual.</p>
+</header>
+
+<div id="topright">
+  <label class="find" id="find"><span class="sr">Search reports</span>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5 14.5 14.5"/></svg>
+    <input id="q" type="search" placeholder="Search titles and places" autocomplete="off" spellcheck="false">
+    <button id="qx" type="button" aria-label="Clear search" hidden>&times;</button></label>
+  <button class="solid" id="read" aria-expanded="false" aria-controls="drawer">Read the reports</button>
+</div>
+
+<div id="cam">
+  <button id="reset" class="wide" hidden>Whole country</button>
+  <button id="zin" aria-label="Descend"><svg viewBox="0 0 20 20"><path d="M10 3v14M3 10h14"/></svg></button>
+  <button id="zout" aria-label="Climb"><svg viewBox="0 0 20 20"><path d="M3 10h14"/></svg></button>
+</div>
+
+<section id="deck" aria-label="Filters">
+  <div class="words" id="topics" role="group" aria-label="Topic"></div>
+  <div id="ribbon" aria-label="Reports per day">
+    <div class="bars" id="b0"></div><div class="bars lit" id="b1"></div>
+    <div id="days"></div>
+    <button class="grip" id="g0" role="slider" aria-label="From day"></button>
+    <button class="grip" id="g1" role="slider" aria-label="To day"></button>
+  </div>
+  <div class="row">
+    <div class="group" id="presets" role="group" aria-label="Time"><span class="lab">Show last</span></div>
+    <div class="group ev" id="evWrap"><span class="lab">How we know</span><div class="words" id="evid" role="group" aria-label="How we know"></div></div>
+    <div class="legend" id="legend"><span id="pools"><span>Reports in one place</span><canvas id="scale" aria-label="Wider, brighter light means more reports: 1, 5, 20, 40" role="img"></canvas></span><span id="sharp" hidden>Sharp light: exact place. Soft light: approximate.</span></div>
+  </div>
+  <div class="phone"><button class="line" id="openSheet">Filter</button><button class="solid" id="read2">Reports</button></div>
+</section>
+
+<section id="dark" hidden><h2>No lights here</h2><p id="darkWhy"></p><button class="solid" id="darkClear">Clear filters</button><button class="solid" id="darkNat" hidden></button></section>
+
+<aside id="drawer" aria-label="Reports">
+  <div class="dhead">
+    <div class="dtop"><h2 id="dt" tabindex="-1">Reports</h2><button class="x" id="closeD" aria-label="Close reports"><svg viewBox="0 0 16 16"><path d="M2 2l12 12M14 2 2 14"/></svg></button></div>
+    <button class="quiet" id="unscope" hidden>Show the whole map again</button>
+    <div class="tabs" role="tablist"><button role="tab" id="tabMap" aria-controls="list"></button><button role="tab" id="tabNat" aria-controls="list"></button></div>
+    <p id="note" hidden></p>
+  </div>
+  <div id="list" role="tabpanel" tabindex="-1"></div>
+</aside>
+
+<div id="sheet" role="dialog" aria-label="Filter reports">
+  <div class="dtop"><h2 style="font-size:18px;font-weight:400;margin:0">Filter reports</h2><button class="x" id="closeS" aria-label="Close filters"><svg viewBox="0 0 16 16"><path d="M2 2l12 12M14 2 2 14"/></svg></button></div>
+  <div id="sFind"></div><h3>Topic</h3><div id="sTopics"></div><h3>How we know</h3><div id="sEvid"></div>
+  <div class="end"><button class="line" id="sClear">Clear all</button><button class="solid" id="sDone">Show</button></div>
+</div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/three.js"></script>
+<script>
+'use strict';
+const H = window.HEATMAP, $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const HOUR = 36e5, DAY = 24 * HOUR, TZ = 8 * HOUR;
+const utc = s => Date.parse(s.replace(' ', 'T') + 'Z');
+const NOW = utc(H.now);
+const COLS = 31, TODAY = Math.floor((NOW + TZ) / DAY) * DAY - TZ, A0 = TODAY - (COLS - 1) * DAY;
+const calm = matchMedia('(prefers-reduced-motion:reduce)'), phone = matchMedia('(max-width:820px)');
+const fmt = o => { const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', ...o }); return t => f.format(t); };
+const fDay = fmt({ day: 'numeric', month: 'short' }), fLong = fmt({ weekday: 'long', day: 'numeric', month: 'long' }),
+  fTime0 = fmt({ hour: 'numeric', minute: '2-digit', hour12: true }), fTime = t => fTime0(t).replace(/\s?([ap])\.?m\.?/i, (_, a) => ' ' + a.toUpperCase() + 'M');
+const plural = (n, w = 'report') => `${n.toLocaleString('en')} ${w}${n === 1 ? '' : 's'}`;
+
+/* ---------- reports ---------- */
+const HOW = {
+  official: 'From an official body or a measuring instrument.',
+  headline: 'Published by a news outlet. We carry the headline, we have not checked it.',
+  coded: 'Sorted by a computer from a news article. Nobody has checked it.',
+  social: 'Posted publicly by an account. It has not been verified.'
+};
+const decode = s => { if (!/%[0-9a-f]{2}/i.test(s)) return s; try { return decodeURIComponent(s); } catch { return s; } };
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+function dress(e) {
+  e.t = utc(e.event_time);
+  e.day = Math.min(COLS - 1, Math.max(0, Math.floor((e.t - A0) / DAY)));
+  const quake = e.category === 'disaster.earthquake' && /^M\d/.test(e.severity || '');
+  e.head = quake ? `${e.severity} earthquake, ${e.title}` : decode(e.title || 'Untitled report');
+  e.outlet = (e.evidence === 'headline' && e.actors) || host(e.url) || e.source;
+  e.hay = [e.head, e.detail, e.place, e.outlet, H.categories[e.category]].join(' ').toLowerCase();
+  return e;
+}
+const PLACED = H.events.map(dress), NAT = H.nationwide.map(dress), ALL = new Map([...PLACED, ...NAT].map(e => [e.id, e]));
+
+/* ---------- filters ---------- */
+const S = { topics: new Set(), ev: new Set(), t0: NOW - 30 * DAY, t1: NOW, q: '', tab: 'map', scope: null, sel: null };
+const SPAN = { '24 hours': 1, '7 days': 7, '30 days': 30 };
+const passes = (e, skip) =>
+  (skip === 'topic' || !S.topics.size || S.topics.has(e.topic)) &&
+  (skip === 'ev' || !S.ev.size || S.ev.has(e.evidence)) &&
+  (skip === 'time' || (e.t >= S.t0 && e.t <= S.t1)) &&
+  (!S.q || S.q.split(/\s+/).every(w => e.hay.includes(w)));
+let vis = [], nat = [];
+const preset = () => Object.keys(SPAN).find(k => S.t1 === NOW && S.t0 === NOW - SPAN[k] * DAY);
+const filtered = () => S.topics.size || S.ev.size || S.q || preset() !== '30 days';
+function when() {
+  const p = preset(); if (p) return `in the last ${p}`;
+  const a = fDay(S.t0), b = fDay(S.t1 - 1); return a === b ? `on ${a}` : `from ${a} to ${b}`;
+}
+
+function wordBtn(key, label, set) {
+  const b = el('button', 'word'); b.type = 'button'; b.append(el('span', '', label), el('i'));
+  b.onclick = () => { set.has(key) ? set.delete(key) : set.add(key); apply(); };
+  b.dataset.k = key; return b;
+}
+for (const k in H.topics) $('topics').append(wordBtn(k, H.topics[k], S.topics));
+for (const k in H.evidence) $('evid').append(wordBtn(k, H.evidence[k], S.ev));
+for (const k in SPAN) { const b = el('button', 'word'); b.append(el('span', '', k)); b.dataset.k = k; b.onclick = () => { S.t1 = NOW; S.t0 = NOW - SPAN[k] * DAY; apply(); }; $('presets').append(b); }
+
+function countBy(field, skip) { const c = {}; for (const e of PLACED) if (passes(e, skip)) c[e[field]] = (c[e[field]] || 0) + 1; return c; }
+function paintWords(box, set, counts) {
+  box.classList.toggle('some', set.size > 0);
+  for (const b of box.children) {
+    const n = counts[b.dataset.k] || 0; b.setAttribute('aria-pressed', set.has(b.dataset.k));
+    b.lastChild.textContent = n; b.classList.toggle('none', !n && !set.has(b.dataset.k));
+  }
+}
+
+function clearAll() { S.topics.clear(); S.ev.clear(); S.q = $('q').value = ''; S.t0 = NOW - 30 * DAY; S.t1 = NOW; S.scope = null; apply(); }
+
+function apply() {
+  vis = PLACED.filter(e => passes(e)); nat = NAT.filter(e => passes(e));
+  if (S.sel && !passes(S.sel)) S.sel = null;
+  paintWords($('topics'), S.topics, countBy('topic', 'topic')); paintWords($('evid'), S.ev, countBy('evidence', 'ev'));
+  for (const b of $('presets').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === preset());
+  $('qx').hidden = !S.q;
+  const say = $('say'); say.textContent = '';
+  const what = S.topics.size === 1 ? H.topics[[...S.topics][0]].toLowerCase() + ' ' : '';
+  say.append(el('em', '', vis.length.toLocaleString('en')), ` ${what}report${vis.length === 1 ? '' : 's'} ${when()}`);
+  if (S.q) say.append(` matching “${S.q.length > 40 ? S.q.slice(0, 40) + '…' : S.q}”`);
+  $('toNat').textContent = `${nat.length} more name${nat.length === 1 ? 's' : ''} no place`; $('toNat').hidden = !nat.length;
+  $('clear').hidden = !filtered();
+  $('read2').textContent = `Read ${plural(vis.length)}`; $('sDone').textContent = `Show ${plural(vis.length)}`;
+  const nf = S.topics.size + S.ev.size + (S.q ? 1 : 0); $('openSheet').textContent = nf ? `Filter (${nf} on)` : 'Filter';
+  $('dark').hidden = vis.length > 0 || document.body.classList.contains('nogl');
+  if (!vis.length) {
+    const bits = [[...S.topics].map(k => H.topics[k]).join(' or '), [...S.ev].map(k => H.evidence[k]).join(' or ')].filter(Boolean).join(', ');
+    $('darkWhy').textContent = `Nothing placed on the map ${S.q ? `matches “${S.q.slice(0, 60)}” ` : 'matches '}${bits ? (S.q ? 'under ' : '') + bits + ' ' : ''}${when()}.`;
+    $('darkNat').hidden = !nat.length; $('darkNat').textContent = `Read ${nat.length} with no place`;
+  }
+  paintRibbon(); paintList(); lights();
+}
+
+/* ---------- time ribbon ---------- */
+for (let i = 0; i < COLS; i++) { $('b0').append(el('i')); $('b1').append(el('i')); }
+const pct = t => Math.min(100, Math.max(0, (t - A0) / (COLS * DAY) * 100));
+const perDay = new Array(COLS);
+function paintRibbon() {
+  perDay.fill(0); for (const e of PLACED) if (passes(e, 'time')) perDay[e.day]++;
+  const top = Math.max(8, ...perDay);
+  perDay.forEach((n, i) => { const h = n ? Math.max(4, n / top * 100) + '%' : '1px'; $('b0').children[i].style.height = h; $('b1').children[i].style.height = h; });
+  const a = pct(S.t0), b = S.t1 >= NOW ? 100 : pct(S.t1);
+  $('b1').style.clipPath = `inset(-2px ${100 - b}% 0 ${a}%)`;
+  $('g0').style.left = a + '%'; $('g1').style.left = b + '%';
+  for (const [g, t] of [[$('g0'), S.t0], [$('g1'), S.t1 - 1]]) {
+    g.setAttribute('aria-valuemin', 0); g.setAttribute('aria-valuemax', COLS - 1);
+    g.setAttribute('aria-valuenow', Math.floor((t - A0) / DAY)); g.setAttribute('aria-valuetext', fLong(t));
+  }
+}
+function paintDays() {
+  $('days').textContent = '';
+  for (let i = 0; i < COLS - 3; i += phone.matches ? 10 : 5) { const s = el('span', '', fDay(A0 + i * DAY + HOUR)); s.style.left = i / COLS * 100 + '%'; $('days').append(s); }
+  const s = el('span', '', phone.matches ? 'Today' : `Today, ${fDay(NOW)}`); s.style.right = 0; $('days').append(s);
+}
+const setDays = (i, j) => { if (i > j) [i, j] = [j, i]; i = Math.max(0, i); j = Math.min(COLS - 1, j); S.t0 = Math.max(NOW - 30 * DAY, A0 + i * DAY); S.t1 = Math.min(NOW, A0 + (j + 1) * DAY); apply(); };
+const colAt = x => { const r = $('ribbon').getBoundingClientRect(); return Math.min(COLS - 1, Math.max(0, Math.floor((x - r.left) / r.width * COLS))); };
+const dayOf = t => Math.min(COLS - 1, Math.max(0, Math.floor((t - A0) / DAY)));
+{
+  const R = $('ribbon'); let d = null;
+  R.onpointerdown = ev => {
+    const c = colAt(ev.clientX), a = dayOf(S.t0), b = dayOf(S.t1 - 1); R.setPointerCapture(ev.pointerId);
+    const g = ev.target.id;
+    d = g === 'g0' ? { mode: 'edge', fix: b } : g === 'g1' ? { mode: 'edge', fix: a } :
+      c >= a && c <= b && b - a < COLS - 1 && b > a ? { mode: 'move', c, a, b } : { mode: 'new', fix: c };
+    d.c0 = c; d.x = ev.clientX; d.last = c;
+  };
+  R.onpointermove = ev => {
+    const c = colAt(ev.clientX);
+    if (!d) { R.title = `${fLong(A0 + c * DAY + HOUR)}: ${plural(perDay[c])}`; return; }
+    if (c === d.last && !(d.mode === 'new' && !d.moved && Math.abs(ev.clientX - d.x) > 4)) return;
+    d.last = c; d.moved = true;
+    if (d.mode === 'move') { const k = Math.max(-d.a, Math.min(COLS - 1 - d.b, c - d.c)); setDays(d.a + k, d.b + k); }
+    else setDays(d.fix, c);
+  };
+  R.onpointerup = () => { if (d && !d.moved && d.mode !== 'edge') setDays(d.c0, d.c0); d = null; };
+  R.onpointercancel = () => d = null;
+  for (const [id, lo] of [['g0', 1], ['g1', 0]]) $(id).onkeydown = ev => {
+    const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7, Home: -99, End: 99 }[ev.key]; if (!k) return;
+    ev.preventDefault(); let a = dayOf(S.t0), b = dayOf(S.t1 - 1);
+    lo ? a = Math.max(0, Math.min(b, a + k)) : b = Math.min(COLS - 1, Math.max(a, b + k)); setDays(a, b);
+  };
+}
+
+/* ---------- drawer ---------- */
+let rows = [], shown = 0, opener = null;
+const inList = () => S.tab === 'nat' ? nat : S.scope ? vis.filter(e => S.scope.ids.has(e.id)) : vis;
+function paintList() {
+  $('tabMap').textContent = S.scope ? `Here ${inScope()}` : `On the map ${vis.length}`; $('tabNat').textContent = `No place named ${nat.length}`;
+  $('tabMap').setAttribute('aria-selected', S.tab === 'map'); $('tabNat').setAttribute('aria-selected', S.tab === 'nat');
+  $('dt').textContent = S.tab === 'nat' ? 'Reports that name no place' : S.scope ? S.scope.label : 'Reports, newest first';
+  $('unscope').hidden = !(S.scope && S.tab === 'map');
+  $('note').hidden = S.tab !== 'nat'; $('note').textContent = 'About the country as a whole, or no town could be read from the text. They are never drawn on the map.';
+  rows = inList(); shown = 0; const L = $('list'); L.textContent = ''; L.scrollTop = 0;
+  if (!rows.length) {
+    const box = el('div', 'none-here'); box.append(el('h3', '', 'Nothing matches'), el('div', '', 'Try a longer time span, or fewer filters.'));
+    const b = el('button', 'solid', 'Clear filters'); b.onclick = clearAll; box.append(b); L.append(box); return;
+  }
+  moreRows();
+}
+const inScope = () => vis.reduce((n, e) => n + S.scope.ids.has(e.id), 0);
+function moreRows(upto = shown + 50) {
+  const L = $('list');
+  for (; shown < Math.min(upto, rows.length); shown++) {
+    const e = rows[shown];
+    if (!shown || rows[shown - 1].day !== e.day) L.append(el('h3', 'day', e.day === COLS - 1 ? `Today, ${fLong(e.t)}` : fLong(e.t)));
+    const r = el('article', 'rep'); r.dataset.id = e.id;
+    const b = el('button'); b.append(el('time', '', fTime(e.t)));
+    const w = el('span'); w.append(el('span', 't', e.head));
+    const bits = [e.lat != null && (e.located === 'point' ? e.place : 'Near ' + e.place), e.evidence === 'headline' ? e.outlet : H.evidence[e.evidence]].filter(Boolean);
+    w.append(el('span', 'm', bits.join(' · '))); b.append(w); b.setAttribute('aria-expanded', 'false');
+    b.onclick = () => S.sel === e ? select(null) : select(e, true); r.append(b); L.append(r);
+    if (S.sel === e) expand(r, e);
+  }
+}
+$('list').onscroll = () => { const L = $('list'); if (L.scrollTop + L.clientHeight > L.scrollHeight - 600) moreRows(); };
+function expand(r, e) {
+  r.classList.add('on'); r.firstChild.setAttribute('aria-expanded', 'true');
+  const m = el('div', 'more'), dl = el('dl');
+  if (e.detail) m.append(el('p', '', e.detail));
+  const add = (k, v, s) => { if (!v) return; const d = el('dd', '', v); if (s) d.append(el('small', '', s)); dl.append(el('dt', '', k), d); };
+  add('Place', e.place, e.lat == null ? 'Not on the map' : e.located === 'point' ? 'Exact position' : 'Approximate place, taken from a name in the text');
+  add('Time', `${fLong(e.t)}, ${fTime(e.t)}`, 'Manila time');
+  add('Category', H.categories[e.category], H.topics[e.topic]);
+  add('How we know', H.evidence[e.evidence], HOW[e.evidence]);
+  if (e.severity && !/articles/.test(e.severity)) add('Strength', e.severity);
+  if (e.deaths) add('Deaths', String(e.deaths), 'As given by the source');
+  add('Source', e.outlet, e.sources > 1 ? `${e.sources} outlets carry it` : '');
+  if (/^https?:\/\//i.test(e.url || '')) { const a = el('a', 'solid', 'Open original'); a.href = e.url; a.target = '_blank'; a.rel = 'noopener'; m.append(a); }
+  m.append(dl); r.append(m);
+}
+function select(e, fromList) {
+  const old = $('list').querySelector('.rep.on'); if (old) { old.classList.remove('on'); old.firstChild.setAttribute('aria-expanded', 'false'); old.lastChild.remove(); }
+  S.sel = e;
+  if (e) {
+    const i = rows.indexOf(e); if (i >= shown) moreRows(i + 20);
+    const r = $('list').querySelector(`[data-id="${e.id}"]`); if (r) { expand(r, e); requestAnimationFrame(() => r.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' })); }
+    if (e.lat != null) flyTo(e, fromList);
+  }
+  wake();
+}
+function openDrawer(tab = 'map', scope = null, from) {
+  if (!document.body.classList.contains('open')) opener = from || document.activeElement;
+  document.body.classList.remove('sheet');
+  S.tab = tab; S.scope = scope; S.sel = null; document.body.classList.add('open'); $('read').setAttribute('aria-expanded', 'true'); $('read').textContent = 'Close the reports';
+  paintList(); $('dt').focus({ preventScroll: true }); frameUp();
+}
+function closeDrawer() {
+  document.body.classList.remove('open'); $('read').setAttribute('aria-expanded', 'false'); $('read').textContent = 'Read the reports';
+  S.sel = S.scope = null; if (opener && opener.isConnected) opener.focus({ preventScroll: true }); frameUp();
+}
+const isOpen = () => document.body.classList.contains('open');
+$('read').onclick = ev => isOpen() ? closeDrawer() : openDrawer('map', null, ev.currentTarget);
+$('read2').onclick = ev => openDrawer('map', null, ev.currentTarget);
+$('toNat').onclick = ev => openDrawer('nat', null, ev.currentTarget); $('darkNat').onclick = ev => openDrawer('nat', null, $('toNat'));
+$('closeD').onclick = closeDrawer; $('clear').onclick = $('darkClear').onclick = $('sClear').onclick = clearAll;
+$('unscope').onclick = () => { S.scope = null; S.sel = null; paintList(); wake(); };
+$('tabMap').onclick = () => { S.tab = 'map'; S.sel = null; paintList(); wake(); }; $('tabNat').onclick = () => { S.tab = 'nat'; S.sel = null; paintList(); wake(); };
+document.querySelector('.tabs').onkeydown = ev => { if (/Arrow(Left|Right)/.test(ev.key)) { const b = S.tab === 'map' ? $('tabNat') : $('tabMap'); b.click(); b.focus(); } };
+let typing; $('q').oninput = () => { clearTimeout(typing); typing = setTimeout(() => { S.q = $('q').value.trim().toLowerCase(); S.scope = null; apply(); }, 140); };
+$('q').onkeydown = ev => { if (ev.key === 'Enter' && !phone.matches) openDrawer('map', null, $('q')); };
+$('qx').onclick = ev => { ev.preventDefault(); S.q = $('q').value = ''; apply(); $('q').focus(); };
+const sheet = on => { document.body.classList.toggle('sheet', on); (on ? $('closeS') : $('openSheet')).focus({ preventScroll: true }); frameUp(); };
+$('openSheet').onclick = () => sheet(true); $('closeS').onclick = $('sDone').onclick = () => sheet(false);
+addEventListener('keydown', ev => { if (ev.key !== 'Escape') return; if ($('how').open) { $('how').open = false; return; } if (document.body.classList.contains('sheet')) sheet(false); else if (isOpen()) closeDrawer(); });
+function place() { // the same controls live in the deck on a desk and in a sheet on a phone
+  if (phone.matches) { $('sFind').append($('find')); $('sTopics').append($('topics')); $('sEvid').append($('evid')); $('deck').prepend($('legend')); }
+  else { $('topright').prepend($('find')); $('deck').prepend($('topics')); $('evWrap').append($('evid')); document.querySelector('#deck .row').append($('legend')); document.body.classList.remove('sheet'); }
+  paintDays();
+}
+phone.addEventListener('change', () => { place(); home(true); });
+
+/* ---------- light: one formula for map, legend and picking ---------- */
+const KM = 1 / 6371, R0 = 10, FULL = 40; // kernel radius in km, and how many reports at one spot read as fully lit
+const lampJS = L => Math.min(1.15, Math.log(1 + L) / Math.log(1 + FULL));
+function drawScale() {
+  const c = $('scale'), ns = [1, 5, 20, 40], w = 208, h = 34, dpr = Math.min(2, devicePixelRatio || 1); c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px';
+  const g = c.getContext('2d'), im = g.createImageData(c.width, c.height), cx = [12, 58, 110, 168];
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    let L = 0; ns.forEach((n, i) => { const d = Math.hypot(x / dpr - cx[i], y / dpr - h / 2) * 1.5; L += n * Math.pow(1 + d * d / R0 / R0, -1.5) * Math.max(0, 1 - (d / 25) ** 2); });
+    const I = lampJS(L), o = (y * c.width + x) * 4;
+    im.data[o] = 255; im.data[o + 1] = 120 + 105 * Math.min(1, I * I); im.data[o + 2] = 50 + 140 * Math.min(1, I ** 3); im.data[o + 3] = 255 * Math.min(1, 1.5 * Math.max(0, I - .06) ** 1.35 + (I > .15 && Math.min(...cx.map(c => Math.hypot(x / dpr - c, y / dpr - h / 2))) < 1.6 ? .7 : 0));
+  }
+  g.putImageData(im, 0, 0); g.scale(dpr, dpr); g.fillStyle = '#b4bdbf'; g.font = '12.5px B612, "Segoe UI", sans-serif'; g.textBaseline = 'middle';
+  ns.forEach((n, i) => g.fillText(n, cx[i] + [8, 13, 18, 21][i], h / 2 + .5));
+}
+
+/* ---------- orbit ---------- */
+let wake = () => {}, lights = () => {}, flyTo = () => {}, frameUp = () => {}, home = () => {}, zoomBy = () => {};
+const D2R = Math.PI / 180, LNG0 = 122;
+const T = window.THREE;
+function sphere(lat, lng, out = new T.Vector3()) { const f = lat * D2R, l = (lng - LNG0) * D2R; return out.set(Math.cos(f) * Math.sin(l), Math.sin(f), Math.cos(f) * Math.cos(l)); }
+
+/* Reports that share a spot are fanned out around it, so none hides another. Exact single positions do not move. */
+function fan() {
+  const cells = new Map(); for (const e of PLACED) { const k = e.lat + ',' + e.lng; (cells.get(k) || cells.set(k, []).get(k)).push(e); }
+  for (const c of cells.values()) c.forEach((e, i) => { const r = 1.25 * Math.sqrt(i), a = i * 2.39996 + c[0].lat * 9; e.x = e.lng * 111.32 * Math.cos(e.lat * D2R) + r * Math.cos(a); e.y = e.lat * 110.57 + r * Math.sin(a); e.pin = c.length === 1 && e.located === 'point'; e.cell = c; });
+  const MIN = 1.9, P = PLACED;
+  for (let n = 0; n < 40; n++) for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+    const dy = P[j].y - P[i].y; if (dy > MIN || dy < -MIN) continue; const dx = P[j].x - P[i].x, d = Math.hypot(dx, dy); if (d >= MIN || (P[i].pin && P[j].pin)) continue;
+    const s = (MIN - d) / (d || 1) * .5, a = P[i].pin ? 0 : P[j].pin ? 2 : 1, b = 2 - a, ux = d ? dx : MIN * .1, uy = d ? dy : MIN * .1; P[i].x -= ux * s * a; P[i].y -= uy * s * a; P[j].x += ux * s * b; P[j].y += uy * s * b;
+  }
+  for (const e of P) { e.gLat = e.y / 110.57; e.gLng = e.x / (111.32 * Math.cos(e.lat * D2R)); }
+  return cells;
+}
+
+/* Signed distance to the coast in km (after tiny-sdf), so shores stay crisp at any height. */
+function coast(polys, box, W, Hh) {
+  const c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d', { willReadFrequently: true }), [x0, y0, x1, y1] = box;
+  g.fillStyle = '#fff'; g.beginPath();
+  for (const p of polys) for (const ring of p) { ring.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo']((x - x0) / (x1 - x0) * W, (y - y0) / (y1 - y0) * Hh)); g.closePath(); }
+  g.fill('evenodd');
+  const px = g.getImageData(0, 0, W, Hh).data, N = W * Hh, INF = 1e12, out = new Float32Array(N), inn = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const a = px[i * 4 + 3] / 255, d = .5 - a; out[i] = a === 1 ? 0 : a === 0 ? INF : Math.max(0, d) ** 2; inn[i] = a === 1 ? INF : a === 0 ? 0 : Math.max(0, -d) ** 2; }
+  const M = Math.max(W, Hh), f = new Float64Array(M), v = new Uint16Array(M), z = new Float64Array(M + 1);
+  const pass = (G, off, st, n) => {
+    let any = false; for (let q = 0; q < n; q++) { f[q] = G[off + q * st]; if (f[q] < INF) any = true; } if (!any) return;
+    v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1, k = 0, s; q < n; q++) { do { const r = v[k]; s = (f[q] - f[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+    for (let q = 0, k = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; G[off + q * st] = f[r] + (q - r) * (q - r); }
+  };
+  for (const G of [out, inn]) { for (let x = 0; x < W; x++) pass(G, x, W, Hh); for (let y = 0; y < Hh; y++) pass(G, y * W, 1, W); }
+  const km = (y1 - y0) / Hh * 110.57; for (let i = 0; i < N; i++) out[i] = (Math.sqrt(inn[i]) - Math.sqrt(out[i])) * km;
+  const t = new T.DataTexture(out, W, Hh, T.RedFormat, T.FloatType); t.needsUpdate = true; return t;
+}
+
+/* One tile of repeating noise in four channels: broad, ridged, mid, fine. */
+function noiseTile(N = 512) {
+  const d = new Uint8Array(N * N * 4);
+  const layer = (ch, per, oct, ridge) => {
+    const out = new Float32Array(N * N); let amp = 1, sum = 0;
+    for (let o = 0; o < oct; o++, per *= 2, amp *= .52) {
+      const g = new Float32Array(per * per); let s = per * 7919 + ch * 104729 + 1; for (let i = 0; i < g.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; g[i] = (s >> 8) % 4096 / 4095; }
+      for (let y = 0; y < N; y++) { const fy = y / N * per, iy = fy | 0; let v = fy - iy; v = v * v * v * (v * (v * 6 - 15) + 10); const a = iy * per, b = (iy + 1) % per * per;
+        for (let x = 0; x < N; x++) { const fx = x / N * per, ix = fx | 0, jx = (ix + 1) % per; let u = fx - ix; u = u * u * u * (u * (u * 6 - 15) + 10);
+          let n = (g[a + ix] * (1 - u) + g[a + jx] * u) * (1 - v) + (g[b + ix] * (1 - u) + g[b + jx] * u) * v; if (ridge) { n = 1 - Math.abs(n * 2 - 1); n *= n; } out[y * N + x] += n * amp; } }
+      sum += amp;
+    }
+    let lo = 1e9, hi = -1e9; for (const n of out) { if (n < lo) lo = n; if (n > hi) hi = n; } for (let i = 0; i < out.length; i++) d[i * 4 + ch] = (out[i] - lo) / (hi - lo) * 255;
+  };
+  layer(0, 4, 6); layer(1, 6, 5, true); layer(2, 16, 4); layer(3, 64, 2);
+  const t = new T.DataTexture(d, N, N, T.RGBAFormat, T.UnsignedByteType); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
+/* Main mountain ranges, placed by hand: lng, lat, lng, lat, width in degrees, height. */
+const RIDGES = [[120.95, 18.2, 120.7, 16.3, .33, 1], [122.1, 18.1, 121.65, 16.1, .2, .72], [121.6, 16, 121.3, 14.8, .16, .5], [120.1, 15.95, 120.4, 14.85, .16, .6], [120.95, 16.1, 121.5, 16.15, .16, .55],
+  [123.35, 13.5, 124.02, 12.78, .09, .5], [123.685, 13.257, 123.69, 13.26, .07, .8], [120.8, 13.3, 121.2, 12.55, .2, .8], [122.12, 11.7, 122.15, 10.75, .15, .7], [123.13, 10.6, 123.12, 9.35, .15, .7], [123.95, 10.95, 123.4, 9.7, .08, .4],
+  [124.6, 11.2, 125.02, 10.3, .11, .5], [125.1, 12.2, 125.3, 11.5, .22, .38], [119.3, 10.5, 117.6, 8.7, .12, .62], [125.6, 9.5, 126.25, 7.1, .2, .62], [124.9, 8.1, 124.95, 7.9, .26, .9], [125.27, 7, 125.28, 6.9, .17, 1], [124.35, 6.8, 124.7, 6, .17, .55],
+  [123.3, 8.2, 122.25, 7.2, .16, .45], [124.35, 7.8, 124.4, 7.6, .26, .55], [121.4, 24.5, 120.85, 22.7, .24, 1], [116.6, 6.1, 115.35, 4.1, .35, .85], [115.4, 3, 113, 1, .6, .6], [110, 1, 113, 0, .5, .4]];
+
+const FINE = [116, 4, 128, 22], WIDE = [100, -8, 146, 42], GLOW = [113, 2, 132, 27];
+const NOISE = `uniform sampler2D tNoise; vec4 nz(vec2 p){ return texture2D(tNoise,p); }`;
+const QUAD = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
+const BAKE = `precision highp float; varying vec2 vUv; uniform sampler2D tSd; uniform vec4 box; uniform vec4 seg[${RIDGES.length}]; uniform vec2 wh[${RIDGES.length}]; ${NOISE}
+float hgt(vec2 ll){
+  float sd=texture2D(tSd,(ll-box.xy)/(box.zw-box.xy)).r; float m=0.; vec2 w=(nz(ll*.21).rb-.5)*.42; vec2 p=ll+w;
+  for(int i=0;i<${RIDGES.length};i++){ vec2 a=seg[i].xy,b=seg[i].zw-a,q=p-a; float t=clamp(dot(q,b)/max(dot(b,b),1e-6),0.,1.); float d=length(q-b*t)/wh[i].x; m=max(m,wh[i].y*exp(-d*d*.8)); }
+  float rid=nz(ll*.33+w*.1).g, r2=nz(ll*.9+3.).g, r3=nz(ll*2.3).r;
+  float h=m*(.45+.45*rid+.22*r2)+.05*nz(ll*.5).r+.03*r3+m*.10*r3;
+  return h*smoothstep(-1.,16.,sd);
+}
+void main(){
+  vec2 ll=mix(box.xy,box.zw,vUv); float e=max(.011,(box.w-box.y)*.0009);
+  float h=hgt(ll),hx=hgt(ll+vec2(e,0.)),hy=hgt(ll+vec2(0.,e));
+  vec2 g=vec2(hx-h,hy-h)/e*.62; gl_FragColor=vec4(g,h,texture2D(tSd,vUv).r);
+}`;
+const VERT = `varying vec3 vRay; uniform mat4 uUnproj; uniform mat4 uCam; void main(){ vec4 v=uUnproj*vec4(position.xy,-1.,1.); vRay=mat3(uCam)*(v.xyz/v.w); gl_Position=vec4(position.xy,0.,1.); }`;
+const FRAG = `precision highp float; varying vec3 vRay;
+uniform vec3 ro,uSun,uGlint; uniform float uPx,uDist,uDim; uniform sampler2D tFine,tWide,tGlow; uniform vec4 bF,bW,bG; ${NOISE}
+vec3 limb(float h,float d){
+  vec3 c=vec3(1.,.30,.09)*exp(-h/.0024)*.95*d*d;
+  c+=vec3(1.,.56,.26)*exp(-pow((h-.0036)/.0032,2.))*.34*d*d;
+  c+=vec3(.36,.62,.86)*exp(-pow((h-.0088)/.0042,2.))*.20*d;
+  c+=vec3(.10,.30,.72)*exp(-h/.0095)*(.62*d+.085);
+  c+=vec3(.03,.09,.26)*exp(-h/.024)*(.8*d+.03);
+  c+=vec3(.42,.46,.20)*.030*exp(-pow((h-.0165)/.0011,2.));
+  return c;
+}
+float lit(vec3 q){ return smoothstep(-.62,.02,dot(q,uSun)); }
+vec4 ground(vec2 ll){
+  vec4 w=texture2D(tWide,(ll-bW.xy)/(bW.zw-bW.xy)); vec2 u=(ll-bF.xy)/(bF.zw-bF.xy); vec2 e=min(u,1.-u);
+  float k=smoothstep(0.,.02,min(e.x,e.y)); if(k<=0.) return w; return mix(w,texture2D(tFine,u),k);
+}
+float cloudAt(vec2 ll){
+  vec2 warp=(nz(ll*.013+.31).rb-.5); vec2 p=ll*vec2(.8,1.)+warp*2.2;
+  float a=nz(p*vec2(.017,.026)).r, b=nz(p*vec2(.07,.10)+a*.15).r, c=nz(p*.33+b*.1).b, d=nz(p*1.3).b;
+  float n=a*.40+b*.31+c*.18+d*.11;
+  vec2 q=(ll-vec2(122.2,12.6))/vec2(8.2,10.4); float home=1.-smoothstep(.72,1.45,length(q));      // clear over the country
+  float edge=max(smoothstep(21.8,27.,ll.y),max(smoothstep(113.,105.,ll.x),max(smoothstep(3.,-4.,ll.y),smoothstep(133.,142.,ll.x))));
+  float th=mix(.52,.72,home)-edge*.36; float f=smoothstep(th,th+.30,n); return f*mix(.62,1.,edge);
+}
+void main(){
+  vec3 rd=normalize(vRay); float b=dot(ro,rd),c=dot(ro,ro)-1.,disc=b*b-c; vec3 col;
+  if(disc<0.||b>0.){
+    float tc=max(0.,-b); vec3 q=ro+rd*tc; float r=length(q); col=limb(max(0.,r-1.),lit(q/r));
+    vec3 s=rd*260.; vec3 id=floor(s); float k=fract(sin(dot(id,vec3(12.9898,78.233,37.719)))*43758.5453); vec3 o=fract(s)-.5;
+    col+=vec3(.8,.88,1.)*step(.9972,k)*smoothstep(.22,.0,length(o))*.16*(k-.9972)/.0028*smoothstep(.03,.09,r-1.);
+  } else {
+    float t=-b-sqrt(disc); vec3 p=normalize(ro+rd*t); float cv=max(0.,dot(p,-rd));
+    vec2 ll=vec2(atan(p.x,p.z)*57.29578+${LNG0}.,asin(clamp(p.y,-1.,1.))*57.29578);
+    float px=t*uPx*6371.; float day=lit(p);
+    vec4 g=ground(ll); float near=smoothstep(.34,.06,uDist);
+    float wob=(nz(ll*3.1).b-.5)*1.1*near; float sd=g.a+wob; float w=max(.12,px*.75/max(cv,.35)); float land=smoothstep(-w,w,sd);
+    vec4 n1=nz(ll*.9),n2=nz(ll*4.3),n3=nz(mat2(.80,.60,-.60,.80)*ll*11.3);
+    // land
+    vec3 E=normalize(vec3(p.z,0.,-p.x)),Nn=cross(p,E); vec2 sl=g.xy*(1.-.8*smoothstep(20.,22.,ll.y)); sl+=near*((vec2(n2.r,nz(ll*4.3+.37).r)-.5)*.5+(n3.rb-.5)*.16)*(.25+g.z*1.6);
+    vec3 N=normalize(p-E*sl.x*.80-Nn*sl.y*.80);
+    vec3 key=normalize(p*.42-E*.80+Nn*.42); float lam=max(0.,dot(N,key)); float flatl=max(0.,dot(p,key));
+    vec3 alb=mix(vec3(.098,.112,.058),vec3(.040,.064,.034),smoothstep(.08,.45,g.z+n1.r*.22-.10)); alb=mix(alb,vec3(.088,.080,.062),smoothstep(.62,1.05,g.z));
+    alb*=.80+.30*n1.b+.30*(n2.r-.5)+near*(n3.b-.5)*.14; alb+=vec3(.030,.026,.012)*smoothstep(4.,0.,abs(sd-1.2))*(.4+n2.b);
+    vec3 sky=vec3(.34,.50,.72)*(.30+.55*day); vec3 sun=mix(vec3(.42,.47,.58),vec3(1.45,.80,.46),day)*(.70+1.3*day);
+    vec3 L=alb*(sky*.95+sun*(lam*1.75-flatl*.15)); L=mix(L,vec3(dot(L,vec3(.33)))*vec3(.36,.44,.54),smoothstep(19.3,20.8,ll.y)*.9);
+    // sea
+    float deep=exp(min(0.,sd)/6.), shelf=exp(min(0.,sd)/26.); vec3 W=vec3(.0050,.0125,.0200)*(.75+.7*day)+vec3(.002,.006,.008)*shelf*(.4+.6*nz(ll*.6).r)+vec3(.004,.014,.015)*deep*(.4+.6*n1.b);
+    float wind=nz(ll*vec2(.05,.09)+.2).r*.6+nz(ll*.31).b*.4;
+    float gl=max(0.,dot(reflect(rd,p),uGlint)); float gs=pow(gl,26.)*.030+pow(gl,110.)*.075+pow(gl,600.)*.07; float slick=smoothstep(.35,.85,nz(ll*vec2(.045,.13)+(n1.rb-.5)*.05+wind*.12).g); W+=vec3(1.,.74,.56)*gs*(1.12-.62*slick);
+    W+=vec3(.10,.16,.24)*pow(1.-cv,4.)*(.12+.5*day);
+    col=mix(W,L,land);
+    // reports: light on the ground around them
+    vec2 gu=(ll-bG.xy)/(bG.zw-bG.xy); float q=0.; if(gu.x>0.&&gu.y>0.&&gu.x<1.&&gu.y<1.) q=texture2D(tGlow,gu).r;
+    float I=min(1.15,log(1.+q)/log(${FULL + 1}.)); float k=max(0.,I-.03); float low=smoothstep(.02,.30,uDist);
+    vec3 lamp=mix(vec3(1.,.30,.07),mix(vec3(1.,.55,.22),vec3(1.,.82,.58),smoothstep(.62,1.05,I)),smoothstep(.10,.62,I));
+    float tex=mix(1.,.62+.95*mix(n2.r,n3.r,near*.7),mix(.75,1.,near)); col+=lamp*(pow(k,1.7)*1.1+k*k*k*k*1.5)*tex*mix(.03,1.,low)*mix(.72,1.,land); col+=alb*lamp*k*2.2*land*mix(.16,1.,low);
+    // cloud, with its shadow
+    float ch=smoothstep(.10,.32,uDist); if(ch>0.){ float C=cloudAt(ll); float thin=C*(.80-.45*smoothstep(.05,.5,I)); vec3 cc=mix(vec3(.046,.062,.086),vec3(.46,.29,.22),day*day*.9+.02)*(.65+.6*nz(ll*.5).r)+lamp*k*.12; float sh=cloudAt(ll+vec2(.16,-.10)); col*=1.-.35*sh*ch*(1.-C); col=mix(col,cc,thin*ch); }
+    // air
+    float H=1.-exp(-.021/(cv+.004)); vec3 air=mix(vec3(.030,.066,.110)*(.35+1.7*day),limb(0.,day)*.62,smoothstep(.20,.0,cv)); col=mix(col,air,H);
+  }
+  col*=uDim; col=col*1.55; col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14); col=pow(clamp(col,0.,1.),vec3(1./2.2));
+  float gr=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); col+=(gr-.5)*.014; gl_FragColor=vec4(col,1.);
+}`;
+
+function orbit() {
+  const cv = $('view'), gl = new T.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  if (!gl.capabilities.isWebGL2 || !gl.extensions.has('EXT_color_buffer_float') && !gl.extensions.has('EXT_color_buffer_half_float')) throw Error('no float targets');
+  gl.autoClear = false; gl.debug.checkShaderErrors = true;
+  const cells = fan(); const ortho = new T.Camera(), quad = new T.PlaneGeometry(2, 2), small = phone.matches;
+  const ani = Math.min(8, gl.capabilities.getMaxAnisotropy()), noise = noiseTile(); noise.anisotropy = ani;
+  const segs = RIDGES.map(r => new T.Vector4(r[0], r[1], r[2], r[3])), wh = RIDGES.map(r => new T.Vector2(r[4], r[5])), polys = [...H.geo.ph, ...H.geo.neighbours.map(n => n.polygon)];
+  const draw = (mat, target, geo = quad) => { const s = new T.Scene(), m = new T.Mesh(geo, mat); m.frustumCulled = false; s.add(m); gl.setRenderTarget(target); gl.render(s, ortho); gl.setRenderTarget(null); };
+  const bake = (box, W, Hh) => {
+    const sd = coast(polys, box, W, Hh), rt = new T.WebGLRenderTarget(W, Hh, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, depthBuffer: false, anisotropy: ani });
+    if (gl.extensions.has('OES_texture_float_linear')) { sd.minFilter = sd.magFilter = T.LinearFilter; sd.needsUpdate = true; }
+    const m = new T.ShaderMaterial({ vertexShader: QUAD, fragmentShader: BAKE, uniforms: { tSd: { value: sd }, box: { value: new T.Vector4(...box) }, seg: { value: segs }, wh: { value: wh }, tNoise: { value: noise } }, depthTest: false }); draw(m, rt); m.dispose(); sd.dispose(); return rt.texture;
+  };
+  const tFine = bake(FINE, small ? 800 : 1152, small ? 1200 : 1728), tWide = bake(WIDE, 920, 1000);
+
+  /* glow map: one soft splat for every lit report */
+  const n = PLACED.length, on = new Float32Array(n), want = new Float32Array(n), gw = 1064, gh = 1400, glow = new T.WebGLRenderTarget(gw, gh, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+  const REACH = 130, sg = new T.InstancedBufferGeometry(); sg.setAttribute('position', quad.attributes.position); sg.index = quad.index; sg.instanceCount = n;
+  const at = new Float32Array(n * 2); PLACED.forEach((e, i) => { at[i * 2] = e.gLng; at[i * 2 + 1] = e.gLat; e.i = i; }); const aOn = new T.InstancedBufferAttribute(on, 1);
+  sg.setAttribute('at', new T.InstancedBufferAttribute(at, 2)); sg.setAttribute('aOn', aOn);
+  const splat = new T.ShaderMaterial({ transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, depthTest: false, depthWrite: false, uniforms: { b: { value: new T.Vector4(...GLOW) } },
+    vertexShader: `attribute vec2 at; attribute float aOn; uniform vec4 b; varying vec2 v; varying float o; void main(){ v=position.xy; o=aOn; vec2 r=vec2(${REACH}./(111.32*cos(radians(at.y))),${REACH}./110.57); vec2 q=(at+position.xy*r-b.xy)/(b.zw-b.xy); gl_Position=vec4(q*2.-1.,0.,aOn>0.?1.:-1.); }`,
+    fragmentShader: `precision highp float; varying vec2 v; varying float o; void main(){ float d=length(v)*${REACH}.; float k=pow(1.+d*d/${R0 * R0}.,-1.5)*smoothstep(${REACH}.,60.,d); gl_FragColor=vec4(o*k,0.,0.,1.); }` });
+
+  /* the reports themselves */
+  const pg = new T.BufferGeometry(), pos = new Float32Array(n * 3), soft = new Float32Array(n);
+  for (const c of cells.values()) c.v = sphere(c[0].lat, c[0].lng);
+  PLACED.forEach((e, i) => { e.v = sphere(e.gLat, e.gLng); e.v.toArray(pos, i * 3); soft[i] = e.located === 'point' ? 0 : 1; });
+  const pOn = new T.BufferAttribute(on, 1); pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('aOn', pOn); pg.setAttribute('soft', new T.BufferAttribute(soft, 1));
+  const pm = new T.ShaderMaterial({ transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcColorFactor, depthTest: false, depthWrite: false, uniforms: { eye: { value: new T.Vector3() }, uPx: { value: 1 }, dpr: { value: 1 } },
+    vertexShader: `attribute float aOn,soft; uniform vec3 eye; uniform float uPx,dpr; varying float o,s,z,c; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); float d=distance(eye,position); z=${(1.9 * KM).toFixed(8)}/(d*uPx)/dpr; float size=clamp(z*.92,6.5,30.); c=clamp(z*.17,1.5,4.2)/size; gl_PointSize=size*2.*dpr; s=soft; o=aOn*smoothstep(1.0,1.012,dot(position,eye)); if(o<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
+    fragmentShader: `precision highp float; varying float o,s,z,c; void main(){ float r=length(gl_PointCoord-.5)*2.; if(r>1.) discard; float big=smoothstep(5.,16.,z); float hard=smoothstep(c*1.35,c*.65,r); float fuzzy=exp(-r*r/(c*c*3.2)); float core=mix(hard,mix(hard,fuzzy,big),s); float halo=pow(1.-r,3.)*mix(.10,.42,big);
+      vec3 k=mix(vec3(1.,.90,.74),vec3(1.,.80,.56),s); gl_FragColor=vec4((k*core*mix(.78,1.,big)+vec3(1.,.50,.20)*halo)*o,1.); }` });
+  const pts = new T.Points(pg, pm); pts.frustumCulled = false; const pScene = new T.Scene(); pScene.add(pts);
+
+  /* sun: just set, beyond the north-west horizon */
+  const C = sphere(12, 122), E = new T.Vector3(1, 0, 0), Nn = new T.Vector3().crossVectors(C, E); const dir = (deg, az) => C.clone().multiplyScalar(Math.cos(deg * D2R)).addScaledVector(E, Math.sin(deg * D2R) * Math.sin(az * D2R)).addScaledVector(Nn, Math.sin(deg * D2R) * Math.cos(az * D2R)).normalize();
+  const U = { ro: { value: new T.Vector3() }, uSun: { value: dir(125, -46) }, uGlint: { value: dir(59, -37) }, uPx: { value: 1 }, uDist: { value: 1 }, uDim: { value: 1 }, tFine: { value: tFine }, tWide: { value: tWide }, tGlow: { value: glow.texture }, tNoise: { value: noise }, bF: { value: new T.Vector4(...FINE) }, bW: { value: new T.Vector4(...WIDE) }, bG: { value: new T.Vector4(...GLOW) }, uUnproj: { value: null }, uCam: { value: null } };
+  const earth = new T.Mesh(quad, new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: U, depthTest: false, depthWrite: false })); earth.frustumCulled = false; const eScene = new T.Scene(); eScene.add(earth);
+
+  /* camera: a point on the ground, a height, a tilt and a heading */
+  const FOV = 40, cam = new T.PerspectiveCamera(FOV, 1, .001, 10); let VW = 1, VH = 1, dpr = 1;
+  const wide = () => phone.matches ? { lat: 11.5, lng: 122.5, d: .57, turn: 0, lean: 1 } : { lat: 11.5, lng: 122.4, d: .375, turn: 0, lean: 1 };
+  const goal = { ...wide(), ox: 0, oy: 0 }, now = { ...goal }, KEYS = Object.keys(goal), MIN_D = .02, MAX_D = .8;
+  const tiltAt = (d, lean) => { const far = phone.matches ? 45 : 50, u = Math.min(1, Math.max(0, Math.log(d / .035) / Math.log(.36 / .035))); return (5 + (far - 5) * u * u * (3 - 2 * u)) * lean * D2R; };
+  const F = new T.Vector3(), e1 = new T.Vector3(), n1 = new T.Vector3(), fw = new T.Vector3();
+  function aim(s) {
+    sphere(s.lat, s.lng, F); e1.set(F.z, 0, -F.x).normalize(); n1.crossVectors(F, e1); const a = s.turn * D2R; fw.copy(n1).multiplyScalar(Math.cos(a)).addScaledVector(e1, Math.sin(a)); const t = tiltAt(s.d, s.lean);
+    cam.position.copy(F).multiplyScalar(1 + s.d * Math.cos(t)).addScaledVector(fw, -s.d * Math.sin(t)); cam.up.copy(fw).multiplyScalar(Math.cos(t)).addScaledVector(F, Math.sin(t)); cam.lookAt(F);
+    cam.setViewOffset(VW, VH, s.ox, s.oy, VW, VH); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  }
+  const pxAng = () => 2 * Math.tan(FOV * D2R / 2) / VH; // radians per CSS pixel
+  frameUp = () => {
+    const ph = phone.matches, open = isOpen(), sh = document.body.classList.contains('sheet');
+    goal.ox = open && !ph ? 208 : 0; goal.oy = ph ? (open || sh ? VH * .27 : 34) : 34; wake();
+  };
+  home = hard => { Object.assign(goal, wide()); frameUp(); if (hard) Object.assign(now, goal); wake(); };
+  const clampGoal = () => { goal.d = Math.min(MAX_D, Math.max(MIN_D, goal.d)); goal.lat = Math.min(21.5, Math.max(3.5, goal.lat)); goal.lng = Math.min(130, Math.max(115, goal.lng)); goal.lean = Math.min(1.35, Math.max(0, goal.lean)); };
+  flyTo = (e, fromList) => { if (phone.matches || fromList) { goal.lat = e.gLat; goal.lng = e.gLng; goal.d = Math.min(goal.d, .13); } clampGoal(); wake(); };
+  const ray = new T.Raycaster(), ball = new T.Sphere(new T.Vector3(), 1), hit = new T.Vector3(), ndc = new T.Vector2();
+  const groundAt = (x, y) => { ray.setFromCamera(ndc.set(x / VW * 2 - 1, 1 - y / VH * 2), cam); const p = ray.ray.intersectSphere(ball, hit); return p && { lat: Math.asin(p.y) / D2R, lng: Math.atan2(p.x, p.z) / D2R + LNG0 }; };
+  zoomBy = (k, x, y) => { const old = goal.d; goal.d *= k; clampGoal(); const g = x != null && groundAt(x, y), f = 1 - goal.d / old; if (g && f > 0) { goal.lat += (g.lat - goal.lat) * f; goal.lng += (g.lng - goal.lng) * f; } clampGoal(); wake(); };
+  const pan = (dx, dy) => { const a = goal.turn * D2R, k = goal.d * pxAng() / D2R, X = -dx * k, Y = dy * k / Math.max(.45, Math.cos(tiltAt(goal.d, goal.lean))); goal.lat += Y * Math.cos(a) - X * Math.sin(a); goal.lng += (Y * Math.sin(a) + X * Math.cos(a)) / Math.cos(goal.lat * D2R); clampGoal(); };
+
+  /* what is under a point on screen */
+  const pv = new T.Vector3();
+  function project() { for (const e of vis) { e.up = e.v.dot(cam.position) > 1.004; if (!e.up) continue; pv.copy(e.v).project(cam); e.sx = (pv.x + 1) / 2 * VW; e.sy = (1 - pv.y) / 2 * VH; } }
+  const spacing = () => 1.9 * KM / (now.d * pxAng());
+  const single = () => spacing() > 10;
+  const generic = /Philippine Islands|Philippines$|Region$/i;
+  function group(x, y, r) {
+    const hits = []; for (const e of vis) if (e.up) { const d = Math.hypot(e.sx - x, e.sy - y); if (d <= r) hits.push([d, e]); } if (!hits.length) return null; hits.sort((a, b) => a[0] - b[0]);
+    const list = single() ? [hits[0][1]] : hits.map(h => h[1]); return named(list);
+  }
+  const nick = e => generic.test(e.place || '') ? e.place.split(',')[0] : single() ? e.place : (e.place || '').split(', ').pop(); // from orbit a barangay reads as its town
+  function named(list) {
+    const c = new Map(); for (const e of list) if (e.place) c.set(nick(e), (c.get(nick(e)) || 0) + (e.located === 'point' ? .01 : 1)); const top = [...c].sort((a, b) => b[1] - a[1])[0], place = top ? top[0] : 'this spot';
+    return { list, place, share: top ? list.filter(e => nick(e) === place).length / list.length : 1, label: list.length === 1 ? place : c.size > 1 ? `${place} and nearby` : place, ids: new Set(list.map(e => e.id)) };
+  }
+  function openGroup(g) { openDrawer('map', { label: g.label, ids: g.ids }, cv); if (g.list.length === 1) select(g.list[0]); else if (phone.matches || now.d > .2) { const m = g.list[0]; goal.lat = m.gLat; goal.lng = m.gLng; clampGoal(); } wake(); }
+
+  /* names */
+  const box = $('names'), pool = new Map(), seas = [['Taiwan', 23.6, 121], ['Borneo', 3.6, 115.6], ['West Philippine Sea', 13.6, 116.6], ['Philippine Sea', 15.2, 127.2], ['Celebes Sea', 4.2, 122.6], ['Sulu Sea', 8.4, 120.2]].map(([t, a, o]) => { const s = el('div', 'name sea', t); s.v = sphere(a, o); box.prepend(s); return s; });
+  const measure = document.createElement('canvas').getContext('2d');
+  function names() {
+    const ph = phone.matches, taken = [], used = new Set(), top = ph ? 118 : 96, bot = VH - (ph ? isOpen() ? VH * .62 : 214 : 172), right = VW - (isOpen() && !ph ? 416 : 0) - 8, R = ph ? 20 : 17, max = ph ? 7 : 15;
+    const free = b => b[0] > 8 && b[2] < right && b[1] > top && b[3] < bot && !(b[2] > right - (ph ? 50 : 70) && b[3] > bot - (ph ? 100 : 110)) && !(b[0] < Math.min(560, VW * .5) && b[1] < 128 && !ph) && taken.every(t => b[2] < t[0] || b[0] > t[2] || b[3] < t[1] || b[1] > t[3]);
+    if (S.sel && S.sel.v && vis.includes(S.sel)) taken.push([S.sel.sx - 26, S.sel.sy - 26, S.sel.sx + 26, S.sel.sy + 26]);
+    const cand = []; for (const c of cells.values()) { let k = 0, f = null; for (const e of c) if (passes(e)) { k++; f = f || e; } if (!k || !f.up) continue; pv.copy(c.v).project(cam); c.sx = (pv.x + 1) / 2 * VW; c.sy = (1 - pv.y) / 2 * VH; if (c.sx < 0 || c.sy < 0 || c.sx > VW || c.sy > VH) continue; if (generic.test(f.place || '')) { if (!single() || k > 1) continue; } cand.push([k - (f.located === 'point' ? .5 : 0), f, c]); }
+    cand.sort((a, b) => b[0] - a[0]); const big = cand.slice(0, 16).filter(c => c[0] > 3).map(c => c[2]), eaten = new Set(), said = new Set(), one = single(), fs = ph ? 12.5 : 13; measure.font = `${fs}px B612, "Segoe UI", sans-serif`;
+    for (const [, f, c] of cand) {
+      if (used.size >= max) break; if (eaten.has(f.id)) continue;
+      const list = one ? c.filter(e => passes(e)) : vis.filter(e => e.up && !eaten.has(e.id) && Math.hypot(e.sx - c.sx, e.sy - c.sy) <= R); const g = named(list);
+      if (!list.length) continue; const text = one && list.length === 1 && /^M\d/.test(f.severity || '') ? f.severity : (one ? f.place : g.place + (g.share < .7 ? ' area' : '')) || ''; if (!text || (said.has(text) && !/^M\d/.test(text))) continue;
+      const w = measure.measureText(text + (list.length > 1 ? '  ' + list.length : '')).width + 14, off = 9 + 9 * Math.min(1, Math.log(list.length + 1) / 3.7), spots = [[off, -12], [-off - w, -12], [-w / 2, off + 1], [-w / 2, -off - 25]];
+      const s = spots.map(([x, y]) => [c.sx + x, c.sy + y, c.sx + x + w, c.sy + y + 24]).find(b => free(b) && big.every(o => o === c || o.sx < b[0] - 3 || o.sx > b[2] + 3 || o.sy < b[1] || o.sy > b[3])); for (const e of list) eaten.add(e.id); if (!s) continue; said.add(text); taken.push([s[0] - 3, s[1] - 2, s[2] + 3, s[3] + 2]);
+      let b = pool.get(f.cell); if (!b) { b = el('button', 'name'); b.append(el('span'), el('b')); pool.set(f.cell, b); box.append(b); }
+      b.firstChild.textContent = text; b.lastChild.textContent = list.length > 1 ? list.length : ''; b.setAttribute('aria-label', `${g.label}, ${plural(list.length)}`); b.onclick = () => openGroup(named(list)); b.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`; b.hidden = false; used.add(f.cell);
+    }
+    for (const [k, b] of pool) if (!used.has(k) && b !== document.activeElement) { b.remove(); pool.delete(k); }
+    for (const s of seas) { pv.copy(s.v).project(cam); const x = (pv.x + 1) / 2 * VW, y = (1 - pv.y) / 2 * VH, w = measure.measureText(s.textContent).width, b = [x - w / 2 - 4, y - 12, x + w / 2 + 4, y + 12]; const ok = now.d > .16 && s.v.dot(cam.position) > 1.02 && free(b); s.hidden = !ok; if (ok) s.style.transform = `translate(${b[0].toFixed(1)}px,${b[1].toFixed(1)}px)`; }
+    box.classList.toggle('near', one); $('sharp').hidden = !one; $('pools').hidden = one;
+    const m = $('mark'), e = S.sel; m.hidden = !(e && e.up && e.v); if (!m.hidden) { m.className = e.located === 'point' ? '' : 'about'; m.style.transform = `translate(${e.sx.toFixed(1)}px,${e.sy.toFixed(1)}px)`; }
+  }
+
+  /* draw only when something changed */
+  let raf = 0, last = 0, stale = true;
+  function frame(ts) {
+    raf = 0; const dt = Math.min(.05, (ts - last) / 1000 || .016); last = ts; let busy = false; const k = calm.matches ? 1 : 1 - Math.exp(-dt * 7);
+    for (const p of KEYS) { const g = goal[p], v = now[p], eps = p === 'd' ? v * .0008 : p[0] === 'o' ? .3 : .0008 * (now.d * 20 + .1); if (Math.abs(g - v) > eps) { now[p] = p === 'd' ? v * Math.pow(g / v, k) : v + (g - v) * k; busy = true; } else now[p] = g; }
+    const kl = calm.matches ? 1 : 1 - Math.exp(-dt * 11); let moved = false;
+    for (let i = 0; i < n; i++) if (on[i] !== want[i]) { const d = want[i] - on[i]; on[i] = Math.abs(d) < .02 ? want[i] : on[i] + d * kl; moved = true; }
+    if (moved || stale) { stale = false; aOn.needsUpdate = pOn.needsUpdate = true; gl.setRenderTarget(glow); gl.setClearColor(0, 0); gl.clear(); draw(splat, glow, sg); busy = busy || moved; }
+    aim(now); U.ro.value.copy(cam.position); U.uUnproj.value = cam.projectionMatrixInverse; U.uCam.value = cam.matrixWorld; U.uPx.value = pxAng() / dpr; U.uDist.value = now.d; pm.uniforms.eye.value.copy(cam.position); pm.uniforms.uPx.value = pxAng() / dpr; pm.uniforms.dpr.value = dpr;
+    gl.render(eScene, ortho); gl.render(pScene, cam); project(); names();
+    const w = wide(); $('reset').hidden = Math.abs(goal.lat - w.lat) + Math.abs(goal.lng - w.lng) + Math.abs(goal.turn) + Math.abs(Math.log(goal.d / w.d)) + Math.abs(goal.lean - 1) < .05;
+    if (busy) wake();
+  }
+  wake = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  lights = () => { want.fill(0); for (const e of vis) want[e.i] = 1; wake(); };
+  function size() { VW = innerWidth; VH = innerHeight; dpr = Math.min(phone.matches ? 2 : 1.75, devicePixelRatio || 1); gl.setPixelRatio(dpr); gl.setSize(VW, VH, false); cam.aspect = VW / VH; document.body.style.setProperty('--deckh', $('deck').offsetHeight + 20 + 'px'); frameUp(); }
+  addEventListener('resize', size); size(); if (document.fonts) document.fonts.ready.then(size); Object.assign(now, goal);
+
+  /* hands */
+  const ptr = new Map(); let gest = null;
+  const hover = ev => { const t = $('tip'); if (ev.pointerType !== 'mouse' || ptr.size) { t.hidden = true; return; } const g = group(ev.clientX, ev.clientY, single() ? 14 : 16); cv.style.cursor = g ? 'pointer' : ''; t.hidden = !g; if (!g) return;
+    t.textContent = ''; t.append(g.list.length === 1 ? g.list[0].head.slice(0, 120) : g.label, el('span', '', g.list.length === 1 ? `${fDay(g.list[0].t)}, ${fTime(g.list[0].t)}` : `${plural(g.list.length)}, newest ${fDay(g.list[0].t > g.list[1].t ? Math.max(...g.list.map(e => e.t)) : Math.max(...g.list.map(e => e.t)))}`));
+    const w = t.offsetWidth, h = t.offsetHeight; t.style.transform = `translate(${Math.min(VW - w - 8, ev.clientX + 16)}px,${Math.min(VH - h - 8, ev.clientY + 16)}px)`; };
+  cv.onpointerdown = ev => { $('how').open = false; cv.setPointerCapture(ev.pointerId); ptr.set(ev.pointerId, [ev.clientX, ev.clientY]); gest = { x: ev.clientX, y: ev.clientY, moved: ptr.size > 1, spin: ev.button === 2 || ev.shiftKey || ev.ctrlKey }; $('tip').hidden = true; };
+  cv.onpointermove = ev => {
+    const p = ptr.get(ev.pointerId); if (!p) return hover(ev); const x = ev.clientX, y = ev.clientY, dx = x - p[0], dy = y - p[1];
+    if (ptr.size === 2) { const o = [...ptr].find(([id]) => id !== ev.pointerId)[1], a0 = Math.atan2(p[1] - o[1], p[0] - o[0]), a1 = Math.atan2(y - o[1], x - o[0]), l0 = Math.hypot(p[0] - o[0], p[1] - o[1]), l1 = Math.hypot(x - o[0], y - o[1]); goal.d *= l0 / Math.max(1, l1); let da = (a1 - a0) / D2R; if (da > 180) da -= 360; if (da < -180) da += 360; goal.turn -= da; pan(dx / 2, dy / 2); }
+    else { if (!gest.moved && Math.hypot(x - gest.x, y - gest.y) < 5) return; if (!gest.moved) { gest.moved = true; cv.classList.add('dragging'); } if (gest.spin) { goal.turn += dx * .25; goal.lean += dy * -.004; clampGoal(); } else pan(dx, dy); }
+    p[0] = x; p[1] = y; wake();
+  };
+  const lift = ev => { ptr.delete(ev.pointerId); cv.classList.remove('dragging'); if (ev.type === 'pointerup' && gest && !gest.moved && !ptr.size) { const g = group(ev.clientX, ev.clientY, ev.pointerType === 'touch' ? 24 : 16); if (g) openGroup(g); else if (S.sel) select(null); } };
+  cv.onpointerup = lift; cv.onpointercancel = lift; cv.onpointerleave = () => $('tip').hidden = true; cv.oncontextmenu = ev => ev.preventDefault();
+  cv.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(Math.exp(Math.max(-90, Math.min(90, ev.deltaY * (ev.deltaMode ? 30 : 1))) * .0022), ev.clientX, ev.clientY); }, { passive: false });
+  cv.ondblclick = ev => zoomBy(.5, ev.clientX, ev.clientY);
+  cv.onkeydown = ev => { const a = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 90], ArrowDown: [0, -90] }[ev.key]; if (a) { ev.shiftKey ? goal.turn += a[0] / 9 : pan(...a); } else if (ev.key === '+' || ev.key === '=') zoomBy(.7); else if (ev.key === '-') zoomBy(1 / .7); else if (ev.key === '0') home(); else return; ev.preventDefault(); wake(); };
+  $('zin').onclick = () => zoomBy(.58); $('zout').onclick = () => zoomBy(1 / .58); $('reset').onclick = () => home();
+  cv.addEventListener('webglcontextlost', ev => { ev.preventDefault(); cancelAnimationFrame(raf); wake = () => {}; grounded(); });
+  window.__orbit = { goal, now, group, openGroup, zoomBy, single, PLACED };
+  console.assert(PLACED.every(e => Math.hypot(e.x - e.lng * 111.32 * Math.cos(e.lat * D2R), e.y - e.lat * 110.57) < 25), 'a light was fanned more than 25 km from its place');
+}
+function grounded() { document.body.classList.add('nogl', 'open'); $('view').hidden = $('names').hidden = true; $('dark').hidden = true; S.tab = 'map'; paintList(); }
+
+place(); drawScale(); document.fonts && document.fonts.ready.then(() => { drawScale(); wake(); });
+try { if (/nogl/.test(location.hash)) throw Error('asked for the list only'); orbit(); } catch (err) { console.warn('Orbit view off:', err); grounded(); }
+apply();
+</script>
+</body>
+</html>

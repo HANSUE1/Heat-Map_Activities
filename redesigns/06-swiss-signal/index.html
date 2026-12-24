@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Event Heat Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#e30613; --ink:#000; --mute:#5c5c5c; --line:#d9d9d9; --paper:#fff;
+  --col:calc(100vw/12); --pad:12px;
+  --s:13px; --m:20px; --l:36px;                      /* three working sizes … */
+  --xl:min(calc(var(--col)*3.24),46vh);              /* … and one enormous one */
+  --quick:200ms cubic-bezier(.7,0,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+html,body{height:100%;overflow:hidden;background:var(--paper);color:var(--ink)}
+body{font:400 var(--s)/18px Archivo,"Helvetica Neue",Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.006em;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit;background:none;border:0;text-align:left;border-radius:0}
+button{cursor:pointer}
+ol,ul{list-style:none}
+b,h1,h2,h3{font-weight:700;font-size:inherit}
+h2{font-size:var(--m);line-height:22px;letter-spacing:-.01em}
+:focus{outline:0}
+:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.word{color:var(--red);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;padding:3px 0}
+.word:hover{background:var(--red);color:#fff;text-decoration:none}
+
+/* ---- the sheet: twelve columns, seven for words, five for the map ---- */
+#sheet{height:100%;display:grid;grid-template:36px auto auto minmax(0,1fr)/repeat(12,minmax(0,1fr))}
+#head,#top,#filters,#list{grid-column:1/8}
+#map{grid-column:8/13;grid-row:1/5;position:relative;border-left:2px solid var(--ink);overflow:hidden;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(var(--col) - 1px),#ededed calc(var(--col) - 1px) var(--col)),
+             repeating-linear-gradient(0deg,transparent 0 calc(var(--col) - 1px),#ededed calc(var(--col) - 1px) var(--col))}
+
+#head{display:grid;grid-template-columns:repeat(7,1fr);align-items:center;border-bottom:2px solid var(--ink)}
+#head>*{padding-left:var(--pad)}
+#head h1{grid-column:1/3}
+#head p:nth-of-type(1){grid-column:3/6}
+#head p:nth-of-type(2){grid-column:6/8}
+
+/* ---- the number ---- */
+#top{position:relative;border-bottom:2px solid var(--ink)}
+#count{display:grid;grid-template-columns:repeat(7,1fr);height:calc(var(--xl)*.645);overflow:hidden}
+#digits{grid-column:1/6;display:flex;font-size:var(--xl);font-weight:700;line-height:1;margin-left:-.043em;overflow:hidden;user-select:none}
+.reel{width:.556em;height:1em;margin-top:-.118em;flex:none;overflow:visible;transition:width var(--quick)}
+.reel.off{width:0;overflow:hidden}
+.reel i{display:block;font-style:normal;height:1em}
+.reel div{transition:transform 320ms cubic-bezier(.7,0,.15,1)}
+#says{grid-column:6/8;padding:10px var(--pad) 10px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;border-left:1px solid var(--line);background:#fff;overflow:auto}
+#says ul{width:100%}
+#says li{border-top:1px solid var(--line);padding:3px 0}
+#says .acts{margin-top:auto;display:flex;flex-wrap:wrap;gap:4px 16px}
+
+/* ---- one report, set in the number's place ---- */
+#report{display:grid;grid-template:minmax(0,1fr)/repeat(7,1fr);height:max(calc(var(--xl)*.645),236px);animation:wipe 220ms cubic-bezier(.7,0,.2,1)}
+#report .say{grid-column:1/6;padding:10px var(--pad);min-width:0;overflow:auto}
+#report h2{font-size:var(--l);line-height:37px;letter-spacing:-.022em;overflow-wrap:anywhere;text-wrap:balance}
+#report h2.long{font-size:var(--m);line-height:24px;letter-spacing:-.01em;text-wrap:pretty}
+#report .body{margin-top:10px;max-width:80ch;overflow-wrap:anywhere}
+#report .side{grid-column:6/8;border-left:1px solid var(--line);display:grid;grid-template:44px minmax(0,1fr)/1fr 1fr}
+#report dl{padding:0 var(--pad);grid-area:2/1/3/3;overflow:auto}
+#report dl div{display:grid;grid-template-columns:54px 1fr;padding:4px 0;border-bottom:1px solid var(--line)}
+#report dl div:last-child{border:0}
+#report dt{color:var(--mute)}
+#report dd{font-weight:600;overflow-wrap:anywhere}
+#report dd small{display:block;font-size:inherit;font-weight:400}
+#report .shut{grid-area:1/2;padding:0 var(--pad);font-weight:700;border-bottom:1px solid var(--ink)}
+#report .shut:hover{background:var(--ink);color:#fff}
+#report .go{grid-area:1/1;display:flex;align-items:center;padding:0 var(--pad);background:var(--red);color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+#report:focus{outline:0}
+#report .go:hover{background:var(--ink)}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes drop{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+
+/* ---- the index ---- */
+#filters{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:auto 1fr;border-bottom:2px solid var(--ink)}
+#filters fieldset{border:0;min-width:0;padding:8px 0 0}
+#filters legend{float:left;width:100%;font-weight:700;padding:0 var(--pad) 4px}
+#topic{grid-column:1/4;grid-row:1/3}
+#evidence{grid-column:4/6;border-left:1px solid var(--line)!important}
+#time{grid-column:6/8;border-left:1px solid var(--line)!important}
+.opt{position:relative;clear:both;display:grid;grid-template-columns:1fr auto;width:100%;height:23px;line-height:23px;padding:0 var(--pad)}
+#topic .opt{grid-template-columns:24px 1fr auto}
+.opt::before{content:"";position:absolute;left:var(--pad);right:var(--pad);bottom:0;height:1px;background:var(--line)}
+/* the rule under each line is its bar: black part = share of what is shown */
+.opt::after{content:"";position:absolute;left:var(--pad);right:var(--pad);bottom:0;height:2px;background:var(--ink);transform:scaleX(var(--w,0));transform-origin:0 0;transition:transform var(--quick)}
+.opt:hover{background:#ededed}
+.opt[aria-pressed=true]{background:var(--red);color:#fff;font-weight:700}
+.opt[aria-pressed=true]::before{opacity:0}
+.opt[aria-pressed=true]::after{background:#fff}
+.opt.all[aria-pressed=true]{background:none;color:var(--ink)}
+.opt.all[aria-pressed=true]::after{background:var(--ink)}
+.opt.all[aria-pressed=true]:hover{background:#ededed}
+#days{clear:both;display:flex;align-items:flex-end;gap:2px;height:58px;margin:9px var(--pad) 0;border-bottom:1px solid var(--ink)}
+#days i{flex:1;height:100%;background:var(--ink);transform:scaleY(var(--h,0));transform-origin:0 100%;transition:transform var(--quick)}
+#days i.out{background:#c4c4c4}#days i:last-child{background:var(--red)}
+#span{display:flex;justify-content:space-between;margin:2px var(--pad) 0;color:var(--mute)}
+.opt.none:not([aria-pressed=true]){color:var(--mute)}
+#find{grid-column:4/8;align-self:end;display:flex;border-left:1px solid var(--line);border-top:1px solid var(--ink);height:46px;position:relative}
+#find input{flex:1;min-width:0;font-size:var(--m);padding:0 var(--pad);appearance:none}
+#find input::placeholder{color:var(--mute);opacity:1}
+#find input::-webkit-search-cancel-button{display:none}
+#find button{padding:0 var(--pad);font-weight:700;color:var(--red)}
+
+/* ---- the timetable ---- */
+#list{display:flex;flex-direction:column;min-height:0}
+#tabs{display:grid;grid-template-columns:repeat(7,1fr);flex:none;border-bottom:1px solid var(--ink)}
+#tabs button{height:34px;padding:0 var(--pad);display:flex;gap:10px;align-items:center;color:var(--mute);white-space:nowrap}
+#tabs button:first-child{grid-column:1/4}#tabs button:last-child{grid-column:4/8;border-left:1px solid var(--line)}
+#tabs button:hover{color:var(--ink);background:#ededed}
+#tabs button[aria-selected=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -5px var(--red)}
+.row,#cols{display:grid;grid-template-columns:repeat(7,1fr);width:100%;line-height:26px}
+#cols{flex:none;color:var(--mute);border-bottom:1px solid var(--line);padding-right:var(--sb,0)}
+.row>*,#cols>*{padding-left:var(--pad);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.when{display:grid;grid-template-columns:51px 41px 1fr}
+.what{grid-column:3/7;padding-right:var(--pad)}
+.row .what{font-weight:500}
+.who{padding-right:8px}
+.row{height:26px;border-bottom:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:26px}
+.row:hover{background:#ededed}
+.row[aria-current=true]{background:var(--red);color:#fff}
+.day{border-top:1px solid var(--ink);margin-top:-1px}
+.day .d{font-weight:700}
+.row .d.dup{opacity:0}
+#rows{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin;scrollbar-color:#000 #fff}
+#rows ol.new{animation:drop 220ms cubic-bezier(.7,0,.2,1)}
+#none{padding:14px var(--pad);max-width:560px}
+#none p{margin:6px 0 10px}
+#none button{display:flex;justify-content:space-between;width:100%;border-top:1px solid var(--ink);padding:8px 0}
+#none button:hover{background:var(--red);color:#fff}
+#none button span:last-child{font-weight:700}
+
+/* ---- the map ---- */
+#map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#map canvas.hit{cursor:pointer}#map canvas.drag{cursor:grabbing}
+#map canvas:focus-visible{outline-offset:-4px}
+#key{position:absolute;left:0;top:0;width:calc(var(--col)*1.5);padding:9px var(--pad);pointer-events:none;background:#fff}
+#key .sizes{display:flex;align-items:flex-end;gap:12px;margin:0 0 8px}
+#key .sizes span{display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:700}
+#key .sizes i{display:block;background:var(--ink);border-radius:50%}
+#key p+p{margin-top:8px}
+#key .r{color:var(--red);font-weight:700}
+#zoom{position:absolute;right:0;top:0;width:var(--col);background:#fff;border-left:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+#zoom button{display:block;width:100%;height:36px;padding:0 var(--pad);font-weight:700}
+#zoom button+button{border-top:1px solid var(--line)}
+#zoom button:hover:not(:disabled){background:var(--ink);color:#fff}
+#zoom button:disabled{color:#767676;font-weight:400;cursor:default}
+#tip{position:absolute;left:0;top:0;background:var(--ink);color:#fff;padding:5px 9px 6px;pointer-events:none;max-width:240px}
+#tip b{display:block}
+#blank{position:absolute;left:0;bottom:0;width:calc(var(--col)*2);padding:var(--pad);background:#fff;border-top:2px solid var(--ink);border-right:1px solid var(--ink)}
+#blank p{margin:6px 0 8px}
+#nav{display:none}
+
+@media (max-width:1300px){.row .who,#cols .who{display:none}.row,#cols{grid-template-columns:118px 112px 1fr}.row .what,#cols .what{grid-column:3}.row>*,#cols>*{padding-left:8px}#head p:nth-of-type(1){display:none}#head p:nth-of-type(2){grid-column:4/8}}
+@media (max-height:760px){:root{--xl:min(calc(var(--col)*3.24),38vh)}}
+
+/* ---- phone: one number on top, one thing below it, three words at the bottom ---- */
+@media (max-width:820px){
+  :root{--col:25vw;--pad:14px;--s:15px;--l:30px;--xl:min(43vw,24vh)}
+  body{line-height:20px}
+  #sheet{height:100dvh;grid-template:44px auto minmax(0,1fr) calc(56px + env(safe-area-inset-bottom))/minmax(0,1fr)}
+  #head,#top,#filters,#list,#map,#nav{grid-column:1}
+  #head{grid-template-columns:auto 1fr;grid-row:1}
+  #head h1{grid-column:1}#head p:nth-of-type(2){grid-column:2;text-align:right;padding-right:var(--pad)}
+  #top{grid-row:2}
+  #map,#filters,#list{grid-row:3;display:none}
+  [data-tab=map] #map{display:block;border:0}[data-tab=list] #list{display:flex}[data-tab=filter] #filters{display:flex;flex-direction:column;overflow:auto;border:0}
+  #count{grid-template-columns:auto 1fr;height:calc(var(--xl)*.66)}
+  #digits{grid-column:1;max-width:100%}
+  #says{grid-column:2;padding:6px 10px 6px;gap:2px;overflow:hidden;font-size:14px;line-height:18px}
+  #says h2{font-size:15px;line-height:17px}
+  #says ul{overflow:hidden}
+  #says li{border:0;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #says .acts{gap:0 14px;flex-wrap:nowrap}#says .word{min-height:40px;padding:0;white-space:nowrap}
+  #nav{grid-row:4;display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink);background:#fff;padding-bottom:env(safe-area-inset-bottom)}
+  #nav button{font-weight:700;font-size:17px;padding:0 var(--pad)}
+  #nav button+button{border-left:1px solid var(--line)}
+  #nav button[aria-current=true]{background:var(--ink);color:#fff}
+  #nav em{font-style:normal;color:var(--red)}#nav [aria-current=true] em{color:#fff}
+  .opt{height:44px;line-height:44px;font-size:17px}
+  #topic .opt{grid-template-columns:32px 1fr auto}
+  #filters fieldset{border-left:0!important;padding-top:16px;flex:none}#time{padding-bottom:24px!important}
+  #filters legend{font-size:var(--m)}
+  #find{order:-1;flex:none;align-self:stretch;border-left:0;border-top:0;border-bottom:1px solid var(--ink);height:56px;position:sticky;top:0;background:#fff;z-index:2}
+  #find input{font-size:18px}#find button{min-width:64px}
+  #tabs{grid-template-columns:1fr 1fr}#tabs button{height:46px;gap:8px}
+  #tabs button:first-child,#tabs button:last-child{grid-column:auto}
+  #cols{display:none}
+  .row{display:grid;grid-template-columns:76px 1fr;height:auto;min-height:64px;padding:8px 0;line-height:20px;contain-intrinsic-size:86px}
+  .row>*{padding-left:var(--pad)}
+  .row .when{grid-row:1/3;display:block;padding-right:0}.row .when span{display:block}
+  .row .when .n{color:var(--mute)}.row[aria-current=true] .when .n{color:#fff}
+  .row .what{grid-column:2;grid-row:1;padding-right:var(--pad);white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;padding-left:0;font-size:16px;overflow-wrap:anywhere}
+  .row .where{grid-column:2;grid-row:2;padding:0 var(--pad) 0 0;color:var(--mute)}
+  .row[aria-current=true] .where{color:#fff}
+  #report{position:fixed;inset:0;z-index:9;height:auto;background:#fff;display:flex;flex-direction:column;overflow:auto}
+  #report .say{padding:18px var(--pad);order:1;overflow:visible;flex:none}
+  #report h2{line-height:32px}#report h2.long{font-size:22px;line-height:27px}
+  #report .body{font-size:17px;line-height:25px}
+  #report .side{display:contents}
+  #report .shut{order:0;height:48px;flex:none;position:sticky;top:0;background:#fff;border-bottom:2px solid;font-size:17px}
+  #report dl{order:2;border-top:2px solid var(--ink);flex:1 0 auto;overflow:visible}#report dl div{padding:9px 0;grid-template-columns:76px 1fr}
+  #report .go{order:3;height:64px;flex:none;font-size:var(--m);position:sticky;bottom:0}
+  #key{width:112px;font-size:13px;line-height:16px;padding:8px 0 0 var(--pad)}
+  #zoom{width:96px}#zoom button{height:44px;white-space:nowrap;padding:0 10px}
+  #blank{width:100%;border-right:0}
+  #none button{min-height:48px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-tab="map">
+<main id="sheet">
+  <header id="head">
+    <h1>Event Heat Map</h1>
+    <p>Philippines and its waters</p>
+    <p id="snap"></p>
+  </header>
+
+  <section id="top" aria-label="What you are looking at">
+    <div id="count">
+      <div id="digits" aria-hidden="true"></div>
+      <div id="says"></div>
+    </div>
+    <article id="report" hidden tabindex="-1" aria-label="Report"></article>
+  </section>
+
+  <section id="filters" aria-label="Filters">
+    <fieldset id="topic"><legend>Topic</legend></fieldset>
+    <fieldset id="evidence"><legend>How we know</legend></fieldset>
+    <fieldset id="time"><legend>When</legend></fieldset>
+    <div id="find">
+      <input id="q" type="search" aria-label="Search title, place or outlet" placeholder="Search title, place or outlet" autocomplete="off" spellcheck="false">
+      <button id="qx" hidden>Clear</button>
+    </div>
+  </section>
+
+  <section id="list" aria-label="Reports">
+    <div id="tabs" role="tablist">
+      <button role="tab" data-pool="events"></button>
+      <button role="tab" data-pool="nationwide"></button>
+    </div>
+    <div id="cols" aria-hidden="true"><span class="when"><span>Date</span><span>Time</span><span>#</span></span><span class="where">Place</span><span class="what">Report, newest first</span><span class="who">Outlet</span></div>
+    <div id="rows"></div>
+  </section>
+
+  <section id="map" aria-label="Map">
+    <canvas tabindex="0" role="application" aria-label="Map of reports. Arrow keys move between circles, Enter opens one, plus and minus zoom, 0 shows the whole country. The same reports are in the list."></canvas>
+    <div id="key"></div>
+    <div id="zoom"><button data-z="1">Zoom in</button><button data-z="-1">Zoom out</button><button data-z="0">Reset</button></div>
+    <div id="blank" hidden></div>
+    <div id="tip" hidden></div>
+  </section>
+
+  <nav id="nav" aria-label="Views"><button data-go="map">Map</button><button data-go="list">Reports</button><button data-go="filter">Filter <em></em></button></nav>
+</main>
+<div id="live" class="sr" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script>
+(() => {
+'use strict';
+const H = window.HEATMAP, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+if (!H) { $('#says').textContent = 'The report data did not load. Keep this file next to the "shared" folder and reload.'; return; }
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const still = matchMedia('(prefers-reduced-motion:reduce)'), phone = matchMedia('(max-width:820px)');
+
+/* ---------- data ---------- */
+const utc = s => Date.parse(s.replace(' ', 'T') + 'Z'), NOW = utc(H.now), DAY = 864e5;
+const fmt = o => new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Manila', ...o});
+const fDay = fmt({day: 'numeric', month: 'short'}), fTime = fmt({hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}),
+      fFull = fmt({day: 'numeric', month: 'short', year: 'numeric'}), fSnap = fmt({day: 'numeric', month: 'short', year: 'numeric'});
+const TOPICS = Object.keys(H.topics), EV = Object.keys(H.evidence);
+const COS = Math.cos(12.5 * Math.PI / 180), STEP = .4;
+const X0 = 121.02 * COS - STEP / 2, Y0 = -14.6 - STEP / 2;   // lattice is hung on Metro Manila so the capital is one circle, not four
+const px = lng => lng * COS - X0, py = lat => -lat - Y0;
+const NAMES = {telegram: 'Telegram', facebook: 'Facebook', instagram: 'Instagram', reddit: 'Reddit', x: 'X', bluesky: 'Bluesky', emsc: 'EMSC', usgs: 'USGS', gdacs: 'GDACS', gvp: 'Smithsonian GVP'};
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const plural = (n, w = 'report') => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+for (const pool of ['events', 'nationwide']) for (const e of H[pool]) {
+  e.t = utc(e.event_time); e.fresh = NOW - e.t <= DAY;
+  if (pool === 'events') { e.x = px(e.lng); e.y = py(e.lat); }
+  e.generic = !e.place || e.title === e.place;                 // seismic feeds: title is only a region name
+  let t = e.title;
+  if (e.generic && e.title === e.place) t = [H.categories[e.category] || 'Report', e.severity].filter(Boolean).join(' ');
+  t = t.replace(/https?:\/\/\S+/g, ' ').replace(/\*\*/g, '').replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m); } catch { return m; } }).replace(/\s+/g, ' ').trim();
+  e.head = t || e.title;
+  e.spot = e.place ? e.place.replace(/, Philippines$/, '') : 'Place not named';
+  e.outlet = NAMES[e.source] || (e.evidence !== 'coded' && e.actors) || host(e.url);
+  e.hay = [e.title, e.head, e.place, e.outlet, e.detail, H.categories[e.category]].join(' ').toLowerCase();
+}
+
+/* ---------- state ---------- */
+const S = {pool: 'events', topic: new Set(), evidence: new Set(), days: 30, q: '', region: null, open: null};
+const inRegion = (e, g) => e.x >= g.x && e.x < g.x + g.w && e.y >= g.y && e.y < g.y + g.w;
+const match = (e, skip) =>
+  (skip === 'topic' || !S.topic.size || S.topic.has(e.topic)) &&
+  (skip === 'evidence' || !S.evidence.size || S.evidence.has(e.evidence)) &&
+  (skip === 'days' || S.days === 30 || NOW - e.t <= S.days * DAY) &&
+  (skip === 'q' || !S.q || S.q.split(' ').every(w => e.hay.includes(w))) &&
+  (skip === 'region' || !S.region || e.x === undefined || inRegion(e, S.region));
+const pick = skip => H[S.pool].filter(e => match(e, skip));
+const filtered = () => S.topic.size + S.evidence.size + (S.days !== 30) + !!S.q;
+let shown = [];
+
+/* ---------- the enormous number ---------- */
+const reels = [0, 1, 2].map(() => {
+  const r = el('div', 'reel'), strip = el('div');
+  for (let d = 0; d < 10; d++) strip.append(el('i', '', d));
+  r.append(strip); $('#digits').append(r); return r;
+});
+function setNumber(n) {
+  const s = String(n);
+  // reels fill from the left; unused ones close up
+  reels.forEach((r, i) => { r.classList.toggle('off', i >= s.length); if (i < s.length) r.firstChild.style.transform = `translateY(${-s[i]}em)`; });
+}
+function setSays(n) {
+  const box = $('#says'); box.textContent = '';
+  const near = S.region ? ` around ${S.region.name}` : '';
+  box.append(el('h2', '', `${n === 1 ? 'report' : 'reports'}${S.pool === 'nationwide' ? (n === 1 ? ' that names no place' : ' that name no place') : near || ' on the map'}`));
+  const ul = el('ul');
+  const say = t => ul.append(el('li', '', t));
+  say(S.days === 1 ? 'Last 24 hours' : `Last ${S.days} days`);
+  if (S.topic.size) say(TOPICS.filter(t => S.topic.has(t)).map(t => H.topics[t]).join(', '));
+  if (S.evidence.size) say(EV.filter(t => S.evidence.has(t)).map(t => H.evidence[t]).join(', '));
+  if (S.q) say(`With the words “${S.q}”`);
+  if (!phone.matches && S.pool === 'events' && n) say(`${shown.filter(e => e.located !== 'point').length} at an approximate place`);
+  if (!(phone.matches && S.region)) box.append(ul);   // no room beside three digits
+  const acts = el('div', 'acts');
+  const act = (t, f) => { const b = el('button', 'word', t); b.onclick = f; acts.append(b); };
+  if (S.region) {
+    if (phone.matches) act('Read', () => go('list')); else if (view.level < MAXL) act('Zoom in here', zoomRegion);
+    act(phone.matches ? 'Back' : 'Show all', () => { S.region = null; update(); });
+  } else if (filtered()) act('Clear filters', clearAll);
+  if (acts.children.length) box.append(acts);
+}
+
+/* ---------- index ---------- */
+function makeOpt(box, key, val, label, num) {
+  const b = el('button', 'opt' + (val === null ? ' all' : '')); b.dataset.k = key; b.dataset.v = val ?? '';
+  if (key === 'topic') b.append(el('span', '', num ?? ''));
+  b.append(el('span', '', label), el('span', 'c'));
+  b.onclick = () => {
+    if (key === 'days') S.days = val;
+    else if (val === null) S[key].clear();
+    else S[key].has(val) ? S[key].delete(val) : S[key].add(val);
+    if (S[key].size === (key === 'topic' ? TOPICS : EV).length) S[key].clear();
+    update();
+  };
+  $(box).append(b);
+}
+makeOpt('#topic', 'topic', null, 'All topics');
+TOPICS.forEach((t, i) => makeOpt('#topic', 'topic', t, H.topics[t], i + 1));
+makeOpt('#evidence', 'evidence', null, 'Every kind');
+EV.forEach(t => makeOpt('#evidence', 'evidence', t, H.evidence[t]));
+[[1, 'Last 24 hours'], [7, 'Last 7 days'], [30, 'Last 30 days']].forEach(([d, l]) => makeOpt('#time', 'days', d, l));
+const bars = el('div'), spanLine = el('div'); bars.id = 'days'; spanLine.id = 'span'; bars.setAttribute('role', 'img');
+for (let i = 0; i < 30; i++) bars.append(el('i'));
+spanLine.append(el('span', '', fDay.format(NOW - 29.5 * DAY)), el('span', '', fDay.format(NOW)));
+$('#time').append(bars, spanLine);
+function setDays() {
+  const n = Array(30).fill(0); for (const e of pick('days')) n[29 - Math.max(0, Math.min(29, Math.floor((NOW - e.t) / DAY)))]++;
+  const max = Math.max(...n, 1);
+  [...bars.children].forEach((b, i) => { b.style.setProperty('--h', n[i] / max); b.classList.toggle('out', i < 30 - S.days); b.title = `${fDay.format(NOW - (29 - i) * DAY)}: ${plural(n[i])}`; });
+  bars.setAttribute('aria-label', `Reports per day over 30 days, busiest day ${max}`);
+}
+function setIndex() {
+  setDays();
+  for (const key of ['topic', 'evidence', 'days']) {
+    const pool = pick(key), n = {};
+    for (const e of pool) if (key === 'days') [1, 7, 30].forEach(d => { if (NOW - e.t <= d * DAY || d === 30) n[d] = (n[d] || 0) + 1; }); else n[e[key]] = (n[e[key]] || 0) + 1;
+    for (const b of $$(`.opt[data-k=${key}]`)) {
+      const v = b.dataset.v, c = v === '' ? pool.length : n[v] || 0;
+      b.lastChild.textContent = c;
+      b.classList.toggle('none', !c);
+      b.style.setProperty('--w', pool.length ? c / pool.length : 0);
+      b.setAttribute('aria-pressed', key === 'days' ? S.days === +v : v === '' ? !S[key].size : S[key].has(v));
+    }
+  }
+  // 30 days is everything there is, so it is a rest state, not a filter
+  $('.opt[data-v="30"]').classList.add('all');
+}
+
+/* ---------- timetable ---------- */
+const rows = $('#rows');
+function setList() {
+  rows.textContent = ''; rows.scrollTop = 0;
+  if (!shown.length) return rows.append(emptyState());
+  const ol = el('ol', 'new'); let last = '';
+  shown.forEach((e, i) => {
+    const li = el('li'), b = el('button', 'row'), day = fDay.format(e.t);
+    b.dataset.id = e.id; b.tabIndex = i ? -1 : 0;
+    const when = el('span', 'when'), d = el('span', 'd', day);
+    if (day !== last) b.classList.add('day'); else if (!phone.matches) d.classList.add('dup');
+    last = day;
+    const num = el('span', 'n', phone.matches ? '' : TOPICS.indexOf(e.topic) + 1); num.title = H.topics[e.topic];
+    when.append(d, el('span', '', fTime.format(e.t)), num);
+    b.append(when, el('span', 'where', phone.matches ? `${e.spot}, ${e.outlet}` : e.spot), el('span', 'what', e.head), el('span', 'who', e.outlet));
+    if (phone.matches) b.querySelector('.who').remove();
+    li.append(b); ol.append(li);
+  });
+  rows.append(ol);
+  $('#cols').style.setProperty('--sb', rows.offsetWidth - rows.clientWidth + 'px');
+}
+function emptyState() {
+  const box = el('div'); box.id = 'none';
+  box.append(el('h2', '', 'Nothing matches'), el('p', '', 'No report fits all of these at once. Drop one to see more.'));
+  const offer = (t, n, f) => { if (!n) return; const b = el('button'); b.append(el('span', '', t), el('span', '', plural(n))); b.onclick = f; box.append(b); };
+  const drop = (skip, t, f) => offer(t, pick(skip).length, () => { f(); update(); });
+  if (S.q) drop('q', `Without the words “${S.q}”`, () => { S.q = ''; });
+  if (S.topic.size) drop('topic', 'In all topics', () => S.topic.clear());
+  if (S.evidence.size) drop('evidence', 'From every kind of source', () => S.evidence.clear());
+  if (S.days !== 30) drop('days', 'Over the last 30 days', () => { S.days = 30; });
+  if (S.region) drop('region', 'Anywhere on the map', () => { S.region = null; });
+  const other = S.pool === 'events' ? 'nationwide' : 'events';
+  offer(other === 'nationwide' ? 'Reports that name no place' : 'Reports on the map', H[other].filter(e => match(e)).length, () => setPool(other));
+  offer('Clear everything', H[S.pool].length, clearAll);
+  return box;
+}
+rows.addEventListener('click', ev => { const b = ev.target.closest('.row'); if (b) openReport(+b.dataset.id); });
+rows.addEventListener('keydown', ev => {
+  const b = ev.target.closest('.row'), dir = {ArrowDown: 1, ArrowUp: -1}[ev.key];
+  if (!b || !dir) return;
+  ev.preventDefault();
+  const next = (dir > 0 ? b.parentNode.nextSibling : b.parentNode.previousSibling)?.firstChild;
+  if (next) { b.tabIndex = -1; next.tabIndex = 0; next.focus(); if (S.open !== null && !phone.matches) openReport(+next.dataset.id); }
+});
+
+/* ---------- one report ---------- */
+const byId = new Map([...H.events, ...H.nationwide].map(e => [e.id, e]));
+const TRUST = {official: 'Agency or instrument', headline: 'As the outlet wrote it', coded: 'Not verified', social: 'Not verified'};
+let returnTo = null;
+function openReport(id) {
+  const e = byId.get(id); if (!e) return;
+  S.open = id;
+  if (!$('#report').contains(document.activeElement)) returnTo = document.activeElement;
+  const box = $('#report'); box.textContent = '';
+  const say = el('div', 'say'), h = el('h2', e.head.length > 75 ? 'long' : '', e.head);
+  say.append(h); if (e.detail) say.append(el('p', 'body', e.detail));
+  const side = el('div', 'side'), dl = el('dl'), shut = el('button', 'shut', 'Close');
+  shut.onclick = closeReport;
+  const fact = (k, v, note) => { const d = el('div'), dd = el('dd', '', v); if (note) dd.append(el('small', '', note)); d.append(el('dt', '', k), dd); dl.append(d); };
+  fact('Time', `${fTime.format(e.t)} Manila, ${fFull.format(e.t)}`);
+  fact('Place', e.spot, e.located === 'point' ? `Exact, ${coord(e.lat, e.lng)}` : e.located === 'country' ? 'Names no place, so it is not on the map' : 'Approximate place');
+  fact('What', H.categories[e.category] || H.topics[e.topic]);
+  fact('Basis', H.evidence[e.evidence], TRUST[e.evidence]);
+  if (e.severity && !/^\d+ articles/.test(e.severity)) fact('Strength', e.severity);
+  if (e.deaths) fact('Deaths', e.deaths);
+  fact('Outlet', e.outlet, e.sources > 1 ? `Carried by ${e.sources} outlets` : '');
+  side.append(dl);
+  if (/^https?:\/\//i.test(e.url)) { const a = el('a', 'go', 'Open original'); a.href = e.url; a.target = '_blank'; a.rel = 'noopener'; side.prepend(a); }
+  side.prepend(shut);
+  box.append(say, side); box.scrollTop = 0; box.hidden = false; $('#count').hidden = !phone.matches;
+  markRow(); showOnMap(e);
+  if (phone.matches) box.focus();
+}
+function closeReport() {
+  if (S.open === null) return;
+  S.open = null; $('#report').hidden = true; $('#count').hidden = false; markRow(); draw();
+  if (returnTo?.isConnected) returnTo.focus({preventScroll: true});
+}
+function markRow() {
+  rows.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  const b = S.open !== null && rows.querySelector(`[data-id="${S.open}"]`);
+  if (!b) return;
+  b.setAttribute('aria-current', 'true');
+  rows.querySelector('[tabindex="0"]')?.setAttribute('tabindex', -1); b.tabIndex = 0;
+  b.scrollIntoView({block: 'nearest'});
+}
+const coord = (lat, lng) => `${lat.toFixed(2)}° N ${lng.toFixed(2)}° E`;
+
+/* ---------- the map: a lattice of circles ---------- */
+const cv = $('#map canvas'), g = cv.getContext('2d'), MAXL = 6;
+const view = {x: 0, y: 0, s: 50, level: 0};
+let W = 0, HH = 0, home = null, base = STEP, cells = [], discs = new Map(), k = .4, hover = null, cursor = null, anim = null;
+const pathOf = rings => { const p = new Path2D(); let b = [1e9, 1e9, -1e9, -1e9];
+  for (const r of rings) { r.forEach(([lng, lat], i) => { const x = px(lng), y = py(lat); i ? p.lineTo(x, y) : p.moveTo(x, y); b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; }); p.closePath(); }
+  return {p, b}; };
+const PH = H.geo.ph.map(pathOf), NB = H.geo.neighbours.map(n => pathOf(typeof n.polygon[0][0] === 'number' ? [n.polygon] : n.polygon));
+const maskC = el('canvas'), mg = maskC.getContext('2d', {willReadFrequently: true});
+const stepAt = l => base / 2 ** l;
+
+function fit() {
+  const r = cv.getBoundingClientRect(); if (!r.width) return false;
+  const first = !home, atHome = home && Math.abs(view.s - home.s) < .01 && view.x === home.x && view.y === home.y;
+  W = r.width; HH = r.height; const dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = W * dpr; cv.height = HH * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const x0 = px(116.6), x1 = px(127), y0 = py(21.3), y1 = py(4.4);
+  const s = Math.min(W / (x1 - x0), HH / (y1 - y0));
+  home = {s, x: (x0 + x1) / 2, y: (y0 + y1) / 2};
+  base = s * STEP < 16 ? STEP * 1.5 : STEP;
+  if (first || atHome) Object.assign(view, home);
+  build(); return true;
+}
+const sx = x => (x - view.x) * view.s + W / 2, sy = y => (y - view.y) * view.s + HH / 2;
+const levelFor = s => Math.max(0, Math.min(MAXL, Math.round(Math.log2(s / home.s))));
+
+const short = (e, fine) => { const p = e.spot.split(', '); return fine ? p[0] : p[p.length - 1]; };
+function nameOf(list, fine) {
+  const named = list.filter(e => !e.generic), src = named.length ? named : list, n = {};
+  for (const e of src) { const s = short(e, fine); n[s] = (n[s] || 0) + 1; }
+  return {name: Object.keys(n).reduce((a, b) => n[b] > n[a] ? b : a), sea: !named.length, places: Object.keys(n).length};
+}
+function build() {
+  if (!home) return;
+  const was = view.level, level = view.level = levelFor(view.s), step = stepAt(level), m = new Map();
+  if (S.pool === 'events') for (const e of pick('region')) {
+    const i = Math.floor(e.x / step), j = Math.floor(e.y / step), key = i + ',' + j;
+    let c = m.get(key); if (!c) m.set(key, c = {key, i, j, n: 0, fresh: 0, list: []});
+    c.n++; c.fresh += e.fresh; c.list.push(e);
+  }
+  cells = [...m.values()].sort((a, b) => b.n - a.n);
+  const max = cells.length ? cells[0].n : 1;
+  k = Math.min(1.75 / Math.sqrt(max), .42);
+  const old = discs; discs = new Map();
+  for (const c of cells) {
+    c.x = (c.i + .5) * step; c.y = (c.j + .5) * step; Object.assign(c, nameOf(c.list, level > 2));
+    const to = {x: c.x, y: c.y, r: k * Math.sqrt(c.n), f: Math.sqrt(c.fresh / c.n)};
+    let from = {...to, r: 0};
+    if (was === level) { const o = old.get(c.key); if (o) from = {...to, r: o.now.r, f: o.now.f}; }
+    else if (level > was) { const q = 2 ** (level - was), o = old.get(Math.floor(c.i / q) + ',' + Math.floor(c.j / q)); if (o) from = {x: o.to.x, y: o.to.y, r: Math.min(o.to.r, to.r * 1.5), f: o.to.f}; }  // a circle splits into finer ones
+    else from.r = to.r * .4;
+    discs.set(c.key, {c, from, to, now: {...from}});
+  }
+  if (was === level) for (const [key, o] of old) if (!discs.has(key) && o.now.r > .01) discs.set(key, {c: null, from: {...o.now}, to: {...o.now, r: 0}, now: {...o.now}});
+  hover = cursor = null; $('#tip').hidden = true;
+  tween(280, p => { for (const [key, d] of discs) { for (const a of ['x', 'y', 'r', 'f']) d.now[a] = d.from[a] + (d.to[a] - d.from[a]) * p; if (p === 1 && !d.c) discs.delete(key); } }, 'disc');
+  setKey(); setZoom();
+}
+const running = new Map(); let raf = 0;
+function tween(ms, fn, id) {
+  if (still.matches) { running.delete(id); fn(1); return draw(); }
+  running.set(id, {t0: performance.now(), ms, fn}); draw();
+}
+function draw() { if (!raf) raf = requestAnimationFrame(frame); }
+function frame(t) {
+  raf = 0;
+  for (const [id, a] of [...running]) { const p = Math.max(0, Math.min(1, (t - a.t0) / a.ms)); if (p === 1) running.delete(id); a.fn(p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2); }
+  if (W) paint();
+  if (running.size) draw();
+}
+let landKey = '', land = null;
+function landDots() {
+  // rasterise the coast at one pixel per dot: the alpha of each pixel is how much land the dot stands for
+  const sub = stepAt(view.level) / 3, i0 = Math.floor((view.x - W / 2 / view.s) / sub), j0 = Math.floor((view.y - HH / 2 / view.s) / sub);
+  const nx = Math.ceil(W / view.s / sub) + 2, ny = Math.ceil(HH / view.s / sub) + 2, key = [sub, i0, j0, nx, ny].join();
+  if (key === landKey) return land; landKey = key;
+  const layer = set => {
+    maskC.width = nx; maskC.height = ny; mg.setTransform(1 / sub, 0, 0, 1 / sub, -i0, -j0);
+    for (const {p, b} of set) if (b[2] > i0 * sub && b[0] < (i0 + nx) * sub && b[3] > j0 * sub && b[1] < (j0 + ny) * sub) mg.fill(p, 'evenodd');
+    return mg.getImageData(0, 0, nx, ny).data;
+  };
+  return land = {sub, i0, j0, nx, ny, ph: layer(PH), nb: layer(NB)};
+}
+function paint() {
+  g.clearRect(0, 0, W, HH);
+  const L = landDots(), d = L.sub * view.s;
+  for (const [data, colour, big] of [[L.nb, '#e2e2e2', .24], [L.ph, '#b4b4b4', .37]]) {
+    g.fillStyle = colour; g.beginPath();
+    for (let j = 0, a = 3; j < L.ny; j++) for (let i = 0; i < L.nx; i++, a += 4) if (data[a] > 30) {
+      const x = sx((L.i0 + i + .5) * L.sub), y = sy((L.j0 + j + .5) * L.sub), r = Math.max(.7, d * big * Math.sqrt(data[a] / 255));
+      g.moveTo(x + r, y); g.arc(x, y, r, 0, 7);
+    }
+    g.fill();
+  }
+  const unit = stepAt(view.level) * view.s, list = [...discs.values()].sort((a, b) => b.now.r - a.now.r);
+  const seen = [], f = focus(unit);
+  if (f) { g.fillStyle = '#e30613'; g.fillRect(f.mx - .75, 0, 1.5, HH); g.fillRect(0, f.my - .75, W, 1.5); }
+  for (const o of list) {
+    const x = sx(o.now.x), y = sy(o.now.y), r = o.now.r * unit;
+    if (r < .3 || x < -r || y < -r || x > W + r || y > HH + r) continue;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r + 1.5, 0, 7); g.fill();
+    g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    if (o.now.f > .01) { g.fillStyle = '#e30613'; g.beginPath(); g.arc(x, y, r * o.now.f, 0, 7); g.fill(); }
+    if (o.c) seen.push([o.c, x, y, r]);
+  }
+  marks(seen, unit, f); setTip(unit);
+}
+// what is selected: a red square on the lattice cell, hairlines across the whole sheet
+function focus(unit) {
+  const e = S.open !== null && byId.get(S.open), st = stepAt(view.level);
+  const f = e && e.x !== undefined ? {x: Math.floor(e.x / st) * st, y: Math.floor(e.y / st) * st, w: st} : S.pool === 'events' ? S.region : null;
+  if (!f) return null;
+  const x = f.x + f.w / 2, y = f.y + f.w / 2, d = discs.get(Math.floor(x / st) + ',' + Math.floor(y / st));
+  return {mx: sx(x), my: sy(y), h: Math.max(f.w * view.s / 2, d && f.w <= st * 1.01 ? d.now.r * unit + 3 : 0) + 2};
+}
+function marks(seen, unit, f) {
+  g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const font = '"Archivo","Helvetica Neue",Helvetica,Arial,sans-serif', taken = [];
+  g.font = `700 13px ${font}`; g.textAlign = 'center'; g.fillStyle = '#fff';
+  for (const [c, x, y, r] of seen) if (r > (c.n > 99 ? 15 : c.n > 9 ? 11.5 : 9)) g.fillText(c.n, x, y + 1);
+  // circles are obstacles for names; larger circles get their name first
+  g.textAlign = 'left'; g.font = `600 13px ${font}`; g.strokeStyle = '#fff'; g.lineWidth = 4;
+  let left = phone.matches ? 7 : view.level ? 22 : 14; const names = new Set();
+  const ui = [[0, 0, $('#key').offsetWidth, $('#key').offsetHeight], [W - $('#zoom').offsetWidth, 0, W, $('#zoom').offsetHeight]];
+  const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  for (const [c, x, y, r] of seen) {
+    if (!left) break;
+    if (c.sea || names.has(c.name) || (c.n < 3 && view.level < 2)) continue;
+    const w = g.measureText(c.name).width;
+    const spots = [[x + r + 5, y], [x - r - 5 - w, y], [x - w / 2, y - r - 10], [x - w / 2, y + r + 11], [x + r * .7 + 4, y - r * .7 - 6], [x - r * .7 - 4 - w, y - r * .7 - 6], [x + r * .7 + 4, y + r * .7 + 7], [x - r * .7 - 4 - w, y + r * .7 + 7]], close = spots.length;
+    // a big circle in a crowd gets its name further out, on a leader line
+    if (c.n >= cells[0].n / 8 && c.n > 9) for (let q = 16; q < 90; q += 8) for (let a = 0; a < 16; a++) { const ca = Math.cos(a * Math.PI / 8), sa = Math.sin(a * Math.PI / 8); spots.push([x + (r + q) * ca - (ca < -.1 ? w : ca > .1 ? 0 : w / 2), y + (r + q) * sa]); }
+    for (const [i, [bx, by]] of spots.entries()) {
+      const line = [];
+      const b = [bx - 1, by - 6, bx + w + 1, by + 6];
+      if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > HH - 2 || [...taken, ...ui].some(t => hits(b, t)) ||
+          seen.some(([q, qx, qy, qr]) => q !== c && qr > 2 && hits(b, [qx - qr, qy - qr, qx + qr, qy + qr]))) continue;
+      if (i >= close) {
+        const tx = Math.max(bx, Math.min(bx + w, x)), ty = by + (Math.abs(by - y) < 8 ? 0 : by < y ? 7 : -7), a = Math.atan2(ty - y, tx - x), len = Math.hypot(tx - x, ty - y);
+        // a leader may not run through another large circle
+        if (seen.some(([q, qx, qy, qr]) => { const along = Math.max(0, Math.min(len, (qx - x) * Math.cos(a) + (qy - y) * Math.sin(a))); return q !== c && qr > 7 && along > r && Math.hypot(x + along * Math.cos(a) - qx, y + along * Math.sin(a) - qy) < qr + 1; })) continue;
+        for (let q = r + 3; q < len; q += 4) line.push([x + Math.cos(a) * q - 1, y + Math.sin(a) * q - 1, x + Math.cos(a) * q + 1, y + Math.sin(a) * q + 1]);
+        if (line.some(p => taken.some(t => hits(p, t)))) continue;
+        for (const [ink, lw] of [['#fff', 4], ['#000', 1.25]]) { g.strokeStyle = ink; g.lineWidth = lw; g.beginPath(); g.moveTo(x + Math.cos(a) * (r + 1), y + Math.sin(a) * (r + 1)); g.lineTo(tx, ty); g.stroke(); }
+        g.strokeStyle = '#fff'; g.lineWidth = 4;
+      }
+      g.strokeText(c.name, bx, by + 1); g.fillStyle = '#000'; g.fillText(c.name, bx, by + 1);
+      taken.push(b, ...line); names.add(c.name); left--; break;
+    }
+  }
+  if (f) { g.strokeStyle = '#e30613'; g.lineWidth = 4; g.lineJoin = 'miter'; g.strokeRect(f.mx - f.h, f.my - f.h, f.h * 2, f.h * 2); }
+  const c = cursor || hover;
+  if (c) { const o = discs.get(c.key); if (o) { g.strokeStyle = '#000'; g.lineWidth = 2; g.strokeRect(sx(c.x) - o.now.r * unit - 5, sy(c.y) - o.now.r * unit - 5, o.now.r * unit * 2 + 10, o.now.r * unit * 2 + 10); } }
+}
+function setTip(unit) {
+  const c = cursor || hover, tip = $('#tip'); tip.hidden = !c; if (!c) return;
+  const key = c.key + view.level + S.q; if (tip.dataset.k !== key) {
+    tip.dataset.k = key; tip.textContent = '';
+    tip.append(el('b', '', c.name + (c.places > 1 ? ` and ${plural(c.places - 1, 'other place name')}` : '')), document.createTextNode(plural(c.n) + (c.fresh ? `, ${c.fresh} in the last 24 hours` : '')));
+  }
+  const r = discs.get(c.key).now.r * unit + 9, x = sx(c.x), y = sy(c.y), w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.transform = `translate(${Math.round(Math.max(0, Math.min(W - w, x + r + w < W ? x + r : x - r - w)))}px,${Math.round(Math.max(0, Math.min(HH - h, y - h / 2)))}px)`;
+}
+const km = v => v >= 10 ? Math.round(v) : v.toFixed(1);
+function setKey() {
+  const box = $('#key'), max = cells.length ? cells[0].n : 0, unit = stepAt(view.level) * view.s; box.hidden = !max; if (!max) return;
+  box.textContent = '';
+  const nice = n => { const p = 10 ** Math.floor(Math.log10(n)); return Math.floor(n / p) * p; };
+  const sizes = el('div', 'sizes');
+  for (const n of [...new Set([1, max > 8 ? nice(max / 12) : 0, nice(max > 8 ? max / 3 : max)])].filter(Boolean)) { const s = el('span'), i = el('i'); i.style.width = i.style.height = 2 * k * Math.sqrt(n) * unit + 'px'; s.append(i, el('b', '', n)); sizes.append(s); }
+  const p = el('p', '', `Reports in each ${km(stepAt(view.level) * 111)} km square`), q = el('p', 'r', 'Red: last 24 hours');
+  box.append(sizes, p, q);
+}
+function setZoom() { const [a, b, c] = $$('#zoom button'); a.disabled = view.s >= home.s * 2 ** MAXL * .99; b.disabled = view.s <= home.s * .71; c.disabled = Math.abs(view.s / home.s - 1) < .01 && Math.hypot(view.x - home.x, view.y - home.y) < .01; }
+
+function moveTo(x, y, s, ms = 320) {
+  const a = {...view}; s = Math.max(home.s * .7, Math.min(home.s * 2 ** MAXL, s));
+  tween(ms, p => { view.s = a.s * (s / a.s) ** p; const f = Math.abs(s / a.s - 1) < 1e-6 ? p : (1 / a.s - 1 / view.s) / (1 / a.s - 1 / s);
+    view.x = a.x + (x - a.x) * f; view.y = a.y + (y - a.y) * f; if (p === 1) { view.x = x; view.y = y; view.s = s; } levelFor(view.s) !== view.level ? build() : setKeyLazy(); }, 'view');
+}
+function setKeyLazy() { setZoom(); if (!running.has('disc')) setKey(); }
+function zoomAt(f, mx = W / 2, my = HH / 2, ms) {
+  const s = Math.max(home.s * .7, Math.min(home.s * 2 ** MAXL, view.s * f)), wx = view.x + (mx - W / 2) / view.s, wy = view.y + (my - HH / 2) / view.s;
+  const x = wx - (mx - W / 2) / s, y = wy - (my - HH / 2) / s;
+  if (ms === 0) { Object.assign(view, {x, y, s}); levelFor(s) !== view.level ? build() : (setKeyLazy(), draw()); } else moveTo(x, y, s, ms);
+}
+const reset = () => moveTo(home.x, home.y, home.s);
+const zoomRegion = () => { const r = S.region; moveTo(r.x + r.w / 2, r.y + r.w / 2, Math.min(W, HH) * .7 / r.w); };
+function showOnMap(e) {
+  if (e.x === undefined || !W) return draw();
+  const x = sx(e.x), y = sy(e.y);
+  if (x < 40 || y < 40 || x > W - 40 || y > HH - 40) moveTo(e.x, e.y, view.s); else draw();
+}
+function choose(c) {
+  const st = stepAt(view.level);
+  if (S.open !== null) closeReport();
+  S.region = {x: c.i * st, y: c.j * st, w: st, name: c.name}; update();
+  if (c.n === 1) openReport(c.list[0].id);
+}
+function hit(mx, my, slack) {
+  const unit = stepAt(view.level) * view.s; let best = null, bd = 1e9;
+  for (const o of discs.values()) if (o.c) { const d = Math.hypot(sx(o.now.x) - mx, sy(o.now.y) - my), r = o.now.r * unit; const q = d <= r + 2 ? r * .001 + d * .0001 : d - r + 1; if (d < r + slack && q < bd) { bd = q; best = o.c; } }
+  return best;
+}
+/* pointer: drag, pinch, wheel, tap */
+const fingers = new Map(); let moved = 0, pinch = 0;
+const at = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+cv.addEventListener('pointerdown', ev => { cv.setPointerCapture(ev.pointerId); if (!fingers.size) moved = 0; fingers.set(ev.pointerId, at(ev)); running.delete('view'); pinch = 0; });
+cv.addEventListener('pointermove', ev => {
+  const p = at(ev), o = fingers.get(ev.pointerId);
+  if (!o) { if (ev.pointerType === 'mouse') { const h = hit(...p, 7); cursor = null; cv.classList.toggle('hit', !!h); if (h !== hover) { hover = h; draw(); } } return; }
+  if (fingers.size === 1) {
+    moved += Math.hypot(p[0] - o[0], p[1] - o[1]);
+    if (moved > 5) { view.x -= (p[0] - o[0]) / view.s; view.y -= (p[1] - o[1]) / view.s; hover = null; cv.classList.add('drag'); setZoom(); draw(); }
+    fingers.set(ev.pointerId, p);
+  } else {
+    fingers.set(ev.pointerId, p); moved = 99;
+    const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0); pinch = d;
+  }
+});
+const lift = ev => {
+  if (!fingers.delete(ev.pointerId)) return; cv.classList.remove('drag'); pinch = 0;
+  if (ev.type !== 'pointerup' || moved > 5 || fingers.size) return;
+  const c = hit(...at(ev), ev.pointerType === 'mouse' ? 7 : 18);
+  if (c) choose(c); else if (S.region || S.open !== null) { S.region = null; closeReport(); update(); }
+};
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+cv.addEventListener('pointerleave', () => { if (hover) { hover = null; draw(); } });
+cv.addEventListener('blur', () => { if (cursor) { cursor = null; draw(); } });
+cv.addEventListener('wheel', ev => { ev.preventDefault(); running.delete('view'); zoomAt(Math.exp(-Math.max(-120, Math.min(120, ev.deltaY)) * .0022), ...at(ev), 0); }, {passive: false});
+cv.addEventListener('dblclick', ev => zoomAt(2, ...at(ev)));
+cv.addEventListener('keydown', ev => {
+  const dir = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[ev.key];
+  if (dir) {
+    ev.preventDefault(); if (!cells.length) return;
+    const from = cursor; let best = null, bd = 1e9;
+    if (!from) best = cells[0]; else for (const c of cells) { const a = (c.x - from.x) * dir[0] + (c.y - from.y) * dir[1], b = Math.abs((c.x - from.x) * dir[1]) + Math.abs((c.y - from.y) * dir[0]); if (a > 1e-6 && b <= a * 1.5 && a + b * 2 < bd) { bd = a + b * 2; best = c; } }
+    if (best) { cursor = best; hover = null; showOnMap(best); $('#live').textContent = `${best.name}, ${plural(best.n)}`; }
+  } else if (ev.key === 'Enter' && cursor) choose(cursor);
+  else if (ev.key === '+' || ev.key === '=') zoomAt(2); else if (ev.key === '-') zoomAt(.5); else if (ev.key === '0') reset();
+});
+$('#zoom').addEventListener('click', ev => { const z = ev.target.dataset.z; if (z === '0') reset(); else if (z) zoomAt(z > 0 ? 2 : .5); });
+
+/* ---------- everything moves together ---------- */
+function update() {
+  shown = pick();
+  if (S.open !== null && !shown.some(e => e.id === S.open)) closeReport();
+  setNumber(shown.length); setSays(shown.length); setIndex(); setList(); markRow();
+  for (const b of $$('#tabs button')) {
+    const p = b.dataset.pool, n = H[p].filter(e => match(e)).length; b.textContent = '';
+    b.append(el('span', '', p === 'events' ? 'On the map' : 'No place named'), el('span', '', n)); b.setAttribute('aria-selected', p === S.pool);
+  }
+  if (document.activeElement !== $('#q')) $('#q').value = S.q; $('#qx').hidden = !S.q;
+  const n = filtered(); $('#nav em').textContent = n || '';
+  const blank = $('#blank'), away = S.pool === 'nationwide', none = !away && !cells0(); blank.hidden = !away && !none; blank.textContent = '';
+  if (!blank.hidden) {
+    blank.append(el('h2', '', away ? 'Nothing to draw' : 'No circles'), el('p', '', away ? 'These reports speak of the whole country or name no place. We do not guess one for them.' : 'No placed report matches your filters.'));
+    const b = el('button', 'word', away ? 'Back to reports on the map' : 'Clear filters'); b.onclick = () => away ? setPool('events') : clearAll(); blank.append(b);
+  }
+  build(); $('#live').textContent = plural(shown.length);
+}
+const cells0 = () => S.pool === 'events' && H.events.some(e => match(e, 'region'));
+function setPool(p) { S.pool = p; S.region = null; closeReport(); update(); }
+function clearAll() { S.topic.clear(); S.evidence.clear(); S.days = 30; S.q = ''; $('#q').value = ''; S.region = null; update(); }
+function go(tab) { document.body.dataset.tab = tab; $$('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.go === tab)); if (tab === 'map') { fit(); draw(); } }
+
+$$('#tabs button').forEach(b => b.onclick = () => setPool(b.dataset.pool));
+$$('#nav button').forEach(b => b.onclick = () => go(b.dataset.go));
+let wait; $('#q').addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => { S.q = $('#q').value.trim().replace(/\s+/g, ' ').toLowerCase(); update(); }, 120); });
+$('#qx').onclick = () => { S.q = ''; $('#q').value = ''; update(); $('#q').focus(); };
+addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { if (S.open !== null) closeReport(); else if (S.region) { S.region = null; update(); } }
+  if (ev.key === '/' && document.activeElement !== $('#q')) { ev.preventDefault(); if (phone.matches) go('filter'); $('#q').focus(); }
+});
+phone.addEventListener('change', () => { closeReport(); go(document.body.dataset.tab); update(); });
+new ResizeObserver(() => { if (cv.offsetWidth && (cv.offsetWidth !== W || cv.offsetHeight !== HH)) fit(); }).observe($('#map'));
+cv.addEventListener('contextrestored', () => { landKey = ''; W = 0; fit(); });   // the browser may drop a canvas when memory is short
+document.fonts?.ready.then(draw);
+
+$('#snap').textContent = `Snapshot, ${fSnap.format(NOW)}`;
+go('map'); update();
+window.__t = {   // handle for the screenshot checks
+  S, view, cells: () => cells, choose, openReport, update, go, setPool, clearAll};
+})();
+</script>
+</body>
+</html>
