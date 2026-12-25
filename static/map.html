@@ -111,7 +111,7 @@
     </section>
 
     <div class="chart">
-      <!-- the neatline: a chart's graduated border, filled by app.js (neatline) from the map's bounds -->
+      <!-- the neatline: a chart's graduated border, filled by chart.js (neatline) from the map's bounds -->
       <div class="edge" data-edge="n" aria-hidden="true"></div><div class="edge" data-edge="s" aria-hidden="true"></div>
       <div class="edge" data-edge="w" aria-hidden="true"></div><div class="edge" data-edge="e" aria-hidden="true"></div>
       <div id="map" role="application" aria-label="Event heat map"></div>
@@ -151,7 +151,7 @@
         <ul class="report-list" id="reports"></ul>
         <div class="list-end" id="reports-end" hidden><p class="note"></p><button type="button" class="tool">Show more</button></div>
       </section>
-      <!-- the Philippines' status: report activity inside its border, last 7 days (app.js countryStatus) -->
+      <!-- the Philippines' status: report activity inside its border, last 7 days (status.js countryStatus) -->
       <section class="status" id="country-status" role="tabpanel" aria-labelledby="tab-status" hidden>
         <h2 class="status-title">Crime and police reports</h2>
         <ul class="police" aria-label="Crime and police reports by period">
@@ -193,6 +193,8 @@
         integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin=""></script>
 <script src="shared.js"></script>
 <script src="places.js"></script>
+<script src="chart.js"></script>
+<script src="status.js"></script>
 <script src="app.js"></script>
 <script src="traffic.js"></script>
 </body>
