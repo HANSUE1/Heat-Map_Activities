@@ -96,7 +96,7 @@ SERIOUS = [(cat, re.compile(rf"\b(?:{words})\b", re.I)) for cat, words in (
     ("conflict.armed", r"insurgen\w*|militants?|terroris\w*|npa|abu sayyaf|maute|rebels?|ambush\w*|firefight|encounter with|rido|bakbakan|engkwentro"),
     ("crime.arrest", r"arrest\w*|nabbed|nab|apprehend\w*|detain\w*|detention|jail\w*|imprison\w*|inmates?|fugitives?|manhunt|wanted|"
                      r"in custody|convicted of|sentenced|warrants?|surrender\w*|arestado|inaresto|naaresto|timbog|nasakote|kulong|nakulong|dakip|nadakpan|nasikop|tiklo|kalaboso|nasabat|nasamsam|gidakop|dakop"),
-    ("crime.violent", r"shot|shoot(?:s|er|ers|out)|gunshots?|gunfire|guns?|firearms?|stab(?:s|bed|bing|bings)?|hacked to|assault\w*|attack\w*|violence|violent|maul\w*|beaten|"
+    ("crime.violent", r"shot|shoot(?:s|er|ers|out)|gunshots?|gunfire|guns?|firearms?|stab(?:s|bed|bing|bings)?|hacked to|assault\w*|attack\w*|violence|violent|maul(?:s|ed|ing|ings)?|beaten|"
                       r"brawl|bully\w*|abus(?:e[ds]?|ive)|tortur\w*|death threats?|threatening|harass\w*|cruelty|VAWC|pamamaril|binaril|namaril|nirapido|niratrat|gidunggab|gikulata|saksak|sinaksak|"
                       r"tinaga|bugbog\w*|pananakit|pusil"),
     ("mobility.crash", r"collision|collided|hit-and-run|run over|capsiz\w*|crash(?:es|ed)?|overturn\w*|tumagilid|salpukan|nagsalpukan|sumalpok|na?bundol|mabundol|nabundol|nalatayan|naligsan|bumangga|nabangga|nasagasaan|disgrasya"),
