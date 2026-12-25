@@ -223,7 +223,11 @@ core/              optional Playwright capture (needs requirements-playwright.tx
 examples/capture_json.py  `python examples/capture_json.py <url> --match api --match data` (see its docstring)
 static/            no build step, Leaflet + leaflet.heat from a CDN
   index.html       landing page (landing.css, landing.js; field.js draws the week as a chart)
-  map.html         the map (app.css, app.js; traffic.js draws the live roads)
+  map.html         the map (app.css)
+  chart.js         the Leaflet map and what is drawn on it: heat, points, neatline, lamp, bubbles
+  status.js        the Sources panel, history progress and the Status tab
+  app.js           the panel, report lists, popups, filters and the live refresh
+  traffic.js       the live roads
   base.css         design tokens, type and evidence marks
   shared.js        small helpers: DOM, heat bands, dates, fetch (load it first)
   places.js        the Philippines' border, for framing, status and the landing chart
