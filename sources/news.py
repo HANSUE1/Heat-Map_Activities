@@ -161,7 +161,7 @@ FOREIGN = re.compile(r"\b(U\.?S\.?A?|America[ns]?|Amerika|Washington|Trump|Biden
                      r"German|Italy|Italian|Spain|Spanish|Netherlands|Dutch|Europe|European|EU|NATO|Vatican|Pope|"
                      r"Ukraine|Russia|Russian|Putin|Zelensky|Israel|Israeli|Gaza|Hamas|Palestin\w*|Iran|Iraq|Syria|"
                      r"Lebanon|Yemen|Saudi|Qatar|UAE|Dubai|Egypt|Nigeria|Sudan|Kenya|Africa|African|India|Pakistan|"
-                     r"Bangladesh|Afghanistan|China|Chinese|Tsina|Beijing|Xi|Hong Kong|Taiwan|Japan|Japanese|Tokyo|"
+                     r"Bangladesh|Congo|Afghanistan|China|Chinese|Tsina|Beijing|Xi|Hong Kong|Taiwan|Japan|Japanese|Tokyo|"
                      r"Korea|Korean|Seoul|Vietnam|Thailand|Bangkok|Indonesia|Jakarta|Malaysia|Singapore|Myanmar|"
                      r"Cambodia|Australia|Australian|New Zealand|Hollywood|Bollywood|Telugu|Tamil|Olympics?|Golden Globes?|Oscars?|"
                      r"Serbian?|Kosovo|Haiti|Ukrainian|Thai|Riyadh|Milwaukee|L\.A|Los Angeles|Kentucky|Virginia|Toronto|"
@@ -236,7 +236,7 @@ def town_of(title, summary, source=None):
     return whole and next(filter(None, places), whole)
 
 
-def unplaced(link, title, summary):
+def unplaced(title, summary):
     """Where a headline that names no place goes (see NATIONWIDE above): the Nationwide shelf, or nowhere (None)."""
     text = f"{title} {summary}"
     if NATIONAL.search(text) or (INSTITUTIONS.search(text) and not FOREIGN.search(text)):
@@ -258,7 +258,7 @@ def file_headline(source, outlet, link, title, summary):
         return None
     edition = re.search(r"sunstar\.com\.ph/([\w-]+)/", link or "")
     paper = f"rss-sunstar/{edition[1]}" if edition else PAPERS.get(outlet) if source.startswith("google-news") else source
-    loc = (None if ABROAD.search(title) and not locate(title) else place_of(title, summary, paper)) or unplaced(link, title, summary)
+    loc = (None if ABROAD.search(title) and not locate(title) else place_of(title, summary, paper)) or unplaced(title, summary)
     return (cat, loc) if loc else None
 
 
@@ -438,7 +438,7 @@ def read_leads(urls):
 def placed_by_article(r, lead):
     """The row with its article's first lines as its text, when they name where it happened; else the row as it was.
     The lines must be about the headline: some pages open with other stories' teasers."""
-    about = {w for w in re.findall(r"\w{4,}", r["title"].lower())}
+    about = set(re.findall(r"\w{4,}", r["title"].lower()))
     if re.search(r"Sandiganbayan|Senate|Supreme Court|Court of Appeals|Department of", (lead or "")[:250]):
         return r  # a national office's announcement: the towns in it are examples
     filed = lead and len(about & set(re.findall(r"\w{4,}", lead.lower()))) >= 2 and file_headline(r["source"], r["actors"], r["url"], r["title"], lead)
