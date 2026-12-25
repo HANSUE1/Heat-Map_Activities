@@ -6,7 +6,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from .common import Partial, get, join, noon, ts
 from .news import file_headline
@@ -32,8 +32,10 @@ GDELT_ASSAULT = (  # CAMEO 18x sub-codes; anything else under 18 stays crime.vio
 def headline(url):
     """News URLs usually end in a headline slug: '/2026/11/police-arrest-two-after-stabbing.html' -> 'Police arrest two after stabbing'."""
     seg = max(urlparse(url or "").path.split("/"), key=len, default="")
-    words = [w for w in re.split(r"[-_+.]+", re.sub(r"\.\w{2,5}$", "", seg)) if w and not w.isdigit()]
-    return " ".join(words).capitalize() if len(words) >= 4 else None  # shorter slugs are usually ids, not headlines
+    words = [w for w in re.split(r"[-_+.\s]+", unquote(re.sub(r"\.\w{2,5}$", "", seg)))
+             if w and (not w.isdigit() or re.fullmatch(r"\d{1,3}|(?:19|20)\d\d", w))]  # a count or a year; longer is the page's id
+    # shorter slugs are usually ids, not headlines
+    return " ".join(words).capitalize() if sum(not w.isdigit() for w in words) >= 4 else None
 
 
 def gdelt_category(root, code):
