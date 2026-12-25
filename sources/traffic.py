@@ -10,6 +10,7 @@ import struct
 import threading
 import time
 import urllib.error
+from http.client import HTTPException
 
 import region
 from sources.common import get
@@ -140,7 +141,7 @@ def tile(z, x, y):
                403: "TomTom refused the key: check TOMTOM_API_KEY in .env, and that Traffic is on for it",
                429: "TomTom's request limit is reached"}.get(e.code, "TomTom did not answer")
         raise Unavailable(f"{why} (HTTP {e.code})") from None
-    except OSError as e:
+    except (OSError, HTTPException) as e:  # HTTPException: a reply cut short
         raise Unavailable(f"TomTom could not be reached ({type(e).__name__})") from None
     roads = {name: [ln for ln in lines if not _abroad(ln, z, x, y)] for name, lines in parse_flow(data).items()}
     with _lock:
