@@ -79,15 +79,17 @@ class Handler(SimpleHTTPRequestHandler):
         self._json(body)
 
     def _traffic(self, z, x, y):
+        status = 200
         try:
-            return self._json(traffic_tile(z, x, y))
+            body = traffic_tile(z, x, y)
         except traffic.Unavailable as e:
-            self._json({"error": str(e)}, 503)
+            status, body = 503, {"error": str(e)}
         except ValueError as e:  # no such tile, or an answer that is not a tile
-            self._json({"error": str(e)}, 400)
+            status, body = 400, {"error": str(e)}
         except Exception as e:
             self.log_error("%s: %s", type(e).__name__, e)
-            self._json({"error": f"server error: {type(e).__name__}"}, 500)
+            status, body = 500, {"error": f"server error: {type(e).__name__}"}
+        self._json(body, status)  # outside the try: a tile the browser cancelled (a zoom) is no server error
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")  # revalidate app.js/app.css, so an update shows on reload
