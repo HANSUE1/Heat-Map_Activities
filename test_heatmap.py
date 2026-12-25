@@ -78,6 +78,11 @@ class Parsers(unittest.TestCase):
         self.assertEqual(gdelt.headline("https://x.com/2026/11/27/police-arrest-two-after-stabbing.html"), "Police arrest two after stabbing")
         self.assertEqual(gdelt.headline("https://x.co.uk/news/26768250.home-office-responds-to-plans"), "Home office responds to plans")
         self.assertIsNone(gdelt.headline("https://allafrica.com/stories/202611270131.html"))
+        # the counts are part of the headline, ids are not, and an escaped sign is read
+        self.assertEqual(gdelt.headline("https://x.com/7-hurt-cotabato-town-gun-attack"), "7 hurt cotabato town gun attack")
+        self.assertEqual(gdelt.headline("https://x.com/girl-killed-in-suspected-robbery-1840462"), "Girl killed in suspected robbery")
+        self.assertEqual(gdelt.headline("https://x.com/davao-fires-in-2026-reach-%E2%82%B1270-million/"), "Davao fires in 2026 reach ₱270 million")
+        self.assertIsNone(gdelt.headline("https://x.com/2026-12-24-news-123"))
         self.assertEqual(gdelt.parse_gdelt_row(gdelt_row())["title"], "Demonstration or rally")  # no slug: what happened
 
     def test_eonet_takes_gdacs_key_and_averages_polygon(self):
@@ -665,6 +670,9 @@ class Social(unittest.TestCase):
                             ("House fire in Pasig kills 3; mayor gives aid", "disaster.other"),  # someone was hurt all the same
                             ("Man stabbed in Pasig", "crime.violent"), ("Rider sumalpok sa truck sa Cavite", "mobility.crash")):
             self.assertEqual(keywords.news_category(title), want, title)
+        # "maulap" (cloudy), "maulan" (rainy) and "mauli" (goes home) are not a mauling
+        self.assertIsNone(keywords.news_category("Maulap at maulang Pasko sa Metro Manila"))
+        self.assertEqual(keywords.news_category("Student mauled by schoolmates in Pasig"), "crime.violent")
         self.assertIsNone(keywords.news_category("Bartender reflects on his journey", "He was hurt to lose last year."))  # one stray word
         self.assertEqual(keywords.news_category("A long night in Tondo", "Police said two suspects were arrested."), "crime.arrest")
         lakers = "Nagliyab ng career-high ang Lakers Miyerkules ng gabi (Huwebes sa Maynila)."
@@ -880,7 +888,7 @@ class Social(unittest.TestCase):
         self.assertEqual(where("Fire in Quezon City, Metro Manila"), "Quezon City")
         self.assertEqual(where("Ships near Bajo de Masinloc, off Zambales"), "Scarborough Shoal")
         # "Hindi" is Tagalog for "not", not a sign of world news
-        self.assertIsNotNone(news.unplaced("", "Hindi makakadalo ang mga suspended officials", ""))
+        self.assertIsNotNone(news.unplaced("Hindi makakadalo ang mga suspended officials", ""))
 
 
 class NewSources(unittest.TestCase):
@@ -892,7 +900,10 @@ class NewSources(unittest.TestCase):
                            feat("c", "EMSC", "2026-11-28T05:00:00Z", 38.3)]}    # only EMSC has it
         usgs = [{"event_time": "2026-11-28 03:00:10", "lat": 38.1, "lng": 20.1}]
         (e,) = hazards.parse_emsc(fc, usgs)
-        self.assertEqual((e["source_id"], e["title"], e["event_time"]), ("c", "Greece", "2026-11-28 05:00:00"))
+        self.assertEqual((e["source_id"], e["title"], e["event_time"]), ("c", "M 3.1 - Greece", "2026-11-28 05:00:00"))
+        fc["features"][2]["properties"] |= {"flynn_region": "NEGROS- CEBU REG, PHILIPPINES", "mag": None}
+        (e,) = hazards.parse_emsc(fc, usgs)
+        self.assertEqual((e["title"], e["place"]), ("Negros-Cebu Region, Philippines",) * 2)
 
     def test_emsc_with_no_quakes_answers_an_empty_body(self):
         now = datetime(2026, 12, 22, tzinfo=timezone.utc)
@@ -908,6 +919,11 @@ class NewSources(unittest.TestCase):
             gdelt.fetch_gdelt(1)
         with mock.patch.object(news, "get", offline), mock.patch("sys.stderr"), self.assertRaisesRegex(RuntimeError, "every outlet"):
             news.fetch_news_feeds()
+
+    def test_an_alert_with_an_empty_shape_does_not_sink_the_feed(self):
+        circle = [{"value": "14.5,121.0 5"}]
+        self.assertEqual(hazards.cap_point({"polygons": [{"value": ""}], "circles": circle}, []), (14.5, 121.0))
+        self.assertIsNone(hazards.cap_point({"polygons": [{"value": ""}], "circles": [{"value": None}]}, []))
 
     def test_alerthub_places_by_polygon_or_circle(self):
         info = {"event": "Flood Warning", "category": "MET", "severityDisplay": "Severe", "headline": "River flood", "senderName": "PAGASA"}
@@ -1030,6 +1046,20 @@ class History(unittest.TestCase):
             got = ingest.pull(con, "usgs", mock.Mock(side_effect=common.Partial([row], "1 of 2 failed")), lambda *a, **k: told.append(a[:4]))
         self.assertEqual((got, told[-1]), ((1, "1 of 2 failed"), ("usgs", "failed", 1, "1 of 2 failed")))
         self.assertEqual(con.execute("SELECT COUNT(*) FROM events").fetchone()[0], 1)
+        con.close()
+
+    def test_a_restart_refiles_and_drops_page_posts_and_retitles_old_rows(self):
+        con = store.connect(":memory:")
+        post = {"source": "telegram", "category": "crime.violent", "event_time": "2026-12-24 01:00:00", "time_kind": "posted",
+                "lat": 14.58, "lng": 121.03, "located": "area", "place": "Metro Manila", "url": "https://t.me/a/1"}
+        store.upsert(con, [post | {"source_id": "1", "title": "Maulap at maulang Pasko sa Metro Manila"},  # weather, once filed as a mauling
+                           post | {"source_id": "2", "title": "Sunog sa Metro Manila, 2 patay"},
+                           {"source": "emsc", "source_id": "q", "category": "disaster.earthquake", "event_time": "2026-12-24 01:00:00",
+                            "lat": 15.0, "lng": 121.0, "title": "Luzon, Philippines", "place": "Luzon, Philippines", "severity": "M3.6"}])
+        self.assertEqual(store.replace_all(con)[1], 1)
+        self.assertEqual(con.execute("SELECT source_id, category, title FROM events ORDER BY source_id").fetchall(),
+                         [("2", "disaster.other", "Sunog sa Metro Manila, 2 patay"), ("q", "disaster.earthquake", "M 3.6 - Luzon, Philippines")])
+        self.assertEqual(store.replace_all(con), (0, 0))
         con.close()
 
     def test_an_emsc_quake_goes_once_usgs_lists_it(self):
@@ -1389,7 +1419,7 @@ class Store(unittest.TestCase):
         for qs in ({"categories": "drop table"}, {"start": "2026-13-01"}, {"start": "2026-11-02", "end": "2026-11-01"},
                    {"bbox": "1,2,3"}, {"bbox": "nan,0,1,1"}, {"zoom": "x"}, {"q": "a " * 11}, {"start": "2026-11-01", "end": "9999-12-31"},
                    # a year typed digit by digit into a date input: 0002 would queue history back to year 2
-                   {"start": "0002-12-01", "end": "2026-11-01"}, {"start": "0001-01-01", "end": "2026-11-01", "tz": "-480"}):
+                   {"start": "0002-12-01", "end": "2026-11-01"}, {"start": "0001-01-01", "end": "2026-11-01", "tz": "-480"}, {"end": "0001-01-01"}):
             with self.assertRaises(ValueError):
                 self.f(**qs)
 
@@ -1581,6 +1611,9 @@ class Traffic(unittest.TestCase):
             with self.assertRaisesRegex(traffic.Unavailable, "refused the key.*403") as e:
                 server.traffic_tile(*self.MANILA)
         self.assertNotIn("SECRET", str(e.exception))
+        with mock.patch.dict("os.environ", {"TOMTOM_API_KEY": "SECRET"}), \
+                mock.patch.object(traffic, "get", side_effect=http.client.IncompleteRead(b"")), self.assertRaises(traffic.Unavailable):
+            traffic.tile(*self.MANILA)
         self.assertEqual(collector.report.call_args.args[:2], ("tomtom", "failed"))
 
 
@@ -1609,6 +1642,15 @@ class Server(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_a_tile_the_browser_no_longer_wants_is_no_server_error(self):
+        import server
+        handler = mock.Mock(spec=server.Handler)
+        handler._json.side_effect = ConnectionAbortedError
+        with mock.patch.object(server, "traffic_tile", return_value={}), self.assertRaises(ConnectionAbortedError):
+            server.Handler._traffic(handler, 9, 428, 235)
+        handler._json.assert_called_once()  # no second answer into the closed connection
+        handler.log_error.assert_not_called()
 
     def test_connections_that_arrive_together_are_not_refused(self):
         import server
