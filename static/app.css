@@ -172,7 +172,7 @@ input[type=date] { width: 100%; margin-top: 4px; padding: 6px 8px; font: 13px va
 /* side labels: centre the box on its parallel, then turn it about that centre, so the label sits on its latitude */
 .edge[data-edge="w"] span { left: 9px; transform: translate(-50%, -50%) rotate(-90deg); }
 .edge[data-edge="e"] span { left: 11px; transform: translate(-50%, -50%) rotate(90deg); }
-/* the pointer's tick and fix, placed by transform from app.js on their own layers: a pointer move repaints nothing */
+/* the pointer's tick and fix, placed by transform from chart.js on their own layers: a pointer move repaints nothing */
 .edge i { position: absolute; background: var(--lamp); will-change: transform; }
 .edge[data-edge="n"] i, .edge[data-edge="s"] i { left: 0; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
 .edge[data-edge="w"] i, .edge[data-edge="e"] i { top: 0; left: 0; right: 0; height: 2px; margin-top: -1px; }
@@ -370,7 +370,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-points-pane, body.lamp
 .lamp::after { animation: fix-on .35s var(--ease); }
 @keyframes lamp-in { from { opacity: 0; transform: scale(.85); } }
 @keyframes fix-on { from { opacity: 0; transform: scale(2.6); } }
-/* zoom: in glides and settles softly, out eases at both ends. ZOOM_MS in app.js must match these durations. */
+/* zoom: in glides and settles softly, out eases at both ends. ZOOM_MS in chart.js must match these durations. */
 .leaflet-zoom-anim .leaflet-zoom-animated { transition: transform .45s cubic-bezier(.16, 1, .3, 1); }
 #map.zooming-out .leaflet-zoom-anim .leaflet-zoom-animated { transition: transform .38s cubic-bezier(.65, 0, .35, 1); }
 .leaflet-top .leaflet-control { margin-top: var(--gap); }
@@ -400,7 +400,7 @@ body.lamp-on .leaflet-overlay-pane, body.lamp-on .leaflet-points-pane, body.lamp
             transition: background-color .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease), transform .2s var(--ease); }
 .bubble.minor i { background: rgba(7, 26, 33, .7); border-color: var(--ink-3); }
 .bubble:hover i, .bubble:focus-visible i { background: var(--lamp); border-color: var(--lamp); color: #fff; transform: scale(1.12); }
-/* a count that changed settles in as the old one lifts off; one that did not change is not redrawn (app.js drawBubbles) */
+/* a count that changed settles in as the old one lifts off; one that did not change is not redrawn (chart.js drawBubbles) */
 @keyframes sound { from { opacity: 0; transform: scale(.5); } }
 .bubble.leave { pointer-events: none; }
 .bubble.leave i { animation: lift .16s var(--ease) forwards; }
