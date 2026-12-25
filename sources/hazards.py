@@ -3,6 +3,7 @@ Smithsonian GVP volcanoes, and severe official warnings from the IFRC Alert Hub 
 import csv
 import io
 import json
+import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -224,11 +225,14 @@ def parse_emsc(fc, usgs_rows=()):
         t = datetime.fromisoformat(p["time"][:19]).replace(tzinfo=timezone.utc)
         if any(abs((t - ut).total_seconds()) < 120 and abs(p["lat"] - la) < 1 and abs(p["lon"] - lo) < 1 for ut, la, lo in usgs):
             continue
-        region = (p.get("flynn_region") or "Earthquake").title()
+        # EMSC writes "NEGROS- CEBU REG, PHILIPPINES"
+        region = re.sub(r"\bReg\b", "Region", (p.get("flynn_region") or "Earthquake").title().replace("- ", "-"))
+        mag = p.get("mag")
         yield {
             "source": "emsc", "source_id": p["unid"], "category": "disaster.earthquake", "event_time": ts(t),
-            "time_kind": "occurred", "lat": p["lat"], "lng": p["lon"], "title": region, "place": region,
-            "severity": f"M{p['mag']}" if p.get("mag") is not None else None,
+            "time_kind": "occurred", "lat": p["lat"], "lng": p["lon"], "place": region,
+            "title": f"M {mag} - {region}" if mag is not None else region,  # as USGS writes its own
+            "severity": f"M{mag}" if mag is not None else None,
             "detail": join(f"Depth {p['depth']:.0f} km" if p.get("depth") is not None else None,
                            f"Located by {p['auth']}" if p.get("auth") else None),
             "url": f"https://www.seismicportal.eu/eventdetails.html?unid={p['unid']}",
@@ -255,11 +259,12 @@ ALERTHUB_CATS = {"FIRE": "disaster.wildfire", "GEO": "disaster.other", "MET": "d
 def cap_point(area, admin1s):
     """(lat, lng) of a CAP alert: its polygon's centre, its circle's centre, or its province's box. CAP writes 'lat,lon'."""
     for poly in area.get("polygons") or []:
-        pts = [tuple(map(float, p.split(","))) for p in poly["value"].split()]
-        return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        if pts := [tuple(map(float, p.split(","))) for p in (poly["value"] or "").split()]:
+            return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
     for circle in area.get("circles") or []:
-        lat, lng = circle["value"].split()[0].split(",")
-        return float(lat), float(lng)
+        if value := (circle["value"] or "").split():
+            lat, lng = value[0].split(",")
+            return float(lat), float(lng)
     if len(admin1s) == 1 and admin1s[0].get("bbox"):  # one province: its box centre; a whole country is skipped
         ring = admin1s[0]["bbox"]["coordinates"][0] if isinstance(admin1s[0]["bbox"], dict) else None
         if ring:
