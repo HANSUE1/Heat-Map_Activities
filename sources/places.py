@@ -300,8 +300,10 @@ PERSONS = re.compile(r"\b(?:residents?|residente|natives?|nakatira|taga|living|l
 ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10"}
 _by_town = {}  # (town, province) -> its barangays, each (key, lat, lng, name, town, province)
 _barangays = {}  # key -> the barangays of that name
+_province_keys = set()  # worked out once: _in_town compares every candidate with all of them
 
 
+@functools.lru_cache(4096)
 def _key(name):
     """A name as its spellings share it: "Sta. Cruz (Pob.)" and "SANTA CRUZ", "City of Naga" and "Naga City", "Zone V" and "Zone 5"."""
     name = re.sub(r"\([^)]*\)", " ", name.lower().replace("ñ", "n"))
@@ -319,6 +321,7 @@ def _load_barangays():
                     b = (_key(name), float(lat), float(lng), name, town, province)
                     _barangays.setdefault(b[0], []).append(b)
                     _by_town.setdefault((town, province), []).append(b)
+            _province_keys.update(_key(p) for p in {p for _, p in _by_town})
 
 
 @functools.lru_cache(4096)
@@ -337,7 +340,7 @@ def _in_town(b, rest):
     """Whether the words after a barangay's name are its town, and no province but its own follows."""
     town = _key(b[4]) + " "
     after = rest[len(town):]
-    said = max((p for p in map(_key, {p for _, p in _by_town}) if after.startswith(p + " ")), key=len, default=None)
+    said = max((p for p in _province_keys if after.startswith(p + " ")), key=len, default=None)
     return rest.startswith(town) and (not said or _in_province(b, said))
 
 
