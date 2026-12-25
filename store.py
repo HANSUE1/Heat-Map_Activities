@@ -204,19 +204,24 @@ def replace_all(con):
     """Every report placed from its own words (headlines, posts) is placed again with today's rules, so a fix to the
     gazetteer or the filters reaches the stored reports too: server.py runs it at each start. One that names no place
     goes on the Nationwide shelf (located 'country', never drawn); one a pull would now drop (world news, opinion, sport and
-    showbiz, a foreign post) goes. Headlines are filed again by topic too. So are GDELT's rows, by the headline in
+    showbiz, a foreign post) goes. Headlines and pages' posts are filed again by topic too. So are GDELT's rows, by the headline in
     their link (gdelt.confirmed). Points from an agency's own coordinates are kept. Returns (moved, dropped)."""
     rows = con.execute("SELECT rowid, source, source_id, category, evidence, event_time, url, title, detail, lat, lng, "
                        "located, place, actors FROM events WHERE (evidence = 'headline' AND located != 'point') "
                        # a title of 200 characters was cut: the place may have been named past the cut, so the post stays as placed
                        "OR (evidence = 'social' AND located IN ('name', 'area') AND LENGTH(title) < 200)").fetchall()
-    moved, dropped, refiled = [], [], []
+    moved, dropped, refiled, retitled = [], [], [], []
     for rowid, source, sid, cat, evidence, when, url, title, detail, *was, actors in rows:
         title, detail = title or "", detail or ""
         if evidence == "social":
-            # a page's post by the pages' rule; one a browser captured or a bridge relayed may only pass the other
-            row = (source in PAGE_SOURCES and page_row(source, sid, when, title, url)) or social_row(source, sid, cat, when, title, url)
+            # a page's post by the pages' rule; one a browser captured or a bridge relayed may only pass the other, by a
+            # search word in it: with the stored category instead, a post misfiled once could never be dropped or refiled
+            row = source in PAGE_SOURCES and page_row(source, sid, when, title, url)
+            now = word_category(title) if source in PAGE_SOURCES else cat
+            row = row or (now and social_row(source, sid, now, when, title, url))
             loc = row and (row["lat"], row["lng"], row["located"], row["place"])
+            if row and row["category"] != cat:
+                refiled.append((row["category"], rowid))
         else:
             now, loc = file_headline(source, actors, url, title, detail) or (None, None)
             if loc and now != cat:
@@ -226,19 +231,25 @@ def replace_all(con):
             dropped.append((rowid,))
         elif tuple(loc) != tuple(was):
             moved.append((*loc, rowid))
-    for rowid, url, cat, *was in con.execute("SELECT rowid, url, category, lat, lng, located, place FROM events WHERE source = 'gdelt'"):
+    for rowid, url, cat, title, *was in con.execute("SELECT rowid, url, category, title, lat, lng, located, place FROM events WHERE source = 'gdelt'"):
         row = confirmed({"url": url})
         if not row or not region.keep(row["lat"], row["lng"]):
             dropped.append((rowid,))
             continue
         if row["category"] != cat:
             refiled.append((row["category"], rowid))
+        if row["title"] != title:
+            retitled.append((row["title"], rowid))
         loc = [row[k] for k in ("lat", "lng", "located", "place")]
         if loc != was:
             moved.append((*loc, rowid))
     with con:
         con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
         con.executemany("UPDATE events SET category = ? WHERE rowid = ?", refiled)
+        con.executemany("UPDATE events SET title = ? WHERE rowid = ?", retitled)
+        # EMSC's quakes were stored with the region alone for a title; a pull now puts the magnitude first (hazards.parse_emsc)
+        con.execute("UPDATE events SET title = 'M ' || SUBSTR(severity, 2) || ' - ' || title "
+                    "WHERE source = 'emsc' AND severity LIKE 'M%' AND title = place")
         con.execute("UPDATE events SET detail = NULL WHERE source = 'gdelt'")  # "Coded as: ...": the code is no longer used
         # GMA's stories were stored with their feed's id for a link; its site finds a story by the number
         con.execute("UPDATE events SET url = 'https://www.gmanetwork.com/news/story/' || SUBSTR(source_id, INSTR(source_id, 'story-') + 6) "
@@ -416,14 +427,14 @@ def parse_filters(qs):
         raise ValueError("tz out of range")
     local_today = (datetime.now(timezone.utc) - timedelta(minutes=tz)).date()
     end = date.fromisoformat(one("end", local_today.isoformat()))
+    if end < OLDEST or end.year > 9000:  # the week before it and the day after it must be dates Python has (years 1 to 9999)
+        raise ValueError("end out of range")
     start = date.fromisoformat(one("start", (end - timedelta(days=7)).isoformat()))
     if start > end:
         raise ValueError("start after end")
     # a year typed digit by digit into a date input passes through 0002, 0020, 0202: each would queue history back to it
     if start < OLDEST:
         raise ValueError(f"start before {OLDEST}")
-    if end.year > 9000:  # utc_bounds adds a day, and Python's dates stop at 9999
-        raise ValueError("end out of range")
     cats = [c for c in one("categories", "").split(",") if c] or list(CATEGORIES)
     bad = [c for c in cats if c not in CATEGORIES]
     if bad:
