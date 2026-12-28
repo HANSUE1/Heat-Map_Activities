@@ -33,10 +33,10 @@ GDACS_CATS = {  # EQ left out: USGS covers earthquakes in more detail
 
 
 def date_only(dt, category):
-    """True when a time is really just a date: midnight on the dot, or a wildfire on the hour (GDACS wildfires
-    all arrive as 19:00). Storm advisories at 06:00 or 12:00 are real times and stay exact."""
+    """True when a time is really just a date: midnight on the dot, or a wildfire or flood on the hour (GDACS dates its
+    floods 00:00 or 01:00). Storm advisories at 06:00 or 12:00 are real times and stay exact."""
     on_hour = dt.minute == 0 and dt.second == 0
-    return on_hour and (dt.hour == 0 or category == "disaster.wildfire")
+    return on_hour and (dt.hour == 0 or category in ("disaster.wildfire", "disaster.flood"))
 
 
 # ---- USGS ----------------------------------------------------------------------
@@ -92,6 +92,8 @@ def parse_eonet(data):
         else:  # Polygon: average of the outer ring
             (lng, lat), located = centroid(g["coordinates"][0]), "area"
         t = datetime.fromisoformat(g["date"].replace("Z", "+00:00"))
+        if source == "gdacs" and date_only(t, cat):
+            t += timedelta(hours=5)  # EONET shifts GDACS's dates to US Eastern: 27 Dec 01:00 arrives as 26 Dec 20:00
         when, precision = timed(t, date_only(t, cat))
         mag = g.get("magnitudeValue")
         url = (ev.get("sources") or [{}])[0].get("url") or ev.get("link")
