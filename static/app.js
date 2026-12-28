@@ -112,12 +112,12 @@ $('heat-strength').addEventListener('input', e => heat.setOptions({ max: 1.2 * 2
 // days: 1, 7, 30, 'all', or 'custom' (the date inputs show only for custom).
 // 1 is the last 24 hours: yesterday and today, cut to 24 h by the server (hours=24), so it is never "since midnight".
 const searched = () => $('search').value.trim();
+const chosenDays = () => document.querySelector('[data-days][aria-pressed="true"]')?.dataset.days;
 const startFor = (days, end) => daysAgo(Math.max(1, days - 1), end);
 const rangeParams = () => {
   const q = { start: $('start').value, end: $('end').value, tz: tzParam() };
-  const quick = document.querySelector('[data-days][aria-pressed="true"]');
   if (searched()) q.q = searched();
-  return quick && quick.dataset.days === '1' ? { ...q, hours: '24' } : q;
+  return chosenDays() === '1' ? { ...q, hours: '24' } : q;
 };
 function syncDates(days) {
   $('end').min = $('start').value;
@@ -125,9 +125,16 @@ function syncDates(days) {
   const range = document.querySelector('.seg'), from = range.querySelector('[aria-pressed="true"]');
   for (const b of range.children) b.setAttribute('aria-pressed', String(b.dataset.days === String(days)));
   slideMark(from, range.querySelector('[aria-pressed="true"]'));
-  $('dates').hidden = days !== 'custom';
+  if (days !== 'custom') showDates(false);
   refresh();
 }
+// the date inputs open over the page, so they close again: the button, Escape, or a press anywhere else
+function showDates(on) {
+  $('dates').hidden = !on;
+  $('dates-btn').setAttribute('aria-expanded', String(on));
+  if (on) $('start').focus();
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.when')) showDates(false); }, true);  // capture: the map's own buttons keep the event to themselves
 function setRange(days) {
   const end = new Date();
   $('end').value = day(end);
@@ -143,6 +150,8 @@ const KIND = { occurred: 'Happened', observed: 'Last observed', detected: 'Detec
 const LOCATED = { point: 'Exact location from the source', area: 'Centre of the area or province the report names',
                   name: 'Approximate: the centre of the town, district or barangay the text names',
                   country: 'Not on the map: the report names no place' };
+// the day here, not in the UTC text: a headline of 26 Dec is stored as that midnight in Manila, 25 Dec 16:00 UTC
+const localDay = e => day(utc(e.event_time));
 function when(e) {
   const d = utc(e.event_time);
   if (e.time_precision === 'week') return `Week of ${fmtDay.format(d)}`;
@@ -151,7 +160,7 @@ function when(e) {
 function since(e) {
   const h = (utc(e.event_time) - Date.now()) / 36e5;
   if (e.time_precision !== 'exact') {  // calendar days: a date stored at 12:00 UTC is 20:00 in Manila, not "tomorrow"
-    const d = Math.round((new Date(`${e.event_time.slice(0, 10)}T12:00`) - new Date(`${day(new Date())}T12:00`)) / 864e5);
+    const d = Math.round((new Date(`${localDay(e)}T12:00`) - new Date(`${day(new Date())}T12:00`)) / 864e5);
     return Math.abs(d) < 30 ? rel.format(d, 'day') : fmtDay.format(utc(e.event_time));
   }
   if (Math.abs(h) < 1) return rel.format(Math.round(h * 60), 'minute');
@@ -185,9 +194,11 @@ function popup(e) {
     row('Involved', e.actors),
     row('Location', LOCATED[e.located]),
   ].filter(Boolean));
-  const div = el('div', { className: 'pop' }, el('p', { className: 'pop-title', textContent: plain(e.title) || labels[e.category] }), chips, rows);
+  const cut = (e.title || '').length >= 200 ? '…' : '';  // the store keeps the first 200 characters
+  const div = el('div', { className: 'pop' }, el('p', { className: 'pop-title', textContent: plain(e.title) + cut || labels[e.category] }), chips, rows);
   if (e.detail) div.append(el('p', { className: 'pop-detail', textContent: e.detail }));
-  div.append(el('p', { className: 'pop-meta' }, `${sourceName(e)} · `, el('span', { className: 'num', textContent: `${e.event_time} UTC` })));
+  div.append(el('p', { className: 'pop-meta' }, sourceName(e),
+                ...(e.time_precision === 'exact' ? [' · ', el('span', { className: 'num', textContent: `${e.event_time} UTC` })] : [])));
   const link = sourceLink(e);
   if (link) div.append(link);
   return div;
@@ -198,7 +209,7 @@ function popup(e) {
 const popupOpts = () => phone.matches
   ? { maxHeight: Math.round(innerHeight * .4), autoPanPaddingTopLeft: [10, 10], autoPanPaddingBottomRight: [10, $('panel').offsetHeight + 10] }
   : { autoPanPaddingTopLeft: [24, 24], autoPanPaddingBottomRight: [24, 24] };
-const shortTime = e => e.time_precision === 'exact' ? hhmm(e.event_time) : e.event_time.slice(5, 10).replace('-', '/');
+const shortTime = e => e.time_precision === 'exact' ? hhmm(e.event_time) : localDay(e).slice(5).replace('-', '/');
 // one row per report: the URL merges a GDELT article coded as several events, but official feeds share one URL across
 // many events (every FIRMS hotspot, a volcano's weekly GVP reports), so they key on their own ids
 const keyOf = e => e.evidence === 'official' ? `${e.source} ${e.source_id}` : e.url || `${e.title}${e.lat}${e.lng}`;
@@ -234,10 +245,9 @@ function perStory(all) {
 // the report under the pointer or the focus: its place lit and named
 // once a frame: leaving one row for the next is one change, not "out, then on", each measuring the page
 let lit = null, litFrame = 0;
-const point = e => { lit = e && keyOf(e); cancelAnimationFrame(litFrame);
+const light = e => { lit = e && keyOf(e); cancelAnimationFrame(litFrame);
                      litFrame = requestAnimationFrame(() => { if (e) lampOn([e.lat, e.lng]); else lampOff(); announce(e); }); };
-const light = e => point(e);
-const unlight = () => point(null);
+const unlight = () => light(null);
 // the foot of a list that holds more than it shows
 function listEnd(id, shown, total, more) {
   const box = $(id);
@@ -400,8 +410,8 @@ function showHeat(cells) {
 
 async function load(live = false) {
   // the border's fitBounds can fire moveend before /api/meta built the layers: loading then flashed "No topics selected"
-  if (!document.querySelector('#cats input')) return;
-  const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value), evs = evidenceOn();
+  if (!typeInputs().length) return;
+  const cats = typesOn(), evs = evidenceOn();
   updateSummary();
   saveState();
   if (!live) shown = REPORTS_SHOWN;
@@ -472,21 +482,24 @@ function dotStyle(e) {
   return styles[e.evidence] || styles.official;
 }
 const numCell = ev => { const n = el('span', { className: 'n num' }); n.dataset.ev = ev; return n; };  // dataset is read-only, so not via el()
+const typeInputs = () => [...document.querySelectorAll('#cats input')];
+const typesOn = () => typeInputs().filter(i => i.checked).map(i => i.value);
+const setTypes = ids => typeInputs().forEach(i => { i.checked = ids.includes(i.value); });
 const topicInputs = t => [...document.querySelectorAll(`#cats .group[data-topic="${t}"] input`)];
 const evidenceOn = () => [...$('echips').children].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.ev);
+const setEvidence = ids => { for (const b of $('echips').children) b.setAttribute('aria-pressed', String(ids.includes(b.dataset.ev))); };
 const countOf = (cat, evs) => evs.reduce((sum, v) => sum + ((counts[cat] || {})[v] || 0), 0);
 
 function layerRow(c) {
-  // satellite hotspots outnumber everything else ~50:1, so they start off to keep the other layers readable.
-  // An empty layer starts on too: on a fresh store every layer is empty, and its first reports must show without a reload.
-  const checked = c.id !== 'disaster.fire_hotspot';
+  // an empty layer starts on too: on a fresh store every layer is empty, and its first reports must show without a reload
+  const checked = c.id !== HOTSPOTS;
   const input = el('input', { type: 'checkbox', value: c.id, checked });
   input.dataset.default = String(checked);
   const only = el('button', { type: 'button', className: 'link only', textContent: 'Only' });
   only.setAttribute('aria-label', `Only ${c.label}`);
   only.addEventListener('click', ev => {
     ev.preventDefault();  // inside the label: don't also toggle this row's checkbox
-    document.querySelectorAll('#cats input').forEach(i => { i.checked = i === input; });
+    setTypes([c.id]);
     refresh();
   });
   const dot = el('span', { className: 'dot' });
@@ -544,12 +557,12 @@ const VIEWS = {
   verified: { days: 7, evidence: ['official'] },
   security: { days: 7, topics: ['conflict', 'unrest'], evidence: ['official', 'headline'] },
 };
-const viewCats = v => [...document.querySelectorAll('#cats input')]
+const viewCats = v => typeInputs()
   .filter(i => i.dataset.default === 'true' && (!v.topics || v.topics.includes(topicOf(i.value)))).map(i => i.value);
 function applyView(name) {
-  const v = VIEWS[name], on = new Set(viewCats(v));
-  document.querySelectorAll('#cats input').forEach(i => { i.checked = on.has(i.value); });
-  for (const b of $('echips').children) b.setAttribute('aria-pressed', String(!v.evidence || v.evidence.includes(b.dataset.ev)));
+  const v = VIEWS[name];
+  setTypes(viewCats(v));
+  setEvidence(v.evidence || evidence.map(x => x.id));
   $('search').value = '';
   setRange(v.days);
 }
@@ -563,10 +576,9 @@ const framed = linkedAt.length === 3 && linkedAt.every(Number.isFinite);  // the
 if (framed) map.setView(linkedAt.slice(0, 2), linkedAt[2], { animate: false });
 addEventListener('hashchange', () => location.reload());  // a link pasted over this one; saveState does not fire it
 function saveState() {
-  const s = new URLSearchParams(), days = document.querySelector('[data-days][aria-pressed="true"]')?.dataset.days;
-  const inputs = [...document.querySelectorAll('#cats input')], evs = evidenceOn(), c = map.getCenter();
+  const s = new URLSearchParams(), days = chosenDays(), evs = evidenceOn(), c = map.getCenter();
   if (days === 'custom') { s.set('start', $('start').value); s.set('end', $('end').value); } else if (days && days !== '7') s.set('days', days);
-  if (inputs.some(i => String(i.checked) !== i.dataset.default)) s.set('types', inputs.filter(i => i.checked).map(i => i.value).join());
+  if (typeInputs().some(i => String(i.checked) !== i.dataset.default)) s.set('types', typesOn().join());
   if (evs.length !== evidence.length) s.set('ev', evs.join());
   if (searched()) s.set('q', searched());
   s.set('at', [c.lat.toFixed(4), c.lng.toFixed(4), +map.getZoom().toFixed(1)].join());
@@ -574,8 +586,8 @@ function saveState() {
 }
 function openState() {
   applyView('all');
-  if (linked.has('types')) { const on = linked.get('types').split(','); document.querySelectorAll('#cats input').forEach(i => { i.checked = on.includes(i.value); }); }
-  if (linked.has('ev')) { const on = linked.get('ev').split(','); for (const b of $('echips').children) b.setAttribute('aria-pressed', String(on.includes(b.dataset.ev))); }
+  if (linked.has('types')) setTypes(linked.get('types').split(','));
+  if (linked.has('ev')) setEvidence(linked.get('ev').split(','));
   $('search').value = linked.get('q') || '';
   const days = linked.get('days'), [start, end] = ['start', 'end'].map(k => linked.get(k));
   if (['1', '30', 'all'].includes(days)) setRange(days === 'all' ? days : +days);
@@ -583,20 +595,18 @@ function openState() {
 }
 function currentView() {
   if (searched()) return '';
-  const pressed = document.querySelector('[data-days][aria-pressed="true"]');
-  const cats = [...document.querySelectorAll('#cats input:checked')].map(i => i.value).sort().join();
-  const evs = evidenceOn().join();
+  const days = chosenDays(), cats = typesOn().sort().join(), evs = evidenceOn().join();
   return Object.keys(VIEWS).find(name => {
     const v = VIEWS[name];
-    return pressed && pressed.dataset.days === String(v.days) && viewCats(v).sort().join() === cats
+    return days === String(v.days) && viewCats(v).sort().join() === cats
       && (v.evidence ? evidence.map(x => x.id).filter(x => v.evidence.includes(x)) : evidence.map(x => x.id)).join() === evs;
   }) || '';
 }
 
 // One line saying what the map shows, so the feed never hides the filters behind it.
 function rangeText() {
-  const quick = document.querySelector('[data-days][aria-pressed="true"]');
-  if (quick && quick.dataset.days !== 'custom') return quick.dataset.days === 'all' ? 'All stored data' : quick.textContent;
+  const days = chosenDays();
+  if (days && days !== 'custom') return days === 'all' ? 'All stored data' : days === '1' ? '24h' : `${days}d`;
   const s = $('start').value, e = $('end').value;
   if (!s) return '';
   const f = v => fmtDay.format(new Date(`${v}T12:00`));
@@ -604,7 +614,7 @@ function rangeText() {
 }
 const EV_SHORT = { official: 'official', headline: 'headlines', coded: 'coded news', social: 'posts' };
 function updateSummary() {
-  const inputs = [...document.querySelectorAll('#cats input')];
+  const inputs = typeInputs();
   if (!inputs.length) return;
   const evs = evidenceOn(), all = evidence.map(v => v.id);
   for (const chip of $('tchips').children) {
@@ -678,7 +688,7 @@ $('end').addEventListener('change', () => { if (!$('end').value) return;
                                           if ($('end').value < $('start').value) $('start').value = $('end').value; syncDates('custom'); });
 document.querySelectorAll('[data-days]').forEach(b => b.addEventListener('click', () => {
   const d = b.dataset.days;
-  if (d === 'custom') { syncDates('custom'); $('start').focus(); }  // keeps the current dates, shows the inputs
+  if (d === 'custom') { const open = $('dates').hidden; syncDates('custom'); showDates(open); }  // keeps the current dates
   else setRange(d === 'all' ? 'all' : +d);
 }));
 $('edit-layers').addEventListener('click', () => {
@@ -691,13 +701,13 @@ $('edit-layers').addEventListener('click', () => {
 $('reset').addEventListener('click', () => applyView('all'));
 $('search').addEventListener('input', refresh);
 $('view').addEventListener('change', () => { if ($('view').value) applyView($('view').value); });
-// Escape closes the Edit grid, as Done does
-// and an open report: Leaflet hears it only while the map itself has the focus. "/" goes to the search
+// Escape closes the date inputs, the Edit grid, as Done does, and an open report: Leaflet hears it only while the map itself has the focus. "/" goes to the search
 addEventListener('keydown', e => {
   const typing = e.target.closest?.('input, select, textarea');
   if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); $('search').focus(); $('search').select(); }
   if (e.key !== 'Escape' || e.target === $('search')) return;  // there it clears the search, as in any search box
-  if (!$('cats').hidden) { $('edit-layers').click(); $('edit-layers').focus(); } else map.closePopup();
+  if (!$('dates').hidden) { showDates(false); $('dates-btn').focus(); }
+  else if (!$('cats').hidden) { $('edit-layers').click(); $('edit-layers').focus(); } else map.closePopup();
 });
 // A dot's popup pans the map clear of the panels; reloading then would redraw the dots and close that popup.
 // So a move with a popup open reloads once the popup closes.
@@ -737,11 +747,11 @@ document.addEventListener('visibilitychange', () => { setLive(); if (Date.now() 
 let tickedAt = Date.now();
 function tick() {
   if (document.hidden || popupOpen || !$('start').value) return;  // redrawing dots would close the popup being read
-  const quick = document.querySelector('[data-days][aria-pressed="true"]');
-  if (quick && quick.dataset.days !== 'custom') {  // a quick range keeps following the clock past midnight
+  const days = chosenDays();
+  if (days && days !== 'custom') {  // a quick range keeps following the clock past midnight
     const end = new Date();
     $('end').value = day(end);
-    if (quick.dataset.days !== 'all') $('start').value = startFor(+quick.dataset.days, end);  // "All" keeps its first day
+    if (days !== 'all') $('start').value = startFor(+days, end);  // "All" keeps its first day
   }
   clearTimeout(timer);
   tickedAt = Date.now();
