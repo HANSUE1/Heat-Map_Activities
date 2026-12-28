@@ -19,22 +19,15 @@ const TOPIC_SHAPE = {
   mobility: 'M4 2.5h8L13.6 7l1.4 1.4V14h-2.6v-1.8H3.6V14H1V8.4L2.4 7zM5.1 4.2L4.2 7h7.6l-.9-2.8z',
   news: 'M2 2h12v12H2zM4 4v3h8V4zM4 8.6V10h8V8.6zM4 11.2v1.3h5v-1.3z',
 };
-const topicMark = t => {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('class', 'dot'); s.setAttribute('aria-hidden', 'true');
-  p.setAttribute('d', TOPIC_SHAPE[t] || TOPIC_SHAPE.news); p.setAttribute('fill-rule', 'evenodd');
-  s.style.fill = token(`--t-${t}`); s.append(p);
-  return s;
+const svg = (tag, attrs, ...kids) => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  e.append(...kids);
+  return e;
 };
-
-const icon = (name, cls = '') => {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls);
-  const u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  u.setAttribute('href', `#i-${name}`); s.append(u);
-  return s;
-};
-const topicOf = id => id.split('.')[0];
+const topicMark = t => svg('svg', { viewBox: '0 0 16 16', class: 'dot', 'aria-hidden': 'true', style: `fill: ${token(`--t-${t}`)}` },
+                           svg('path', { d: TOPIC_SHAPE[t] || TOPIC_SHAPE.news, 'fill-rule': 'evenodd' }));
+const icon = name => svg('svg', { 'aria-hidden': 'true' }, svg('use', { href: `#i-${name}` }));
 const color = id => token(`--t-${topicOf(id)}`);
 
 const phone = matchMedia('(max-width: 640px)');
@@ -87,7 +80,11 @@ const tiles = { maxZoom: 16, noWrap: true, bounds: AREA };
 // a dark grey canvas: the heat and dots add light over it (screen blend in app.css)
 L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Dark_Gray_Base', attribution }).addTo(map);
 map.createPane('labels').style.zIndex = 450;  // above the heat canvas (overlay pane, 400), below markers (600)
-L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Dark_Gray_Reference', pane: 'labels' }).addTo(map);
+const placeNames = L.tileLayer(ESRI, { ...tiles, style: 'Canvas/World_Dark_Gray_Reference', pane: 'labels' });
+// Leaflet shows the old zoom's tiles, enlarged, until the new ones arrive: on a slow line that left names 16 times their
+// size across the map. A name is of no use at another size, so the layer waits empty instead
+placeNames._retainParent = () => false;
+placeNames.addTo(map);
 
 // The heat is drawn in six hard-edged bands, the same six as the scale strip.
 $('scale').querySelector('.scale-bands').append(...BANDS.map(c => { const i = el('i'); i.style.background = c; return i; }));
