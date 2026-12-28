@@ -197,6 +197,8 @@ def main():
     sys.stdout.reconfigure(errors="replace")  # feed text in log lines must not crash a Windows console
     sys.stderr.reconfigure(errors="replace")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if args and not (args[0].isdecimal() and 0 < int(args[0]) < 65536):
+        sys.exit(f"not a port number: {args[0]}. Usage: python server.py [port] [--no-collect]")
     port = int(args[0]) if args else 8000
     try:  # before any work on the store: a second server must not get that far
         httpd = Server(("127.0.0.1", port), Handler)
