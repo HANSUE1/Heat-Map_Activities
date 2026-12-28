@@ -13,6 +13,10 @@ const token = name => { if (!tokens.has(name)) tokens.set(name, css.getPropertyV
 const BANDS = [1, 2, 3, 4, 5, 6].map(i => token(`--b${i}`));
 const BAND_GRADIENT = Object.fromEntries(BANDS.flatMap((c, i) => [[i / BANDS.length + 0.001, c], [(i + 1) / BANDS.length, c]]));
 
+const topicOf = id => id.split('.')[0];  // a category id is topic.subtype
+// satellite hotspots outnumber everything else ~50:1: the map starts with them off, the landing and the counts leave them out
+const HOTSPOTS = 'disaster.fire_hotspot';
+
 // times: the store writes UTC 'YYYY-MM-DD HH:MM:SS'; the date filters are calendar days in this browser's time zone
 const day = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 // the local day n calendar days before `from`: counted in days, not 24 h steps, which skip or repeat a day across DST
