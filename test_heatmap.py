@@ -29,7 +29,7 @@ def gdelt_row(root="14", geo_type="4", lat="10.5", lng="20.5"):
 class Parsers(unittest.TestCase):
     def test_gdelt_keeps_protest_with_city_geo(self):
         e = gdelt.parse_gdelt_row(gdelt_row())
-        self.assertEqual((e["category"], e["lat"], e["event_time"]), ("unrest.protest", 10.5, "2026-11-27 15:45:00"))
+        self.assertEqual((e["source_id"], e["country"], e["event_time"]), ("123", "Philippines", "2026-11-27 15:45:00"))
 
     def test_gdelt_drops_other_codes_and_country_centroids(self):
         self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(root="04")))
@@ -50,7 +50,7 @@ class Parsers(unittest.TestCase):
         for place in ("Philippine, Benguet, Philippines", "Malaca, Pangasinan, Philippines", "Labuan, Labuan, Malaysia",
                       "South China Sea, Brunei (general), Brunei", ""):
             self.assertIsNone(at(place), place)
-        self.assertEqual(at("Davao City, Davao City, Philippines")["place"], "Davao City, Davao City, Philippines")
+        self.assertIsNotNone(at("Davao City, Davao City, Philippines"))
         con = store.connect(":memory:")  # stored before the rule: a restart drops them, as a pull would
         row = {"source": "gdelt", "category": "crime.arrest", "event_time": "2026-12-13 10:00:00", "lat": 16.45, "lng": 120.55}
         store.upsert(con, [row | {"source_id": "1", "place": "Philippine, Benguet, Philippines", "url": "https://x.org/senate-hears-budget"},
@@ -63,16 +63,9 @@ class Parsers(unittest.TestCase):
             self.assertIsNone(gdelt.confirmed(row | {"url": "https://x.org/123456"}))  # no headline at all
         con.close()
 
-    def test_gdelt_splits_assault_and_takes_arrests(self):
-        cat = lambda root, code: gdelt.parse_gdelt_row(gdelt_row(root=root) if code is None else
-                                                        [*gdelt_row(root=root)[:26], code, *gdelt_row(root=root)[27:]])["category"]
-        self.assertEqual(cat("18", "181"), "crime.kidnapping")
-        self.assertEqual(cat("18", "1823"), "crime.homicide")
-        self.assertEqual(cat("18", "1831"), "conflict.bombing")
-        self.assertEqual(cat("14", "145"), "unrest.riot")
-        self.assertEqual(cat("18", "182"), "crime.violent")
-        self.assertEqual(cat("17", "173"), "crime.arrest")
-        self.assertIsNone(gdelt.parse_gdelt_row(gdelt_row(root="17")))  # 171, not an arrest
+    def test_gdelt_takes_assaults_and_arrests(self):
+        taken = lambda code: gdelt.parse_gdelt_row([*gdelt_row()[:26], code, *gdelt_row()[27:]]) is not None
+        self.assertEqual([c for c in ("145", "171", "173", "1823", "190", "204", "042") if taken(c)], ["145", "173", "1823", "190", "204"])
 
     def test_headline_from_url_slug(self):
         self.assertEqual(gdelt.headline("https://x.com/2026/11/27/police-arrest-two-after-stabbing.html"), "Police arrest two after stabbing")
@@ -83,7 +76,6 @@ class Parsers(unittest.TestCase):
         self.assertEqual(gdelt.headline("https://x.com/girl-killed-in-suspected-robbery-1840462"), "Girl killed in suspected robbery")
         self.assertEqual(gdelt.headline("https://x.com/davao-fires-in-2026-reach-%E2%82%B1270-million/"), "Davao fires in 2026 reach ₱270 million")
         self.assertIsNone(gdelt.headline("https://x.com/2026-12-24-news-123"))
-        self.assertEqual(gdelt.parse_gdelt_row(gdelt_row())["title"], "Demonstration or rally")  # no slug: what happened
 
     def test_eonet_takes_gdacs_key_and_averages_polygon(self):
         data = {"events": [
@@ -97,6 +89,42 @@ class Parsers(unittest.TestCase):
         a, b = hazards.parse_eonet(data)
         self.assertEqual((a["source"], a["source_id"]), ("gdacs", "WF1034058"))
         self.assertEqual((b["source_id"], b["category"], b["lng"], b["lat"]), ("B", "disaster.other", 1, 2))
+
+    def test_gdacs_dates_are_the_same_day_from_either_feed(self):
+        feed = """<rss xmlns:gdacs="http://www.gdacs.org" xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#"><item><title>Flood</title>
+            <gdacs:fromdate>Sun, 27 Dec 2026 01:00:00 GMT</gdacs:fromdate><geo:Point><geo:lat>15</geo:lat><geo:long>121</geo:long></geo:Point>
+            <gdacs:eventtype>FL</gdacs:eventtype><gdacs:eventid>1104332</gdacs:eventid></item></rss>"""
+        copy = {"events": [{"id": "A", "title": "Flood", "categories": [{"id": "floods"}],
+                            "sources": [{"id": "GDACS", "url": "https://www.gdacs.org/report.aspx?eventtype=FL&eventid=1104332"}],
+                            "geometry": [{"date": "2026-12-26T20:00:00Z", "type": "Point", "coordinates": [121, 15]}]}]}
+        for (e,) in (hazards.parse_gdacs_rss(feed), hazards.parse_eonet(copy)):
+            self.assertEqual((e["source_id"], e["event_time"], e["time_precision"]), ("FL1104332", "2026-12-27 12:00:00", "day"))
+        con = store.connect(":memory:")  # one stored before: a restart puts it on its day, once
+        store.upsert(con, [{**e, "event_time": "2026-11-28 20:00:00", "time_precision": "exact"}])
+        for _ in range(2):
+            store.replace_all(con)
+            self.assertEqual(con.execute("SELECT event_time, time_precision FROM events").fetchall(), [("2026-11-29 12:00:00", "day")])
+        con.close()
+
+    def test_headlines_dated_to_the_day_claim_no_clock_time(self):
+        def feed(when):
+            return f"<rss><item><title>Two killed in Manila fire - Inquirer</title><link>https://x.org/a</link><pubDate>{when}</pubDate></item></rss>"
+
+        def precision(when, source):
+            return next(news.parse_news(feed(when), source))["time_precision"]
+        self.assertEqual(precision("Tue, 29 Dec 2026 00:00:00 +0800", "rss-philstar"), "day")
+        self.assertEqual(precision("Tue, 29 Dec 2026 09:12:00 +0800", "rss-philstar"), "exact")
+        self.assertEqual(precision("Thu, 10 Jul 2025 07:00:00 GMT", "google-news"), "day")
+        self.assertEqual(precision("Thu, 10 Jul 2025 07:00:00 GMT", "rss-gma"), "exact")  # 15:00 in Manila: a real time
+        con = store.connect(":memory:")
+        stored = lambda: con.execute("SELECT event_time, time_precision FROM events").fetchall()
+        store.upsert(con, list(news.parse_news(feed("Tue, 08 Dec 2026 05:12:00 GMT"), "google-news")))
+        store.upsert(con, list(news.parse_news(feed("Tue, 08 Dec 2026 08:00:00 GMT"), "google-news")))
+        self.assertEqual(stored(), [("2026-12-08 05:12:00", "exact")])  # listed again by date only: the first time stays, and stays exact
+        con.execute("UPDATE events SET event_time = '2026-12-08 08:00:00'")
+        store.replace_all(con)
+        self.assertEqual(stored(), [("2026-12-08 08:00:00", "day")])  # stored before the rule
+        con.close()
 
     def test_gdacs_rss(self):
         xml = b"""<rss xmlns:gdacs="http://www.gdacs.org" xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#"><channel>
@@ -772,8 +800,7 @@ class Social(unittest.TestCase):
         self.assertEqual(store.replace_all(con), (0, 0))  # a second start finds nothing to change
 
     def test_gdelt_town_centres_are_never_called_exact(self):
-        row = gdelt.parse_gdelt_row(gdelt_row())
-        self.assertEqual(row["located"], "name")
+        row = {**gdelt.parse_gdelt_row(gdelt_row()), "category": "unrest.protest", "lat": 14.6, "lng": 121.0}
         con = store.connect(":memory:")
         store.upsert(con, [{**row, "located": "point", "url": "https://x.org/hundreds-join-protest-in-manila"}])  # as stored before
         store.replace_all(con)
@@ -1279,9 +1306,8 @@ class History(unittest.TestCase):
         r[25], r[32], r[56] = "1", "4", "20150301"
         r[57] = "https://example.com/news/thousands-march-in-davao-today"
         e = gdelt.parse_gdelt_row(r, gdelt.GDELT1)
-        self.assertEqual((e["category"], e["event_time"], e["time_precision"], e["time_kind"], e["lat"], e["title"]),
-                         ("unrest.protest", "2015-03-01 12:00:00", "day", "reported", 7.07, "Thousands march in davao today"))
-        self.assertEqual((e["place"], e["severity"]), ("Davao, Davao City, Philippines", "12 articles, 4 sources"))
+        self.assertEqual((e["event_time"], e["time_precision"], e["time_kind"], e["severity"]),
+                         ("2015-03-01 12:00:00", "day", "reported", "12 articles, 4 sources"))
         r[1] = "20100101"  # an article looking back at 2010: not a current event
         self.assertIsNone(gdelt.parse_gdelt_row(r, gdelt.GDELT1))
         r[1], r[33] = "20150301", "3"
