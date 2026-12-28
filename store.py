@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta, timezone
 import region
 from sources.gdelt import confirmed
 from sources.keywords import NEWS_WORDS, word_category
-from sources.news import SOCIAL_OUTLETS, file_headline
+from sources.news import SOCIAL_OUTLETS, file_headline, undated
 from sources.social import page_row, social_row, without_handle
 
 DB_PATH = os.environ.get("HEATMAP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.db"))
@@ -91,7 +91,8 @@ CREATE TABLE IF NOT EXISTS events (
     evidence       TEXT NOT NULL DEFAULT 'official',  -- one of EVIDENCE, from the source (evidence_of)
     event_time     TEXT NOT NULL,  -- UTC 'YYYY-MM-DD HH:MM:SS', compared as text. The time the map filters on.
     time_kind      TEXT NOT NULL,  -- what event_time is: occurred, observed, detected, issued, reported, published, posted
-    time_precision TEXT NOT NULL,  -- exact, day or week. Day and week times are stored at 12:00 UTC.
+    time_precision TEXT NOT NULL,  -- exact, day or week. Day and week times are stored at 12:00 UTC, a
+                                   -- headline's at the midnight its feed gave: noon would put today's in the future
     reported_time  TEXT,           -- UTC, when the source published it, if that differs
     lat            REAL NOT NULL,
     lng            REAL NOT NULL,
@@ -211,6 +212,7 @@ def replace_all(con):
                        # a title of 200 characters was cut: the place may have been named past the cut, so the post stays as placed
                        "OR (evidence = 'social' AND located IN ('name', 'area') AND LENGTH(title) < 200)").fetchall()
     moved, dropped, refiled, retitled = [], [], [], []
+    dates = [(r[0],) for r in rows if r[4] == "headline" and undated(r[1], r[5])]
     for rowid, source, sid, cat, evidence, when, url, title, detail, *was, actors in rows:
         title, detail = title or "", detail or ""
         if evidence == "social":
@@ -247,6 +249,10 @@ def replace_all(con):
         con.executemany("DELETE FROM events WHERE rowid = ?", dropped)
         con.executemany("UPDATE events SET category = ? WHERE rowid = ?", refiled)
         con.executemany("UPDATE events SET title = ? WHERE rowid = ?", retitled)
+        # stored before a date-only time was told from a clock time (news.undated, hazards.date_only)
+        con.executemany("UPDATE events SET time_precision = 'day' WHERE rowid = ?", dates)
+        con.execute("UPDATE events SET event_time = DATE(event_time, '+5 hours') || ' 12:00:00', time_precision = 'day' "
+                    "WHERE source = 'gdacs' AND category = 'disaster.flood' AND time_precision = 'exact' AND event_time LIKE '%:00:00'")
         # EMSC's quakes were stored with the region alone for a title; a pull now puts the magnitude first (hazards.parse_emsc)
         con.execute("UPDATE events SET title = 'M ' || SUBSTR(severity, 2) || ' - ' || title "
                     "WHERE source = 'emsc' AND severity LIKE 'M%' AND title = place")
@@ -365,10 +371,10 @@ def upsert(con, rows, seen=None):
             r["event_time"] = min(r["event_time"], seen[:19])
         return r
     # a headline or post keeps its first time: Google News re-dates a story it lists again, which put old stories back on
-    # top as new. Other kinds move on (EONET's time is its latest observation).
-    sets = [f"{c} = excluded.{c}" if c != "event_time" else
-            "event_time = CASE WHEN excluded.time_kind IN ('published', 'posted') "
-            "THEN MIN(events.event_time, excluded.event_time) ELSE excluded.event_time END" for c in COLUMNS[2:]]
+    # top as new. Its precision stays with it. Other kinds move on (EONET's time is its latest observation).
+    first = "excluded.time_kind IN ('published', 'posted') AND events.event_time <= excluded.event_time"
+    sets = [f"{c} = CASE WHEN {first} THEN events.{c} ELSE excluded.{c} END" if c in ("event_time", "time_precision") else
+            f"{c} = excluded.{c}" for c in COLUMNS[2:]]
     con.executemany(f"INSERT INTO events ({', '.join(COLUMNS)}, seen_at) VALUES ({', '.join(':' + c for c in COLUMNS)}, :seen_at) "
                     f"ON CONFLICT (source, source_id) DO UPDATE SET {', '.join(sets)}",
                     [row(r) for r in rows])
