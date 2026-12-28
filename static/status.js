@@ -136,7 +136,7 @@ let statusSig = '';
 async function countryStatus(f) {
   try {
     const m = await getJSON(`/api/meta?${new URLSearchParams({ tz: tzParam() })}`);
-    const cats = m.categories.filter(c => c.id !== 'disaster.fire_hotspot');
+    const cats = m.categories.filter(c => c.id !== HOTSPOTS);
     const bbox = [f.box.w, f.box.s, f.box.e, f.box.n].join(','), now = new Date();
     const days = [...Array(7)].map((_, i) => daysAgo(6 - i, now));
     // the 12 answers repeat most cells, and a border test walks every ring: test each cell once
@@ -170,30 +170,21 @@ async function countryStatus(f) {
     if (sig === statusSig) return;  // the recount found nothing new: leave the bars still
     statusSig = sig;
     const top = Math.max(1, ...perDay), wd = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-    $('st-spark').replaceChildren(...perDay.map((n, i) => {
-      const bar = el('i');
-      bar.style.height = `${Math.max(6, 100 * n / top)}%`;
-      bar.style.setProperty('--i', i);
-      return el('li', { title: `${i === 6 ? 'Today' : days[i]}: ${n.toLocaleString()} reports` }, bar);
-    }));
-    $('st-days').replaceChildren(...perDay.map((n, i) => {
-      const bar = el('i');
-      bar.style.height = `${Math.max(4, 100 * n / top)}%`;
-      bar.style.setProperty('--i', i);
-      const li = el('li', { title: `${days[i]}: ${n.toLocaleString()} reports` }, el('span', { className: 'col' }, bar),
-                    el('span', { textContent: i === 6 ? 'Today' : wd.format(new Date(`${days[i]}T12:00`)) }));
-      if (i === 6) li.className = 'today';
-      return li;
-    }));
+    const bar = (n, i, least) => { const b = el('i'); b.style.height = `${Math.max(least, 100 * n / top)}%`; b.style.setProperty('--i', i); return b; };
+    const told = (n, i) => `${i === 6 ? 'Today' : days[i]}: ${n.toLocaleString()} reports`;
+    $('st-spark').replaceChildren(...perDay.map((n, i) => el('li', { title: told(n, i) }, bar(n, i, 6))));
+    $('st-days').replaceChildren(...perDay.map((n, i) => el('li', { title: told(n, i), className: i === 6 ? 'today' : '' },
+      el('span', { className: 'col' }, bar(n, i, 4)),
+      el('span', { textContent: i === 6 ? 'Today' : wd.format(new Date(`${days[i]}T12:00`)) }))));
     const most = Math.max(1, ...perTopic);
     $('st-topics').replaceChildren(...m.topics.map((t, i) => {
-      const dot = el('span', { className: perTopic[i] ? 'led' : 'led off' }), bar = el('i');
+      const dot = el('span', { className: perTopic[i] ? 'led' : 'led off' }), share = el('i');
       dot.style.setProperty('--c', token(`--t-${t.id}`));
-      bar.style.setProperty('--c', token(`--t-${t.id}`));
-      bar.style.width = `${(100 * perTopic[i] / most).toFixed(1)}%`;
-      bar.style.setProperty('--i', i);
+      share.style.setProperty('--c', token(`--t-${t.id}`));
+      share.style.width = `${(100 * perTopic[i] / most).toFixed(1)}%`;
+      share.style.setProperty('--i', i);
       return el('li', {}, dot, el('span', { textContent: t.label }), el('b', { className: 'num', textContent: perTopic[i].toLocaleString() }),
-                el('span', { className: 'track' }, bar));
+                el('span', { className: 'track' }, share));
     }));
   } catch (err) {
     $('status-level').textContent = 'Status unavailable';
