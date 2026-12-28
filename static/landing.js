@@ -39,8 +39,8 @@ function renderWire(events, labels, colors) {
   const items = newest(events, 10);
   setRows($('wire'), items.map(e => {
     const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
-    kind.style.color = colors[e.category.split('.')[0]];
-    const mark = evMark(e.evidence, colors[e.category.split('.')[0]]);
+    kind.style.color = colors[topicOf(e.category)];
+    const mark = evMark(e.evidence, colors[topicOf(e.category)]);
     const li = el('li', {}, el('a', { href: mapLink(e), className: 'wire-item' },
       el('span', { className: 'slug' }, `${dateline(e)} · `, kind),
       el('span', { className: 'headline', textContent: words(e.title) || labels[e.category] }),
@@ -49,7 +49,7 @@ function renderWire(events, labels, colors) {
     li.dataset.key = keyOf(e);
     return li;
   }));
-  if (!items.length) $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'No reports yet: the server is still collecting.' }));
+  if (!items.length) $('wire').replaceChildren(el('li', { className: 'wire-empty', textContent: 'No reports with a clock time in the last 24 hours yet.' }));
 }
 
 // ---- the log: placed reports grouped by the local hour, each numbered as on the chart
@@ -68,7 +68,7 @@ function renderLog(items, labels, colors) {
     const li = el('li', { className: 'hour' },
       el('time', { className: 'hour-mark num', dateTime: `${h}:00`, textContent: `${h.slice(11)}:00` }),
       el('ol', { className: 'entries' }, ...es.map(e => {
-        const c = colors[e.category.split('.')[0]];
+        const c = colors[topicOf(e.category)];
         const kind = el('span', { className: 'kind', textContent: labels[e.category] || '' });
         kind.style.color = c;
         const row = el('li', { className: before.has(keyOf(e)) ? 'entry' : 'entry fresh' },
@@ -145,7 +145,7 @@ for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('cl
 // the categories, their labels and colours never change while the server runs: asked once, again only after a failure
 let setup = null;
 const getSetup = () => setup ||= getJSON('/api/meta').then(m => ({
-  cats: m.categories.filter(c => c.id !== 'disaster.fire_hotspot').map(c => c.id).join(','),
+  cats: m.categories.filter(c => c.id !== HOTSPOTS).map(c => c.id).join(','),
   labels: Object.fromEntries(m.categories.map(c => [c.id, c.label])),
   colors: Object.fromEntries(m.topics.map(t => [t.id, token(`--t-${t.id}`)])),
 }));
