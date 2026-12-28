@@ -262,6 +262,12 @@ def file_headline(source, outlet, link, title, summary):
     return (cat, loc) if loc else None
 
 
+def undated(source, when):
+    """True when a feed's time is really just a date: midnight in Manila (Philstar and its papers stamp every story so), or
+    in California, as Google News dates its older stories. when: UTC, in store format."""
+    return when.endswith(" 16:00:00") or (source.startswith("google-news") and when.endswith((" 07:00:00", " 08:00:00")))
+
+
 def parse_news(xml, source, outlet_name=None, local_as_utc=0):
     for title, link, when, summary in parse_feed(xml, local_as_utc):
         title = " ".join(title.split())
@@ -285,6 +291,7 @@ def parse_news(xml, source, outlet_name=None, local_as_utc=0):
         cat, loc = filed
         yield {"source": source, "source_id": sid,
                "category": cat, "event_time": when, "time_kind": "published",
+               "time_precision": "day" if undated(source, when) else "exact",
                "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title,
                "detail": summary if summary and summary != title else None,
                "actors": outlet or outlet_name or source.removeprefix("rss-").replace("-", " ").title(), "url": link}
