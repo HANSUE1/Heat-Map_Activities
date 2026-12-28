@@ -8,25 +8,12 @@ from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 from urllib.parse import unquote, urlparse
 
-from .common import Partial, get, join, noon, ts
+from .common import Partial, get, noon, ts
 from .news import file_headline
 
-# CAMEO root event codes in GDELT. Root 18 (assault) is split by sub-code in gdelt_category.
-GDELT_CATS = {
-    "14": "unrest.protest",
-    "19": "conflict.armed",
-    "20": "conflict.mass_violence",
-}
-
-
-GDELT_ASSAULT = (  # CAMEO 18x sub-codes; anything else under 18 stays crime.violent
-    ("181", "crime.kidnapping"),  # abduct, hijack, take hostage
-    ("1821", "crime.sexual"),
-    ("1823", "crime.homicide"),   # kill by physical assault
-    ("183", "conflict.bombing"),  # suicide, car and other non-military bombing
-    ("185", "crime.homicide"),    # attempted assassination
-    ("186", "crime.homicide"),    # assassinate
-)
+# CAMEO event codes read: protest, assault, fighting, mass violence, and arrest or charges. They only pick the articles:
+# the headline in the link files and places each one (confirmed)
+CODES = ("14", "173", "18", "19", "20")
 
 
 def headline(url):
@@ -37,28 +24,6 @@ def headline(url):
     # shorter slugs are usually ids, not headlines
     return " ".join(words).capitalize() if sum(not w.isdigit() for w in words) >= 4 else None
 
-
-def gdelt_category(root, code):
-    if root == "18":
-        return next((cat for prefix, cat in GDELT_ASSAULT if code.startswith(prefix)), "crime.violent")
-    if code.startswith("173"):  # coerce > arrest, detain or charge with legal action
-        return "crime.arrest"
-    if code.startswith("145"):  # violent protest or riot
-        return "unrest.riot"
-    return GDELT_CATS.get(root)
-
-
-# What GDELT's CAMEO codes mean, for the report text (most specific prefix wins)
-CAMEO = {"14": "Protest", "141": "Demonstration or rally", "142": "Hunger strike", "143": "Strike or boycott",
-         "144": "Obstructing passage, blockade", "145": "Violent protest or riot", "173": "Arrest, detention or charges",
-         "18": "Assault", "180": "Unconventional violence", "181": "Abduction, hijacking or hostage-taking",
-         "182": "Physical assault", "1821": "Sexual assault", "1822": "Torture", "1823": "Killing by physical assault",
-         "183": "Bombing", "1831": "Suicide bombing", "1832": "Vehicle bombing", "1833": "Roadside bombing",
-         "184": "Use of human shield", "185": "Assassination attempt", "186": "Assassination",
-         "19": "Fighting", "190": "Use of conventional military force", "191": "Blockade or restricting movement",
-         "192": "Occupying territory", "193": "Fighting with small arms and light weapons", "194": "Fighting with artillery and tanks",
-         "195": "Aerial weapons", "196": "Ceasefire violation", "20": "Mass violence", "201": "Mass expulsion",
-         "202": "Mass killings", "203": "Ethnic cleansing", "204": "Weapons of mass destruction"}
 
 # Column numbers that differ between the files. GDELT 2.0 export files have 61 columns; 1.0 daily files (history) 58.
 # Both: 1 SQLDATE (the day the article says it happened), 6/16 actor names, 25 IsRootEvent, 26 event code,
@@ -79,11 +44,10 @@ def misplaced(place):
 
 
 def parse_gdelt_row(r, c=GDELT2):
-    """One tab-separated row of a GDELT export file."""
-    cat = gdelt_category(r[28], r[26])
+    """One tab-separated row of a GDELT export file, still without a category and a place (confirmed), or None."""
     # ActionGeo_Type 0 = none, 1 = country centroid: drop, they pile into fake national hotspots.
     # IsRootEvent 0: a side event coded from a later paragraph, where most miscoding happens.
-    if (not cat or r[c["geo"]] in ("0", "1") or not r[c["lat"]] or not r[c["lng"]] or r[25] == "0"
+    if (not r[26].startswith(CODES) or r[c["geo"]] in ("0", "1") or not r[c["lat"]] or not r[c["lng"]] or r[25] == "0"
             or int(r[33] or 0) < c["min_articles"] or misplaced(r[c["place"]])):
         return None
     added = datetime.strptime(r[c["time"]], c["fmt"]).replace(tzinfo=timezone.utc)
@@ -91,21 +55,12 @@ def parse_gdelt_row(r, c=GDELT2):
     if (added - happened).days > LOOKBACK_DAYS:
         return None
     exact = c["fmt"].endswith("%H%M%S")
-    code = r[26]
-    what = next((CAMEO[code[:n]] for n in (4, 3, 2) if code[:n] in CAMEO), None)
-    place = r[c["place"]]
     actors = " → ".join(a.title() for a in (r[6], r[16]) if a)
     return {
-        "source": "gdelt", "source_id": r[0], "category": cat,
+        "source": "gdelt", "source_id": r[0],
         "event_time": ts(added) if exact else noon(added), "time_precision": "exact" if exact else "day",
-        "time_kind": "reported", "lat": float(r[c["lat"]]), "lng": float(r[c["lng"]]),
-        # 3/4 = city, 2/5 = state or province: GDELT gives the centre of the place an article names, never the spot itself
-        "located": "name" if r[c["geo"]] in ("3", "4") else "area",
-        "title": headline(r[c["url"]]) or what or place, "place": place,
-        "country": place.rsplit(", ", 1)[-1] if place else None,
+        "time_kind": "reported", "country": "Philippines",  # misplaced() dropped the rest
         "severity": f"{r[33]} articles, {r[32]} sources", "actors": actors or None,
-        "detail": join(what and f"Coded as: {what}",
-                       f"Article dates it {happened:%Y-%m-%d}" if happened.date() != added.date() else None),
         "url": r[c["url"]],
     }
 
@@ -119,7 +74,7 @@ def confirmed(r):
     if not filed or filed[1][2] == "country":
         return None
     cat, loc = filed
-    return {**r, "category": cat, "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title, "detail": None}
+    return {**r, "category": cat, "lat": loc[0], "lng": loc[1], "located": loc[2], "place": loc[3], "title": title}
 
 
 GDELT = "https://data.gdeltproject.org/gdeltv2/"
