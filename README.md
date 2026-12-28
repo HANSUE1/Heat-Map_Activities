@@ -92,8 +92,9 @@ Each report says what its time is:
 | Issued | when a warning was published | IFRC Alert Hub |
 | Reported / Published / Posted | when an article or post appeared | GDELT, Google News, outlet feeds, social posts |
 
-Sources that only know the day (UCDP, ACLED, GDELT history, EONET and GDACS wildfires) or the week (GVP) show the date with
-"time not given". Each report also carries, when the source has it: place, severity, deaths, who was involved, the
+Sources that only know the day (UCDP, ACLED, GDELT history, EONET and GDACS wildfires and floods, Philstar's papers, Google
+News' older stories) or the week (GVP) show the date with "time not given". The landing page's log, which goes by the
+hour, leaves those out. Each report also carries, when the source has it: place, severity, deaths, who was involved, the
 source's own description, and how it was placed: the source's exact point, the centre of an area, or the centre of a
 town, district or barangay named in the text (approximate).
 
